@@ -1,0 +1,7 @@
+name: ncurses
+summary: Terminal handling library (the Astia port, built as a shared library)
+license: X11
+version: "6.6.0"
+upstream:
+  kind: vendored
+  path: ${ASTIA_ROOT}/user/ncurses

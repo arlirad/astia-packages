@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""Build a deterministic schema-2 Astia package archive.
+
+Layout on disk: --root points at the tree that becomes the package payload.
+The archive is always <name>.<version>.tar.<ext>, with sorted entries, zeroed
+timestamps and ownership, so identical input gives identical bytes (and thus an
+identical sha256 in the repository index).
+"""
+
+import argparse
+import gzip
+import hashlib
+import json
+import os
+import stat
+import sys
+import tarfile
+
+COMPRESSION_EXT = {"gzip": "gz", "zstd": "zst", "xz": "xz"}
+
+
+def fail(message):
+    print(f"make-package: {message}", file=sys.stderr)
+    sys.exit(1)
+
+
+def normalize(name):
+    if name.startswith("/") or "\\" in name:
+        fail(f"invalid path in payload: {name}")
+    parts = [part for part in name.split("/") if part not in ("", ".")]
+    if any(part == ".." for part in parts) or not parts:
+        fail(f"invalid path in payload: {name}")
+    return "/".join(parts)
+
+
+def walk(root):
+    entries = []
+    for directory, subdirs, files in os.walk(root):
+        subdirs.sort()
+        files.sort()
+        for name in subdirs + files:
+            full = os.path.join(directory, name)
+            relative = normalize(os.path.relpath(full, root))
+            info = os.lstat(full)
+            if stat.S_ISDIR(info.st_mode):
+                entries.append((relative, "dir", info, None))
+            elif stat.S_ISREG(info.st_mode):
+                with open(full, "rb") as handle:
+                    data = handle.read()
+                entries.append((relative, "file", info, data))
+            else:
+                fail(f"unsupported payload member: {relative} (symlinks/devices are not allowed)")
+    entries.sort(key=lambda entry: entry[0])
+    return entries
+
+
+def build(args):
+    entries = walk(args.root)
+
+    files = []
+    for path, kind, info, data in entries:
+        mode = info.st_mode & 0o777
+        if mode & 0o6000:
+            fail(f"setuid/setgid is not allowed: {path}")
+        if kind == "file":
+            files.append({
+                "path": path, "type": "file", "mode": mode,
+                "size": len(data), "sha256": hashlib.sha256(data).hexdigest(),
+            })
+        else:
+            files.append({
+                "path": path, "type": "dir", "mode": mode,
+                "size": 0, "sha256": hashlib.sha256(b"").hexdigest(),
+            })
+
+    manifest = {
+        "format_schema": 2,
+        "name": args.name,
+        "version": args.version,
+        "files": files,
+        "dependencies": args.dependency,
+        "provides": args.provides,
+        "conflicts": args.conflicts,
+        "installed_size": sum(entry["size"] for entry in files),
+    }
+    if args.summary:
+        manifest["summary"] = args.summary
+    if args.license:
+        manifest["license"] = args.license
+
+    document = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode() + b"\n"
+
+    extension = COMPRESSION_EXT[args.compression]
+    archive = os.path.join(args.out, f"{args.name}.{args.version}.tar.{extension}")
+
+    with open(archive, "wb") as raw:
+        with gzip.GzipFile(fileobj=raw, mode="wb", mtime=0, filename="") as compressed:
+            with tarfile.open(fileobj=compressed, mode="w",
+                              format=tarfile.USTAR_FORMAT) as tar:
+                info = tarfile.TarInfo("package.json")
+                info.size = len(document)
+                info.mode = 0o644
+                info.mtime = 0
+                info.uid = info.gid = 0
+                info.uname = info.gname = ""
+                tar.addfile(info, io_bytes(document))
+
+                for path, kind, info, data in entries:
+                    member = tarfile.TarInfo(path)
+                    member.mode = info.st_mode & 0o777
+                    member.mtime = 0
+                    member.uid = member.gid = 0
+                    member.uname = member.gname = ""
+                    if kind == "dir":
+                        member.type = tarfile.DIRTYPE
+                        member.size = 0
+                        tar.addfile(member)
+                    else:
+                        member.size = len(data)
+                        tar.addfile(member, io_bytes(data))
+
+    with open(archive, "rb") as handle:
+        payload = handle.read()
+
+    print(json.dumps({
+        "archive": os.path.basename(archive),
+        "compression": args.compression,
+        "sha256": hashlib.sha256(payload).hexdigest(),
+        "size": len(payload),
+        "dependencies": args.dependency,
+    }, sort_keys=True, indent=2))
+
+
+def io_bytes(data):
+    import io
+    return io.BytesIO(data)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--root", required=True)
+    parser.add_argument("--name", required=True)
+    parser.add_argument("--version", required=True)
+    parser.add_argument("--out", required=True)
+    parser.add_argument("--compression", default="gzip", choices=sorted(COMPRESSION_EXT))
+    parser.add_argument("--summary")
+    parser.add_argument("--license")
+    parser.add_argument("--dep", dest="dependency", action="append", default=[])
+    parser.add_argument("--provides", action="append", default=[])
+    parser.add_argument("--conflicts", action="append", default=[])
+    build(parser.parse_args())
+
+
+if __name__ == "__main__":
+    main()

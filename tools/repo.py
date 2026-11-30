@@ -1,0 +1,390 @@
+#!/usr/bin/env python3
+"""Astia package repository bot.
+
+Reads `upstreams.yaml`, resolves the newest upstream release for each recipe,
+cross-builds it against an Astia checkout, verifies the result with the native
+`pkg`, and publishes new packages with one commit per package.
+
+Run it locally: this is deliberately not a CI job.  ``--dry-run`` stops before
+committing.
+"""
+
+import argparse
+import hashlib
+import json
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+import yaml
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+
+def die(message):
+    print(f"repo: {message}", file=sys.stderr)
+    sys.exit(1)
+
+
+def run(command, **kwargs):
+    result = subprocess.run(command, **kwargs)
+
+    if result.returncode != 0:
+        die(f"command failed ({result.returncode}): {' '.join(map(str, command))}")
+
+    return result
+
+
+def expand(value, environment):
+    """Expand ${NAME:-default} against the environment."""
+
+    def replace(match):
+        name, default = match.group(1), match.group(2)
+        return environment.get(name, default or "")
+
+    if isinstance(value, str):
+        return re.sub(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}", replace, value)
+
+    if isinstance(value, dict):
+        return {key: expand(item, environment) for key, item in value.items()}
+
+    if isinstance(value, list):
+        return [expand(item, environment) for item in value]
+
+    return value
+
+
+def semver_key(version):
+    core = version.split("-", 1)[0].split(".")
+    numbers = tuple(int(part) for part in core)
+
+    return numbers + (0,) * (3 - len(numbers))
+
+
+def package_version(upstream):
+    parts = upstream.split(".")
+
+    while len(parts) < 3:
+        parts.append("0")
+
+    return ".".join(parts)
+
+
+def load_config():
+    path = ROOT / "upstreams.yaml"
+
+    if not path.is_file():
+        die("upstreams.yaml is missing")
+
+    config = expand(yaml.safe_load(path.read_text()), os.environ)
+
+    # Recipes reference these as ${ASTIA_ROOT} etc.; keep one source of truth.
+    os.environ.setdefault("ASTIA_ROOT", config["astia"]["root"])
+    os.environ.setdefault("ASTIA_SYSROOT", config["astia"]["sysroot"])
+    os.environ.setdefault("ASTIA_CRT0", config["astia"]["crt0"])
+
+    return config
+
+
+def load_recipe(name):
+    path = ROOT / "recipes" / name / "package.yaml"
+
+    if not path.is_file():
+        die(f"unknown recipe: {name}")
+
+    recipe = expand(yaml.safe_load(path.read_text()), os.environ)
+    recipe["directory"] = path.parent
+
+    return recipe
+
+
+def index_path(repo, arch):
+    return repo / arch / "index.json"
+
+
+def load_index_repo(repo, arch):
+    path = index_path(repo, arch)
+
+    if not path.is_file():
+        return {"schema": 2, "arch": arch, "repository": {"name": "astia", "channel": "stable"},
+                "packages": {}}
+
+    return json.loads(path.read_text())
+
+
+def upstream_tags(recipe):
+    url = recipe["upstream"]["git"]
+    result = subprocess.run(["git", "ls-remote", "--tags", "--refs", url],
+                            text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+    if result.returncode != 0:
+        die(f"cannot list tags of {url}: {result.stderr.strip()}")
+
+    pattern = re.compile(recipe["upstream"]["tag"])
+    versions = []
+
+    for line in result.stdout.splitlines():
+        reference = line.split("refs/tags/", 1)[-1]
+        match = pattern.match(reference)
+
+        if match:
+            versions.append(match.group("version"))
+
+    if not versions:
+        die(f"{recipe['name']}: no tag matches {recipe['upstream']['tag']}")
+
+    return sorted(versions, key=semver_key)
+
+
+def newest(recipe, index):
+    """Latest upstream version and whether the index already has it."""
+    if recipe.get("version"):
+        version = recipe["version"]
+        package = package_version(version)
+        installed = index.get("packages", {}).get(recipe["name"], {}).get("versions", {})
+
+        return version, package, package in installed
+
+    version = upstream_tags(recipe)[-1]
+    package = package_version(version)
+
+    installed = index.get("packages", {}).get(recipe["name"], {}).get("versions", {})
+
+    return version, package, package in installed
+
+
+def fetch(recipe, version, work):
+    url = recipe["upstream"]["asset"].format(version=version)
+    target = work / pathlib.PurePosixPath(url).name
+
+    print(f"repo: fetching {url}")
+    run(["curl", "-fsSL", "--max-time", "300", "-o", str(target), url])
+
+    digest = hashlib.sha256(target.read_bytes()).hexdigest()
+    print(f"repo: sha256 {digest}  {target.name}")
+
+    return target, digest
+
+
+def unpack(archive, work):
+    destination = work / "source"
+    destination.mkdir()
+
+    if archive.suffix in (".xz", ".bz2", ".gz"):
+        command = ["tar", "-xf", str(archive), "-C", str(destination), "--strip-components=1"]
+    else:
+        die(f"unsupported archive: {archive.name}")
+
+    run(command)
+
+    return destination
+
+
+def build(name, config, force=False):
+    recipe = load_recipe(name)
+    repo = ROOT
+    arch = config["arch"]
+    index = load_index_repo(repo, arch)
+    upstream, version, present = newest(recipe, index)
+
+    if present and not force:
+        print(f"repo: {name} {version} is already indexed (use --force to rebuild)")
+        return None
+
+    work = pathlib.Path(tempfile.mkdtemp(prefix=f"repo-{name}-"))
+    staging = work / "staging"
+    staging.mkdir()
+
+    try:
+        if recipe.get("upstream", {}).get("kind") == "vendored":
+            digest = None
+            source = pathlib.Path(expand(recipe["upstream"]["path"], os.environ))
+        else:
+            archive, digest = fetch(recipe, upstream, work)
+            source = unpack(archive, work)
+
+        environment = os.environ.copy()
+        environment.update({
+            "SOURCE": str(source),
+            "WORK": str(work),
+            "STAGING": str(staging),
+            "VERSION": version,
+            "UPSTREAM_VERSION": upstream,
+            "ASTIA_ROOT": config["astia"]["root"],
+            "ASTIA_SYSROOT": config["astia"]["sysroot"],
+            "ASTIA_CRT0": config["astia"]["crt0"],
+            "CLANG": os.environ.get("CLANG", "clang"),
+        })
+
+        run(["sh", str(recipe["directory"] / "build.sh")], env=environment)
+
+        (repo / arch).mkdir(exist_ok=True)
+
+        command = [sys.executable, str(ROOT / "tools/make-package.py"),
+                   "--root", str(staging), "--name", name, "--version", version,
+                   "--out", str(repo / arch)]
+        if recipe.get("summary"):
+            command += ["--summary", recipe["summary"]]
+        if recipe.get("license"):
+            command += ["--license", recipe["license"]]
+
+        entry = json.loads(run(command, text=True, stdout=subprocess.PIPE).stdout)
+
+        run([sys.executable, str(ROOT / "tools/make-index.py"),
+             "--repo", str(repo), "--arch", arch, "--name", "astia"])
+
+        print(f"repo: built {name} {version} ({entry['size']} bytes, {entry['sha256'][:12]}…)")
+
+        return {"name": name, "version": version, "upstream": upstream, "digest": digest}
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def verify(name, config):
+    recipe = load_recipe(name)
+    index = load_index_repo(ROOT, config["arch"])
+    versions = index.get("packages", {}).get(name, {}).get("versions", {})
+
+    if not versions:
+        die(f"{name} is not indexed")
+
+    version = sorted(versions, key=semver_key)[-1]
+    root = pathlib.Path(tempfile.mkdtemp(prefix=f"verify-{name}-"))
+
+    try:
+        run([config["astia"]["pkg"], "--root", str(root), "--arch", config["arch"],
+             "-s", "--repo", f"file://{ROOT}"])
+        run([config["astia"]["pkg"], "--root", str(root), "-i", name])
+
+        binary = root / "bin" / name
+
+        if binary.is_file():
+            header = run(["readelf", "-l", str(binary)], text=True,
+                         stdout=subprocess.PIPE).stdout
+
+            if "/lib/ld.astia.so" not in header:
+                die(f"verify: {binary} is not an Astia dynamic executable")
+        else:
+            library = root / "lib" / f"lib{name}.so"
+
+            if not library.is_file():
+                die(f"verify: neither bin/{name} nor lib/lib{name}.so was installed")
+
+            header = run(["readelf", "-d", str(library)], text=True,
+                         stdout=subprocess.PIPE).stdout
+
+            if "SONAME" not in header:
+                die(f"verify: {library} has no SONAME")
+
+        run([config["astia"]["pkg"], "--root", str(root), "-r", name])
+        print(f"repo: verified {name} {version} (install, ELF interpreter, remove)")
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
+def publish(name, config, dry_run=False):
+    index = load_index_repo(ROOT, config["arch"])
+    versions = index.get("packages", {}).get(name, {}).get("versions", {})
+    version = sorted(versions, key=semver_key)[-1]
+    arch = config["arch"]
+
+    message = f"pkg({name}): {version}"
+
+    if dry_run:
+        print(f"repo: would commit {message} and push")
+        return
+
+    run(["git", "-C", str(ROOT), "add", f"{arch}/{name}.{version}.tar.gz",
+         f"{arch}/index.json"])
+    run(["git", "-C", str(ROOT), "commit", "-m", message])
+    run(["git", "-C", str(ROOT), "pull", "--rebase", "--autostash"])
+    run(["git", "-C", str(ROOT), "push"])
+    print(f"repo: published {message}")
+
+
+def plan(config):
+    index = load_index_repo(ROOT, config["arch"])
+
+    for name in config["recipes"]:
+        recipe = load_recipe(name)
+        upstream, version, present = newest(recipe, index)
+        state = "indexed" if present else "new"
+
+        print(f"{name:12} {version:10} {state}  (upstream {upstream})")
+
+
+def lock():
+    path = ROOT / ".repo-bot.lock"
+
+    if path.exists():
+        try:
+            pid = int(path.read_text().split()[0])
+            os.kill(pid, 0)
+        except (ValueError, ProcessLookupError, PermissionError):
+            path.unlink()
+
+    try:
+        with open(path, "x") as handle:
+            handle.write(f"{os.getpid()} {time.time()}\n")
+    except FileExistsError:
+        die("another repo.py run is active (remove .repo-bot.lock if it is stale)")
+
+    return path
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--plan", action="store_true")
+    parser.add_argument("--build", metavar="NAME")
+    parser.add_argument("--all", action="store_true")
+    parser.add_argument("--verify", metavar="NAME")
+    parser.add_argument("--publish", metavar="NAME")
+    parser.add_argument("--force", action="store_true")
+    parser.add_argument("--dry-run", action="store_true")
+    arguments = parser.parse_args()
+
+    config = load_config()
+
+    if arguments.plan:
+        plan(config)
+        return
+
+    if arguments.verify:
+        verify(arguments.verify, config)
+        return
+
+    if arguments.publish:
+        publish(arguments.publish, config, arguments.dry_run)
+        return
+
+    names = [arguments.build] if arguments.build else config["recipes"] if arguments.all else []
+
+    if not names:
+        parser.error("pick --plan, --build NAME, --all, --verify NAME or --publish NAME")
+
+    lock_path = lock()
+
+    try:
+        for name in names:
+            built = build(name, config, arguments.force)
+
+            if built is None:
+                continue
+
+            verify(name, config)
+
+            if arguments.dry_run:
+                print(f"repo: dry run, not publishing {name} {built['version']}")
+            else:
+                publish(name, config)
+    finally:
+        lock_path.unlink(missing_ok=True)
+
+
+if __name__ == "__main__":
+    main()

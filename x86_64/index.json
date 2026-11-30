@@ -1,0 +1,47 @@
+{
+  "arch": "x86_64",
+  "generated_at": "2026-11-30T20:38:36Z",
+  "packages": {
+    "hello": {
+      "versions": {
+        "1.0.0": {
+          "compression": "gzip",
+          "dependencies": [],
+          "sha256": "6eed02ac84079eac0e038cd09ca3ffb632df99b11256bcb70df51054a28c0208",
+          "size": 63446
+        },
+        "1.0.1": {
+          "compression": "gzip",
+          "dependencies": [],
+          "sha256": "5530ceba4e40fb20d92e1b5bc8209a179534d954d234b6b4d89f019aec32ac9c",
+          "size": 456
+        }
+      }
+    },
+    "nano": {
+      "versions": {
+        "9.3.0": {
+          "compression": "gzip",
+          "dependencies": [],
+          "sha256": "8803ba7c679d80be982a39bcd94873d57d706ed0b2b60d5b6d6f1ed73d5975af",
+          "size": 117647
+        }
+      }
+    },
+    "ncurses": {
+      "versions": {
+        "6.6.0": {
+          "compression": "gzip",
+          "dependencies": [],
+          "sha256": "4ea64d7bbf69d1c6df70f2ab22fb9f8c07254b3eaf6ad72e16340dba525f5bd3",
+          "size": 203023
+        }
+      }
+    }
+  },
+  "repository": {
+    "channel": "stable",
+    "name": "astia"
+  },
+  "schema": 2
+}

@@ -1,0 +1,55 @@
+# astia-pkg
+
+Package repository for [Astia](https://github.com/arlirad/astia), format schema 2.
+
+```
+x86_64/
+  index.json                 catalog for this CPU architecture
+  hello.1.0.0.tar.gz         <name>.<version>.tar.<compression>
+```
+
+The architecture lives in the URL path, not in the package: every entry in an
+index is for that architecture by construction.
+
+## Layout rules
+
+- Archive name is deterministic: `<name>.<version>.tar.gz`. No extra suffix,
+  no per-architecture suffix (that is the directory).
+- Entries are sorted, timestamps and ownership are zeroed, so the same payload
+  always produces the same `sha256`.
+- Payload members are regular files and directories only. No symlinks, hard
+  links, devices, setuid/setgid, absolute paths or `..`.
+- `package.json` is inside the archive: `format_schema`, `name`, `version`,
+  `files[]` (`path`, `type`, `mode`, `size`, `sha256`), `dependencies[]`
+  (`{name, constraint}` with a mini-parser: `1.2.3`, `>=1.2.0, <2.0.0`),
+  `provides`, `conflicts`.
+- Configuration files set `"config": true` and live under `etc/`. They are kept
+  on remove and are not overwritten when edited.
+
+## Adding a package
+
+```sh
+tools/make-package.py --root hello/root --name hello --version 1.0.1 \
+    --out x86_64 --summary "Hello world for Astia" --license MIT
+tools/make-index.py --repo . --arch x86_64
+```
+
+`make-package.py` prints the index entry (`sha256`, `size`) and
+`make-index.py` rewrites `x86_64/index.json` from the archives present.
+
+## Consuming it
+
+`/etc/pkg.yaml` on the machine:
+
+```yaml
+repos:
+  - name: astia
+    url: https://raw.githubusercontent.com/arlirad/astia-packages/refs/heads/main/
+```
+
+Then `pkg -s`, `pkg -i hello`, `pkg list`, `pkg remove hello`.
+
+## Trust
+
+Packages are unsigned digests for now: HTTPS protects transport, not
+authorship. Signed indexes are planned.
