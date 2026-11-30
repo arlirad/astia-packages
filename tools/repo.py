@@ -76,12 +76,22 @@ def package_version(upstream):
 
 
 def load_config():
-    path = ROOT / "upstreams.yaml"
+    building = pathlib.Path(os.environ.get("BUILDING", ROOT / "building.yaml"))
 
-    if not path.is_file():
+    if not building.is_file():
+        die("building.yaml is missing: copy building.example.yaml and edit it")
+
+    config = expand(yaml.safe_load(building.read_text()), os.environ)
+
+    upstreams = ROOT / "upstreams.yaml"
+
+    if not upstreams.is_file():
         die("upstreams.yaml is missing")
 
-    config = expand(yaml.safe_load(path.read_text()), os.environ)
+    shared = expand(yaml.safe_load(upstreams.read_text()), os.environ)
+
+    config["arch"] = shared.get("arch", "x86_64")
+    config["recipes"] = shared.get("recipes", [])
 
     # Recipes reference these as ${ASTIA_ROOT} etc.; keep one source of truth.
     os.environ.setdefault("ASTIA_ROOT", config["astia"]["root"])
