@@ -218,8 +218,21 @@ def build(name, config, force=False):
             archive, digest = fetch(recipe, upstream, work)
             source = unpack(archive, work)
 
+        prefix = work / "prefix"
+        prefix.mkdir()
+
+        requires = list(recipe.get("build_requires", []))
+
+        if requires:
+            run([config["astia"]["pkg"], "--root", str(prefix), "--arch", arch,
+                 "-s", "--repo", f"file://{ROOT}"])
+
+            for requirement in requires:
+                run([config["astia"]["pkg"], "--root", str(prefix), "-i", requirement])
+
         environment = os.environ.copy()
         environment.update({
+            "PREFIX": str(prefix),
             "SOURCE": str(source),
             "WORK": str(work),
             "STAGING": str(staging),
@@ -242,6 +255,9 @@ def build(name, config, force=False):
             command += ["--summary", recipe["summary"]]
         if recipe.get("license"):
             command += ["--license", recipe["license"]]
+
+        for requirement in recipe.get("depends", []):
+            command += ["--dep", requirement]
 
         entry = json.loads(run(command, text=True, stdout=subprocess.PIPE).stdout)
 

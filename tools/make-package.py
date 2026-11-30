@@ -12,6 +12,7 @@ import gzip
 import hashlib
 import json
 import os
+import re
 import stat
 import sys
 import tarfile
@@ -22,6 +23,21 @@ COMPRESSION_EXT = {"gzip": "gz", "zstd": "zst", "xz": "xz"}
 def fail(message):
     print(f"make-package: {message}", file=sys.stderr)
     sys.exit(1)
+
+
+def dependency(text):
+    match = re.match(r"^([A-Za-z0-9][A-Za-z0-9+_.-]*)\s*(.*)$", text)
+
+    if match is None:
+        fail(f"invalid dependency: {text}")
+
+    name, constraint = match.groups()
+    entry = {"name": name}
+
+    if constraint:
+        entry["constraint"] = constraint
+
+    return entry
 
 
 def normalize(name):
@@ -78,7 +94,7 @@ def build(args):
         "name": args.name,
         "version": args.version,
         "files": files,
-        "dependencies": args.dependency,
+        "dependencies": [dependency(item) for item in args.dependency],
         "provides": args.provides,
         "conflicts": args.conflicts,
         "installed_size": sum(entry["size"] for entry in files),
@@ -127,7 +143,7 @@ def build(args):
         "compression": args.compression,
         "sha256": hashlib.sha256(payload).hexdigest(),
         "size": len(payload),
-        "dependencies": args.dependency,
+        "dependencies": [dependency(item) for item in args.dependency],
     }, sort_keys=True, indent=2))
 
 

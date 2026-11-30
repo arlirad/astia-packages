@@ -1,6 +1,6 @@
 {
   "arch": "x86_64",
-  "generated_at": "2026-11-30T20:38:36Z",
+  "generated_at": "2026-11-30T20:48:54Z",
   "packages": {
     "hello": {
       "versions": {
@@ -22,9 +22,13 @@
       "versions": {
         "9.3.0": {
           "compression": "gzip",
-          "dependencies": [],
-          "sha256": "8803ba7c679d80be982a39bcd94873d57d706ed0b2b60d5b6d6f1ed73d5975af",
-          "size": 117647
+          "dependencies": [
+            {
+              "name": "ncurses"
+            }
+          ],
+          "sha256": "931e6309771b4711891d8f658eed5c7672b569aa1370d4b0ba9246f29488560b",
+          "size": 115877
         }
       }
     },
@@ -33,8 +37,8 @@
         "6.6.0": {
           "compression": "gzip",
           "dependencies": [],
-          "sha256": "4ea64d7bbf69d1c6df70f2ab22fb9f8c07254b3eaf6ad72e16340dba525f5bd3",
-          "size": 203023
+          "sha256": "64e1214ae52b39ac6776ff1a570557ed2e7389e4b735f6a06f2d311983994973",
+          "size": 202850
         }
       }
     }

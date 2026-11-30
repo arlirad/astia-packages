@@ -3,7 +3,7 @@
 set -eu
 
 : "${SOURCE:?}" "${STAGING:?}" "${WORK:?}" "${VERSION:?}"
-: "${ASTIA_ROOT:?}" "${ASTIA_SYSROOT:?}" "${ASTIA_CRT0:?}"
+: "${ASTIA_ROOT:?}" "${ASTIA_SYSROOT:?}" "${ASTIA_CRT0:?}" "${PREFIX:?}"
 
 # nano 9.3 bundles a gnulib whose fseterr.c has no branch for this stdio;
 # enable its portable fallback (the one gnulib keeps disabled by default).
@@ -16,6 +16,7 @@ NANO_BUILD="$WORK/nano-build" \
 ASTIA_SYSROOT="$ASTIA_SYSROOT" \
 ASTIA_CRT0="$ASTIA_CRT0" \
 CLANG="${CLANG:-clang}" \
+NANO_NCURSES_PREFIX="$PREFIX" \
     sh "$ASTIA_ROOT/toolchain/build-nano.sh"
 
 mkdir -p "$STAGING/bin"

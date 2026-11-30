@@ -38,7 +38,7 @@ infocmp_path=$(command -v infocmp)
         --with-fallbacks=vt220 --without-dlsym --without-gpm \
         --disable-home-terminfo --disable-root-environ --disable-widec \
         --disable-ext-colors --enable-termcap \
-        CC="$cc" CFLAGS='-O2 -fPIC' \
+        CC="$cc" CFLAGS='-O2 -fPIC -ftls-model=initial-exec' \
         LDFLAGS="-nostdlib -static -Wl,-no-pie" \
         LIBS="$ASTIA_CRT0 $ASTIA_SYSROOT/lib/libastia_libc.a $builtins"
 )
