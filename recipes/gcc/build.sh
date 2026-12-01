@@ -120,8 +120,8 @@ log "configuring stage 1"
 fi
 log "building stage 1"
 make -j"$jobs" all-gcc
-make -j"$jobs" all-target-libgcc
-make -j"$jobs" all-target-libstdc++-v3 CXXFLAGS_FOR_TARGET="-fPIC"
+make -j"$jobs" all-target-libgcc CFLAGS_FOR_TARGET="-fPIC"
+make -j"$jobs" all-target-libstdc++-v3 CFLAGS_FOR_TARGET="-fPIC" CXXFLAGS_FOR_TARGET="-fPIC"
 make install-gcc install-target-libgcc install-target-libstdc++-v3
 
 s1_gcc=$s1/bin/$target-gcc
@@ -259,6 +259,60 @@ for extra in libgcc_eh.a libgcov.a; do
     fi
 done
 cp "$s1/$target/lib/libstdc++.a" "$STAGING/$target/lib/libstdc++.a"
+
+# The Astia ld rejects an archive whose BFD symbol table grows past roughly
+# half a megabyte in this configuration.  Split libstdc++ into parts whose
+# tables stay well below that and name the aggregate with a GROUP script.
+python3 - "$STAGING/$target/lib/libstdc++.a" "$STAGING/$target/lib" "$target" <<'PYSPLIT'
+import pathlib
+import subprocess
+import sys
+
+archive = pathlib.Path(sys.argv[1])
+directory = pathlib.Path(sys.argv[2])
+target = sys.argv[3]
+work = directory / ".libstdc++-split"
+work.mkdir(exist_ok=True)
+members = subprocess.run(["ar", "t", str(archive)], check=True, text=True,
+                         stdout=subprocess.PIPE).stdout.split()
+
+for member in members:
+    subprocess.run(["ar", "p", str(archive), member], check=True,
+                   stdout=(work / member).open("wb"))
+
+def symbol_bytes(member):
+    out = subprocess.run(["nm", "--defined-only", "--extern-only", str(member)],
+                         check=True, text=True, stdout=subprocess.PIPE).stdout
+    names = [line.split()[-1] for line in out.splitlines() if len(line.split()) >= 3]
+    return 4 * len(names) + sum(len(name) + 1 for name in names)
+
+limit = 350000
+parts = []
+current = []
+current_bytes = 0
+for member in members:
+    size = symbol_bytes(work / member)
+    if current and current_bytes + size > limit:
+        parts.append(current)
+        current = []
+        current_bytes = 0
+    current.append(member)
+    current_bytes += size
+if current:
+    parts.append(current)
+
+part_names = []
+for index, part in enumerate(parts, 1):
+    name = f"libstdc++_{index}.a"
+    subprocess.run(["ar", "rcs", str(directory / name)] +
+                   [str(work / member) for member in part], check=True)
+    part_names.append(name)
+
+archive.write_text("GROUP ( " + " ".join(part_names) + " )\n")
+for member in members:
+    (work / member).unlink()
+work.rmdir()
+PYSPLIT
 cp -RL "$s1/$target/include/c++" "$STAGING/include/c++"
 
 # PIC crt objects: the stock target build only emits crtbegin.o/crtend.o,
