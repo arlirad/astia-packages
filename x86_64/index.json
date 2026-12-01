@@ -1,6 +1,6 @@
 {
   "arch": "x86_64",
-  "generated_at": "2026-12-01T11:39:56Z",
+  "generated_at": "2026-12-01T11:41:29Z",
   "packages": {
     "coreutils": {
       "versions": {
@@ -65,6 +65,16 @@
           "dependencies": [],
           "sha256": "b90aade1f838ba5059556847e37d710eba99228f32d29daf80cf367103be10f3",
           "size": 658393
+        }
+      }
+    },
+    "kernel-headers": {
+      "versions": {
+        "0.1.0": {
+          "compression": "gzip",
+          "dependencies": [],
+          "sha256": "14bdd4bdd556ab670377c34b1e58c46390e2615c08cb8e142437c3ac5349ccb6",
+          "size": 156875
         }
       }
     },
