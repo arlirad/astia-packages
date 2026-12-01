@@ -337,32 +337,47 @@ def verify(name, config):
 
             return
 
-        binary = root / recipe.get("binary", f"bin/{name}")
+        targets = recipe.get("verify")
 
-        if binary.is_file():
-            if recipe.get("static"):
-                header = run(["readelf", "-h", str(binary)], text=True,
-                             stdout=subprocess.PIPE).stdout
+        if targets:
+            for relative in targets:
+                binary = root / relative
 
-                if "ELF" not in header:
-                    die(f"verify: {binary} is not an ELF executable")
-            else:
+                if not binary.is_file():
+                    die(f"verify: {relative} was not installed")
+
                 header = run(["readelf", "-l", str(binary)], text=True,
                              stdout=subprocess.PIPE).stdout
 
                 if "/lib/ld.astia.so" not in header:
                     die(f"verify: {binary} is not an Astia dynamic executable")
         else:
-            library = root / recipe.get("library", f"lib/lib{name}.so")
+            binary = root / recipe.get("binary", f"bin/{name}")
 
-            if not library.is_file():
-                die(f"verify: neither bin/{name} nor lib/lib{name}.so was installed")
+            if binary.is_file():
+                if recipe.get("static"):
+                    header = run(["readelf", "-h", str(binary)], text=True,
+                                 stdout=subprocess.PIPE).stdout
 
-            header = run(["readelf", "-d", str(library)], text=True,
-                         stdout=subprocess.PIPE).stdout
+                    if "ELF" not in header:
+                        die(f"verify: {binary} is not an ELF executable")
+                else:
+                    header = run(["readelf", "-l", str(binary)], text=True,
+                                 stdout=subprocess.PIPE).stdout
 
-            if "SONAME" not in header:
-                die(f"verify: {library} has no SONAME")
+                    if "/lib/ld.astia.so" not in header:
+                        die(f"verify: {binary} is not an Astia dynamic executable")
+            else:
+                library = root / recipe.get("library", f"lib/lib{name}.so")
+
+                if not library.is_file():
+                    die(f"verify: neither bin/{name} nor lib/lib{name}.so was installed")
+
+                header = run(["readelf", "-d", str(library)], text=True,
+                             stdout=subprocess.PIPE).stdout
+
+                if "SONAME" not in header:
+                    die(f"verify: {library} has no SONAME")
 
         run([config["astia"]["pkg"], "--root", str(root), "-r", name])
         print(f"repo: verified {name} {version} (install, ELF interpreter, remove)")

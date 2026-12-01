@@ -14,3 +14,4 @@ recipes:
   - nano
   - ncurses
   - sysutils
+  - binutils

@@ -1,0 +1,22 @@
+name: binutils
+summary: GNU binutils (assembler, linker, archiver, and ELF utilities)
+license: GPL-3.0-or-later
+version: "2.47"
+upstream:
+  kind: release
+  asset: https://ftp.gnu.org/gnu/binutils/binutils-{version}.tar.xz
+verify:
+  - bin/as
+  - bin/ld
+  - bin/ar
+  - bin/ranlib
+  - bin/nm
+  - bin/objcopy
+  - bin/objdump
+  - bin/readelf
+  - bin/size
+  - bin/strings
+  - bin/strip
+  - bin/addr2line
+  - bin/c++filt
+  - bin/elfedit
