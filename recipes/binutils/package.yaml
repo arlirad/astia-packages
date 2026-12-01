@@ -1,10 +1,12 @@
 name: binutils
 summary: GNU binutils (assembler, linker, archiver, and ELF utilities)
 license: GPL-3.0-or-later
-version: "2.47"
+version: "2.47.1"
 upstream:
   kind: release
-  asset: https://ftp.gnu.org/gnu/binutils/binutils-{version}.tar.xz
+  # The 2.47.1 package release carries the /lib/ldscripts fix; the upstream
+  # tarball is still 2.47.
+  asset: https://ftp.gnu.org/gnu/binutils/binutils-2.47.tar.xz
 verify:
   - bin/as
   - bin/ld

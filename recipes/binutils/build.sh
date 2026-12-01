@@ -192,7 +192,7 @@ CFLAGS="-O2 -g0" \
 "$SOURCE/configure" \
     --build="$($host_cc -dumpmachine)" \
     --host="$target" --target="$target" \
-    --prefix=/ \
+    --prefix=/ --libdir=/lib \
     --disable-nls --disable-werror \
     --disable-gdb --disable-sim --disable-gprofng --disable-gold \
     --disable-plugins --disable-libdecnumber --disable-readline --disable-libctf \
@@ -202,7 +202,13 @@ CFLAGS="-O2 -g0" \
 
 make -j "$jobs" all-gas all-ld all-binutils
 
-mkdir -p "$STAGING/bin" "$STAGING/ldscripts"
+# ld derives its compiled-in script directory from scriptdir, which defaults
+# to $(tooldir)/lib.  Rebuild the linker with an explicit override so the
+# installed binary looks in /lib/ldscripts, matching the package layout.
+make -C "$obj/ld" clean
+make -C "$obj/ld" -j "$jobs" scriptdir=/lib
+
+mkdir -p "$STAGING/bin" "$STAGING/lib/ldscripts"
 
 install -m 0755 "$obj/gas/as-new" "$STAGING/bin/as"
 install -m 0755 "$obj/ld/ld-new" "$STAGING/bin/ld"
@@ -215,6 +221,6 @@ install -m 0755 "$obj/binutils/nm-new" "$STAGING/bin/nm"
 install -m 0755 "$obj/binutils/strip-new" "$STAGING/bin/strip"
 install -m 0755 "$obj/binutils/cxxfilt" "$STAGING/bin/c++filt"
 
-# ld's compiled-in script directory is /ldscripts (--prefix=/).
-install -m 0644 "$obj"/ld/ldscripts/* "$STAGING/ldscripts/"
-rm -f "$STAGING/ldscripts/stamp"
+# ld's compiled-in script directory is /lib/ldscripts (--prefix=/ --libdir=/lib).
+install -m 0644 "$obj"/ld/ldscripts/* "$STAGING/lib/ldscripts/"
+rm -f "$STAGING/lib/ldscripts/stamp"
