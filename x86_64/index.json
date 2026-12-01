@@ -1,6 +1,6 @@
 {
   "arch": "x86_64",
-  "generated_at": "2026-12-01T11:39:07Z",
+  "generated_at": "2026-12-01T11:39:11Z",
   "packages": {
     "coreutils": {
       "versions": {
@@ -19,6 +19,16 @@
           "dependencies": [],
           "sha256": "541bdc342f6b4c1b74632402ef9492171585e379224a30d833b05c68d4b61720",
           "size": 73897
+        }
+      }
+    },
+    "dhcpcd": {
+      "versions": {
+        "0.1.0": {
+          "compression": "gzip",
+          "dependencies": [],
+          "sha256": "e53246c919d06419bac1f22be281307455744faa2af93168383c4ceac8855f19",
+          "size": 74380
         }
       }
     },
