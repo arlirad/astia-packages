@@ -68,7 +68,9 @@ def semver_key(version):
 
 
 def package_version(upstream):
-    parts = upstream.split(".")
+    # OpenSSH portable spells its patch level as a p-suffix (9.9p2); the
+    # package manager only accepts numeric components, so promote it to one.
+    parts = upstream.replace("p", ".").split(".")
 
     while len(parts) < 3:
         parts.append("0")

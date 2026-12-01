@@ -1,0 +1,28 @@
+name: openssh
+version: "9.9p2"
+summary: "OpenSSH: secure shell client, server and key generator"
+license: BSD-2-Clause
+binary: bin/ssh
+upstream:
+  asset: 'https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-{version}.tar.gz'
+build_requires:
+  - libc
+depends:
+  - libc >=0.1.2
+install:
+  - from: build/output/ssh
+    to: bin/ssh
+    mode: "0755"
+  - from: build/output/ssh-keygen
+    to: bin/ssh-keygen
+    mode: "0755"
+  - from: build/output/sshd
+    to: sbin/sshd
+    mode: "0755"
+  - from: build/output/sshd-session
+    to: libexec/sshd-session
+    mode: "0755"
+  - from: config/etc/ssh/sshd_config
+    to: etc/ssh/sshd_config
+    base: recipe
+    config: true
