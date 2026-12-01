@@ -1,5 +1,5 @@
 name: kernel-headers
-summary: "Astia kernel ABI headers (userspace API and module interfaces)"
+summary: "Astia kernel headers: the whole include/astia tree"
 license: MIT
 file: include/astia/api/syscalls.h
 upstream:
