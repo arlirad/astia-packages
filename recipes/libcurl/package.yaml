@@ -1,0 +1,18 @@
+name: libcurl
+summary: "libcurl: URL transfer library for Astia (built with Mbed TLS)"
+license: curl
+library: lib/libcurl.so
+upstream:
+  kind: github-releases
+  repo: curl/curl
+  prefix: curl-
+build_requires:
+  - libc
+  - mbedtls
+install:
+  - from: result/libcurl.so
+    to: lib/libcurl.so
+    mode: "0755"
+  - from: source/include/curl
+    to: include/curl
+    base: source

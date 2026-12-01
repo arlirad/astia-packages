@@ -4,3 +4,8 @@ astia:
   sysroot: /path/to/astia/build/sysroot
   crt0: /path/to/astia/build/crt0.o
   pkg: /path/to/astia/build/pkg_host
+
+# Optional: raises the GitHub API rate limit used to discover releases.
+# The real value belongs in building.yaml, which is git-ignored.
+github:
+  token: ""

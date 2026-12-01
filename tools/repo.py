@@ -151,8 +151,101 @@ def upstream_tags(recipe):
     return sorted(versions, key=semver_key)
 
 
-def newest(recipe, index):
+PRERELEASE = re.compile(r"(?:^|[-._])(?:alpha|beta|rc|pre|preview|dev|snapshot|milestone)s?\d*", re.I)
+
+DISCOVERED = {}
+
+
+def normalise_version(text, prefix=""):
+    text = text.strip()
+    if prefix and text.startswith(prefix):
+        text = text[len(prefix):]
+    text = text.lstrip("v")
+    return text.replace("_", ".")
+
+
+def github_releases(recipe, config):
+    """Newest non-prerelease GitHub release and its source archive."""
+    upstream = recipe["upstream"]
+    api = f"https://api.github.com/repos/{upstream['repo']}/releases?per_page=100"
+    command = ["curl", "-fsSL"]
+    token = os.environ.get("GITHUB_TOKEN") or (
+        config.get("github", {}).get("token") if config else None)
+
+    if token:
+        command += ["-H", f"Authorization: Bearer {token}"]
+
+    command.append(api)
+    releases = json.loads(run(command, text=True, stdout=subprocess.PIPE).stdout)
+
+    candidates = []
+
+    for release in releases:
+        if release.get("draft") or release.get("prerelease"):
+            continue
+
+        version = normalise_version(release["tag_name"], upstream.get("prefix", ""))
+        if PRERELEASE.search(version) or not re.match(r"^\d+\.\d+", version):
+            continue
+
+        asset = next((a["browser_download_url"] for a in release.get("assets", [])
+                      if a["name"].endswith((".tar.gz", ".tar.xz", ".tar.bz2"))),
+                     release.get("tarball_url"))
+        candidates.append((version, asset))
+
+    if not candidates:
+        die(f"{recipe['name']}: no stable GitHub release found")
+
+    return max(candidates, key=lambda item: semver_key(item[0]))
+
+
+def listed_version(recipe):
+    """Newest stable archive in an upstream directory listing."""
+    upstream = recipe["upstream"]
+    page = run(["curl", "-fsSL", upstream["url"]], text=True, stdout=subprocess.PIPE).stdout
+    pattern = re.compile(upstream["pattern"])
+    candidates = []
+
+    for match in pattern.finditer(page):
+        version = match.group("version")
+
+        if PRERELEASE.search(version):
+            continue
+
+        candidates.append((version, urljoin(upstream["url"], match.group(0))))
+
+    if not candidates:
+        die(f"{recipe['name']}: no stable version listed at {upstream['url']}")
+
+    return max(candidates, key=lambda item: semver_key(item[0]))
+
+
+def discover(recipe, config):
+    """(version, asset) for the upstream, or None for pinned/tagged recipes."""
+    upstream = recipe.get("upstream", {})
+    kind = upstream.get("kind")
+
+    if kind == "github-releases":
+        return github_releases(recipe, config)
+    if kind == "listing":
+        return listed_version(recipe)
+
+    return None
+
+
+def newest(recipe, index, config=None):
     """Latest upstream version and whether the index already has it."""
+    discovered = discover(recipe, config)
+
+    if discovered is not None:
+        version, asset = discovered
+        DISCOVERED[recipe["name"]] = asset
+
+        package = package_version(version)
+        installed = index.get("packages", {}).get(recipe["name"], {}).get("versions", {})
+
+        return version, package, package in installed
+
     if recipe.get("version"):
         version = recipe["version"]
         package = package_version(version)
@@ -169,7 +262,7 @@ def newest(recipe, index):
 
 
 def fetch(recipe, version, work):
-    url = recipe["upstream"]["asset"].format(version=version)
+    url = DISCOVERED.get(recipe["name"]) or recipe["upstream"]["asset"].format(version=version)
     target = work / pathlib.PurePosixPath(url).name
 
     print(f"repo: fetching {url}")
@@ -237,7 +330,7 @@ def build(name, config, force=False):
     repo = ROOT
     arch = config["arch"]
     index = load_index_repo(repo, arch)
-    upstream, version, present = newest(recipe, index)
+    upstream, version, present = newest(recipe, index, config)
 
     if present and not force:
         print(f"repo: {name} {version} is already indexed (use --force to rebuild)")
@@ -410,7 +503,7 @@ def plan(config):
 
     for name in config["recipes"]:
         recipe = load_recipe(name)
-        upstream, version, present = newest(recipe, index)
+        upstream, version, present = newest(recipe, index, config)
         state = "indexed" if present else "new"
 
         print(f"{name:12} {version:10} {state}  (upstream {upstream})")
