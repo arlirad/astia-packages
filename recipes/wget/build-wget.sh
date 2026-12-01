@@ -81,14 +81,15 @@ ln -sfn "$crt0" "$config_compat_dir/crt0.o"
 ln -sfn "$builtins" "$config_compat_dir/libclang_rt.builtins.a"
 ln -sfn "$sysroot/lib/libastia_libc.a" "$config_compat_dir/libastia_libc.a"
 ln -sfn "$sysroot/lib/libc.so" "$config_compat_dir/libc.so"
-ln -sfn "$root/toolchain/astia-ports" "$config_compat_dir/astia-ports"
+mkdir -p "$config_compat_dir/astia-ports"
+ln -sfn "$root/errno-macros.h" "$config_compat_dir/astia-ports/errno-macros.h"
 for stub in resolv nsl dl pthread rt; do
     ar rcs "$config_compat_dir/lib$stub.a"
 done
 
 cat >"$build/astia-cc" <<EOF
 #!/bin/sh
-exec $clang --target=$target -D__linux__ -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem "$resource_dir/include" -isystem "$config_compat_dir/sysroot/include" -include "$config_compat_dir/astia-ports/errno-macros.h" "\$@"
+exec $clang --target=$target -D__linux__ -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem "$resource_dir/include" -isystem "$config_compat_dir/sysroot/include" -L"$sysroot/lib" -include "$config_compat_dir/astia-ports/errno-macros.h" "\$@"
 EOF
 
 chmod +x "$build/astia-cc"
@@ -170,7 +171,7 @@ if [ ! -f "$build/Makefile" ] || [ ! -f "$build/.astia-config-key" ] ||
         CC="$compiler_launcher" \
         CPPFLAGS="-I$config_compat_dir/sysroot/include" \
         CFLAGS='-O0' \
-        LDFLAGS="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib -L$config_compat_dir" \
+        LDFLAGS="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib -L$sysroot/lib -L$config_compat_dir" \
         LIBS="$config_compat_dir/crt0.o $builtins $sysroot/lib/libc.so"
     printf '%s\n' "$config_key" >"$build/.astia-config-key"
 fi
