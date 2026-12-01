@@ -459,6 +459,12 @@ def verify(name, config):
 
                 if "/lib/ld.astia.so" not in header:
                     die(f"verify: {binary} is not an Astia dynamic executable")
+
+                header = run(["readelf", "-h", str(binary)], text=True,
+                             stdout=subprocess.PIPE).stdout
+
+                if "DYN" not in header:
+                    die(f"verify: {binary} is not a PIE")
         else:
             binary = root / recipe.get("binary", f"bin/{name}")
 

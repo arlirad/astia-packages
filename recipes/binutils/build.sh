@@ -63,7 +63,7 @@ for arg in "\$@"; do
         *ld-new*) unresolved="-Wl,--unresolved-symbols=ignore-all" ;;
     esac
 done
-exec \$base -nostdlib -Wl,-Bdynamic -Wl,-e,_start \\
+exec \$base -nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start \\
     -Wl,--dynamic-linker=/lib/ld.astia.so \\
     -Wl,-rpath-link,"$ASTIA_SYSROOT/lib" -Wl,-z,noexecstack \\
     \$unresolved -L"$ASTIA_SYSROOT/lib" "\$@" \\
