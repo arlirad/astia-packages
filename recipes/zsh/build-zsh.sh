@@ -55,12 +55,13 @@ sysroot_content_key=$(
 )
 
 mkdir -p "$build"
+cd "$build"
 config_compat_dir=${TMPDIR:-/tmp}/astia-zsh-config-$(printf '%s' "$build" |
     sha256sum | awk '{print $1}')
 mkdir -p "$config_compat_dir"
 ln -sfn "$sysroot" "$config_compat_dir/sysroot"
 ln -sfn "$zsh_build_source" "$config_compat_dir/source"
-ln -sfn "$build/astia/image/crt0.o" "$config_compat_dir/crt0.o"
+ln -sfn "$sysroot/lib/crt0.o" "$config_compat_dir/crt0.o"
 ln -sfn "$sysroot/lib/libastia_libc.a" "$config_compat_dir/libastia_libc.a"
 ln -sfn "$sysroot/lib/libc.so" "$config_compat_dir/libc.so"
 ln -sfn "$builtins" "$config_compat_dir/libclang_rt_builtins.a"
