@@ -1,6 +1,6 @@
 {
   "arch": "x86_64",
-  "generated_at": "2026-12-01T11:36:18Z",
+  "generated_at": "2026-12-01T11:39:07Z",
   "packages": {
     "coreutils": {
       "versions": {
@@ -89,6 +89,16 @@
           "dependencies": [],
           "sha256": "e364df4008eb8f14b00ffcb8e5be4f068de58ad68fa950705123987087f4e701",
           "size": 214662
+        }
+      }
+    },
+    "netctl": {
+      "versions": {
+        "0.1.0": {
+          "compression": "gzip",
+          "dependencies": [],
+          "sha256": "d390c58bd9be55eba2829802992e66df1839300cf38cdd5cce1eb347b9538e27",
+          "size": 73544
         }
       }
     },
