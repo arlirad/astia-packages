@@ -27,6 +27,8 @@ mkdir -p "$obj"
 tic_path=$(command -v tic)
 infocmp_path=$(command -v infocmp)
 
+# No terminfo database is shipped: the shells export TERM=xterm (and
+# xterm-16color), while the pty smoke uses vt220, so compile all three in.
 (
     cd "$obj"
     TIC="$tic_path" INFOCMP="$infocmp_path" "$SOURCE/configure" \
@@ -35,7 +37,7 @@ infocmp_path=$(command -v infocmp)
         --without-shared --with-normal --without-debug --without-ada \
         --without-cxx --without-cxx-binding --without-progs --without-tests \
         --without-manpages --disable-db-install --disable-database \
-        --with-fallbacks=vt220 --without-dlsym --without-gpm \
+        --with-fallbacks=vt220,xterm,xterm-16color --without-dlsym --without-gpm \
         --disable-home-terminfo --disable-root-environ --disable-widec \
         --disable-ext-colors --enable-termcap \
         CC="$cc" CFLAGS='-O2 -fPIC -ftls-model=initial-exec' \
