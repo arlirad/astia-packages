@@ -15,6 +15,7 @@ set -eu
 
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 version=${VERSION:?}
+sha256=ec35b18a6c593cf98c3e30db8b98ff93e8940a8c4e690e66b41dfc011d678110
 url=${ASTIA_MBEDTLS_URL:-https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-$version/mbedtls-$version.tar.bz2}
 build=${MBEDTLS_BUILD:-$root/build/user/mbedtls}
 sysroot=${ASTIA_SYSROOT:-$build/sysroot}
