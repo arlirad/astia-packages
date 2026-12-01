@@ -167,7 +167,7 @@ if [ ! -f "$build/Makefile" ] || [ ! -f "$build/.astia-config-key" ] ||
         --disable-nls --disable-iri --disable-pcre --disable-pcre2 \
         --disable-xattr --disable-opie \
         --disable-ntlm --without-libpsl --without-zlib --without-libuuid \
-        --with-ssl=no \
+        --with-ssl=openssl --with-libssl-prefix="$sysroot" \
         CC="$compiler_launcher" \
         CPPFLAGS="-I$config_compat_dir/sysroot/include" \
         CFLAGS='-O0' \

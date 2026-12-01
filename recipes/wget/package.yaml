@@ -8,6 +8,10 @@ upstream:
   pattern: 'href="wget-(?P<version>[0-9]+\.[0-9]+(?:\.[0-9]+)?)\.tar\.gz"'
 build_requires:
   - libc
+  - openssl
+depends:
+  - openssl
+  - libc >=0.1.2
 install:
   - from: build/output/wget
     to: bin/wget
