@@ -2,6 +2,10 @@
 # git-ignored: copy building.example.yaml and point it at your astia checkout.
 arch: x86_64
 recipes:
+  - coreutils
+  - init
+  - daemond
   - libc
   - nano
   - ncurses
+  - sysutils

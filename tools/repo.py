@@ -195,6 +195,43 @@ def unpack(archive, work):
     return destination
 
 
+def stage(recipe, work, source, staging):
+    """Copy the recipe's declared artifacts into the package root.
+
+    Each entry names a glob under `work` (or `source`), the destination in the
+    package, and optionally a file mode.  A destination without a suffix is a
+    directory; one with a suffix is the file's exact path.
+    """
+    for entry in recipe.get("install", []):
+        base = source if entry.get("base") == "source" else work
+        matches = sorted(base.glob(entry["from"]))
+
+        if not matches:
+            die(f"install pattern matched nothing: {entry['from']}")
+
+        target = staging / entry["to"]
+        as_directory = not target.suffix
+        mode = int(entry["mode"], 8) if entry.get("mode") else None
+
+        for match in matches:
+            if match.is_dir():
+                for item in sorted(match.rglob("*")):
+                    if item.is_dir():
+                        continue
+                    destination = target / item.relative_to(match)
+                    destination.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(item, destination)
+                    if mode:
+                        destination.chmod(mode)
+                continue
+
+            destination = target / match.name if as_directory else target
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(match, destination)
+            if mode:
+                destination.chmod(mode)
+
+
 def build(name, config, force=False):
     recipe = load_recipe(name)
     repo = ROOT
@@ -246,6 +283,8 @@ def build(name, config, force=False):
 
         run(["sh", str(recipe["directory"] / "build.sh")], env=environment)
 
+        stage(recipe, work, source, staging)
+
         (repo / arch).mkdir(exist_ok=True)
 
         command = [sys.executable, str(ROOT / "tools/make-package.py"),
@@ -287,7 +326,7 @@ def verify(name, config):
              "-s", "--repo", f"file://{ROOT}"])
         run([config["astia"]["pkg"], "--root", str(root), "-i", name])
 
-        binary = root / "bin" / name
+        binary = root / recipe.get("binary", f"bin/{name}")
 
         if binary.is_file():
             header = run(["readelf", "-l", str(binary)], text=True,
