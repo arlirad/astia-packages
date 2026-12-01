@@ -1,7 +1,7 @@
 name: init
-summary: Astia
+summary: "Astia PID 1"
 license: MIT
-binary: PID
+binary: sbin/init
 upstream:
   git: https://github.com/arlirad/astiainit.git
   tag: '^v(?P<version>[0-9]+\.[0-9]+\.[0-9]+)$'

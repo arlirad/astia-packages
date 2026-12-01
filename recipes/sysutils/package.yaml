@@ -1,7 +1,7 @@
 name: sysutils
-summary: Astia
+summary: "Astia system utilities: dhcpcd, netctl, mount/umount and module tools"
 license: MIT
-binary: utilities
+binary: bin/netctl
 upstream:
   git: https://github.com/arlirad/sysutils.git
   tag: '^v(?P<version>[0-9]+\.[0-9]+\.[0-9]+)$'
