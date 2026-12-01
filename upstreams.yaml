@@ -13,6 +13,7 @@ recipes:
   - libcurl
   - mbedtls
   - nano
+  - pkg
   - ncurses
   - sysutils
   - binutils
