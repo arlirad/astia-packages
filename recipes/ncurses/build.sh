@@ -32,8 +32,8 @@ infocmp_path=$(command -v infocmp)
 (
     cd "$obj"
     TIC="$tic_path" INFOCMP="$infocmp_path" "$SOURCE/configure" \
-        --host="$target" --build=x86_64-pc-linux-gnu --prefix=/ \
-        --libdir=/lib --includedir=/include \
+        --host="$target" --build=x86_64-pc-linux-gnu --prefix=/lib \
+        --libdir=/lib --includedir=/lib/include \
         --without-shared --with-normal --without-debug --without-ada \
         --without-cxx --without-cxx-binding --without-progs --without-tests \
         --without-manpages --disable-db-install --disable-database \
@@ -53,7 +53,7 @@ $clang --target="$target" -nostdlib -Wl,-shared -Wl,-soname,libncurses.so \
     -Wl,--whole-archive "$obj/lib/libncurses.a" -Wl,--no-whole-archive \
     -Wl,-Bdynamic "$ASTIA_SYSROOT/lib/libc.so" "$builtins"
 
-mkdir -p "$STAGING/include"
+mkdir -p "$STAGING/lib/include"
 cp "$obj/include/curses.h" "$obj/include/ncurses.h" "$obj/include/unctrl.h" \
    "$obj/include/term.h" "$obj/include/term_entry.h" "$obj/include/ncurses_dll.h" \
-   "$STAGING/include/" 2>/dev/null || true
+   "$STAGING/lib/include/" 2>/dev/null || true
