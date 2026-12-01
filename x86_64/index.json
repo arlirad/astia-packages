@@ -1,7 +1,27 @@
 {
   "arch": "x86_64",
-  "generated_at": "2026-12-01T11:18:47Z",
+  "generated_at": "2026-12-01T11:22:52Z",
   "packages": {
+    "coreutils": {
+      "versions": {
+        "0.1.0": {
+          "compression": "gzip",
+          "dependencies": [],
+          "sha256": "22cc2512de7a7715e953ba6b421ed668fea8bfddc2ca9b2fd3753422f20bca89",
+          "size": 74085
+        }
+      }
+    },
+    "daemond": {
+      "versions": {
+        "0.1.0": {
+          "compression": "gzip",
+          "dependencies": [],
+          "sha256": "541bdc342f6b4c1b74632402ef9492171585e379224a30d833b05c68d4b61720",
+          "size": 73897
+        }
+      }
+    },
     "hello": {
       "versions": {
         "1.0.0": {
@@ -15,6 +35,16 @@
           "dependencies": [],
           "sha256": "5530ceba4e40fb20d92e1b5bc8209a179534d954d234b6b4d89f019aec32ac9c",
           "size": 456
+        }
+      }
+    },
+    "init": {
+      "versions": {
+        "0.1.0": {
+          "compression": "gzip",
+          "dependencies": [],
+          "sha256": "67ee9b4ed6b24762dd7ff97d935f3c9942afdd647868378d510b7b2c6d8aa989",
+          "size": 63794
         }
       }
     },
@@ -49,6 +79,16 @@
           "dependencies": [],
           "sha256": "81b42754cc2eb9d9f43cffee154475e0a33930a504add1309c9e408cc1dcb093",
           "size": 214658
+        }
+      }
+    },
+    "sysutils": {
+      "versions": {
+        "0.1.0": {
+          "compression": "gzip",
+          "dependencies": [],
+          "sha256": "abefa95415159ccc2c7c11e8c67fdb37e7127ae85f8cd5a86d9e5dbe3aafb850",
+          "size": 25624
         }
       }
     }
