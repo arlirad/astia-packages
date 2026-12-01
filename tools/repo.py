@@ -213,7 +213,12 @@ def listed_version(recipe):
         if PRERELEASE.search(version):
             continue
 
-        candidates.append((version, urljoin(upstream["url"], match.group(0))))
+        target = match.group(0).strip()
+        for prefix in ('href="', "href='", "href="):
+            if target.startswith(prefix):
+                target = target[len(prefix):]
+                break
+        candidates.append((version, urljoin(upstream["url"], target.rstrip('"\''))))
 
     if not candidates:
         die(f"{recipe['name']}: no stable version listed at {upstream['url']}")
