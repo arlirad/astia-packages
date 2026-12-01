@@ -1,14 +1,14 @@
 {
   "arch": "x86_64",
-  "generated_at": "2026-12-01T11:57:25Z",
+  "generated_at": "2026-12-01T11:57:51Z",
   "packages": {
     "binutils": {
       "versions": {
-        "2.47.0": {
+        "2.47.1": {
           "compression": "gzip",
           "dependencies": [],
-          "sha256": "f45e1635049be057a8b0c4ce651ff139d6cd49c48025a66cfaa14c29754f9114",
-          "size": 6528332
+          "sha256": "54e7ccb8b06f1783ef708992dc69cdc2afc897a4083760117111e909f58524c1",
+          "size": 6528162
         }
       }
     },
