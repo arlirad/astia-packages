@@ -24,10 +24,17 @@ ln -sfn "$PREFIX" "$config_compat/sysroot"
 cc=$WORK/astia-cc
 cat >"$cc" <<WRAPPER
 #!/bin/sh
-exec $clang --target=$target -U__linux__ -ffreestanding -fno-builtin -fPIC \\
-    -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc \\
-    -isystem "$resource_dir/include" -isystem "$PREFIX/include" "\$@" \\
-    "$PREFIX/lib/crt0.o" "$builtins" "$PREFIX/lib/libc.so"
+link=1
+for argument in "\$@"; do
+    case "\$argument" in
+        -c|-E|-S|-M|-MM) link=0 ;;
+    esac
+done
+if [ "\$link" -eq 1 ]; then
+    exec $clang --target=$target -D__linux__ -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem "$resource_dir/include" -isystem "$PREFIX/include" -include "$root/errno-macros.h" "\$@" "$PREFIX/lib/crt0.o" "$builtins" "$PREFIX/lib/libc.so"
+else
+    exec $clang --target=$target -D__linux__ -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem "$resource_dir/include" -isystem "$PREFIX/include" -include "$root/errno-macros.h" "\$@"
+fi
 WRAPPER
 chmod +x "$cc"
 
