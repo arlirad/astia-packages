@@ -45,6 +45,10 @@ PATH=$WORK/target-bin:$PATH
 export PATH
 
 log() { echo "gcc: $*"; }
+
+# The compiler sub-configures cannot run a target program while cross-building.
+ac_cv_c_bigendian=no
+export ac_cv_c_bigendian
 fetch() {
     url=$1
     out=$2
