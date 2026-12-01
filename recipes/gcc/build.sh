@@ -126,6 +126,8 @@ make install-gcc install-target-libgcc install-target-libstdc++-v3
 
 s1_gcc=$s1/bin/$target-gcc
 s1_gxx=$s1/bin/$target-g++
+PATH=$s1/bin:$PATH
+export PATH
 
 # A target link must work before the expensive native bootstrap starts.
 cat >"$WORK/probe.c" <<'PROBE'
