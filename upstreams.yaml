@@ -5,6 +5,8 @@ recipes:
   - coreutils
   - init
   - daemond
+  - netctl
+  - dhcpcd
   - libc
   - nano
   - ncurses
