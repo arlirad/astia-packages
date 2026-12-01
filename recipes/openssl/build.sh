@@ -1,0 +1,93 @@
+#!/bin/sh
+# Build OpenSSL for Astia against the libc package's sysroot.  Only libcrypto
+# and libssl are produced: the applications and the test suite need a larger
+# libc surface and are out of scope for the first port.
+set -eu
+
+: "${SOURCE:?}" "${STAGING:?}" "${WORK:?}" "${VERSION:?}" "${PREFIX:?}"
+
+clang=${CLANG:-clang}
+target=${ASTIA_TARGET:-x86_64-unknown-elf}
+jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
+
+resource_dir=$($clang --target="$target" -print-resource-dir)
+builtins=$(find "$resource_dir" -name 'libclang_rt.builtins-x86_64.a' -print -quit)
+
+if [ -z "$builtins" ]; then
+    echo "openssl: clang compiler builtins not found below $resource_dir" >&2
+    exit 1
+fi
+
+# The compiler wrapper keeps OpenSSL's build system unchanged:
+#  - compile steps see the Astia headers only;
+#  - executable link steps (Configure's probes) get the static libc;
+#  - shared link steps hand -shared to ld and leave libc undefined, so the
+#    loader resolves it from the process that loads libcrypto/libssl, the same
+#    way the other Astia ports do.
+# Static TLS matches the rest of the userspace ABI and avoids __tls_get_addr.
+cc=$WORK/astia-cc
+cat >"$cc" <<EOF
+#!/bin/sh
+base="--target=$target -U__linux__ -ffreestanding -fno-builtin -fno-stack-protector -fno-asynchronous-unwind-tables -ftls-model=initial-exec -mno-red-zone -nostdinc -isystem $resource_dir/include -isystem $PREFIX/include"
+pre=""
+libs=""
+case " \$* " in
+  *" -c "*|*" -E "*|*" -S "*) ;;
+  *" -shared "*)
+    # clang's bare-metal driver drops -shared and defaults to static archives.
+    pre="-Wl,-Bdynamic -Wl,--as-needed"
+    libs="-Wl,-shared $builtins" ;;
+  *) libs="$PREFIX/lib/crt0.o $PREFIX/lib/libastia_libc.a $builtins -Wl,-no-pie -Wl,-Ttext-segment=0x40000000" ;;
+esac
+exec $clang \$base -nostdlib \$pre "\$@" \$libs
+EOF
+chmod +x "$cc"
+
+archive_tool=$(command -v llvm-ar || command -v ar)
+ranlib_tool=$(command -v llvm-ranlib || command -v ranlib)
+nm_tool=$(command -v llvm-nm || command -v nm)
+
+# Astia's <sys/socket.h> forward-declares struct iovec instead of defining it;
+# bss_dgram reaches it through struct msghdr, so pull in <sys/uio.h> the way
+# glibc's socket header does.
+sed -i '0,/#include <stdio.h>/s//#include <stdio.h>\n#include <sys\/uio.h>/' \
+    "$SOURCE/crypto/bio/bss_dgram.c"
+
+(
+    cd "$SOURCE"
+    CC="$cc" AR="$archive_tool" RANLIB="$ranlib_tool" NM="$nm_tool" \
+        perl ./Configure \
+        linux-x86_64 shared \
+        no-async no-comp no-docs no-dso no-engine no-legacy no-quic \
+        no-secure-memory no-ssl3 no-weak-ssl-ciphers \
+        --prefix=/usr --openssldir=/etc/ssl --libdir=lib
+)
+
+make -C "$SOURCE" -j "$jobs" build_generated libcrypto.so libssl.so
+
+mkdir -p "$STAGING/lib" "$STAGING/include/openssl"
+
+# The loader resolves DT_NEEDED names literally, and the package format has no
+# symlinks: ship the versioned soname and a second copy under the linker name.
+for library in libcrypto libssl; do
+    install -m 0644 "$SOURCE/$library.so.3" "$STAGING/lib/$library.so.3"
+    install -m 0644 "$SOURCE/$library.so.3" "$STAGING/lib/$library.so"
+done
+
+cp "$SOURCE/include/openssl/"*.h "$STAGING/include/openssl/"
+
+# Shared objects must depend on each other only; libc stays undefined and is
+# resolved from the loading process by the Astia loader.
+if readelf -d "$STAGING/lib/libcrypto.so.3" | grep -q 'NEEDED'; then
+    echo "openssl: libcrypto must not link another shared object" >&2
+    exit 1
+fi
+if ! readelf -d "$STAGING/lib/libssl.so.3" | grep -q 'NEEDED.*libcrypto\.so\.3'; then
+    echo "openssl: libssl is not linked against libcrypto.so.3" >&2
+    exit 1
+fi
+if readelf -d "$STAGING/lib/libssl.so.3" | grep 'NEEDED' |
+    grep -qv 'libcrypto\.so\.3'; then
+    echo "openssl: libssl links an unexpected shared object" >&2
+    exit 1
+fi

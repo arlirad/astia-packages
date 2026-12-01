@@ -1,0 +1,13 @@
+name: openssl
+version: "3.6.5"
+summary: "OpenSSL: TLS and crypto libraries for Astia (libcrypto, libssl)"
+license: Apache-2.0
+library: lib/libcrypto.so
+upstream:
+  git: https://github.com/openssl/openssl.git
+  tag: '^openssl-(?P<version>3\.[0-9]+\.[0-9]+)$'
+  asset: 'https://github.com/openssl/openssl/releases/download/openssl-{version}/openssl-{version}.tar.gz'
+build_requires:
+  - libc
+depends:
+  - libc >=0.1.2

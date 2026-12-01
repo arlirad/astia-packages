@@ -20,3 +20,4 @@ recipes:
   - wget
   - zsh
   - binutils
+  - openssl
