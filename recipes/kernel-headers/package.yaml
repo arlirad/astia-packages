@@ -10,3 +10,7 @@ install:
   - from: include/astia
     to: include/astia
     base: source
+  - from: version/include/astia/version.h
+    to: include/astia/version.h
+  - from: version/include/astia/version.hpp
+    to: include/astia/version.hpp
