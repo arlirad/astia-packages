@@ -19,6 +19,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from urllib.parse import urljoin
 import time
 
 import yaml
