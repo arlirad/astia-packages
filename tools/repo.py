@@ -296,7 +296,7 @@ def verify(name, config):
             if "/lib/ld.astia.so" not in header:
                 die(f"verify: {binary} is not an Astia dynamic executable")
         else:
-            library = root / "lib" / f"lib{name}.so"
+            library = root / recipe.get("library", f"lib/lib{name}.so")
 
             if not library.is_file():
                 die(f"verify: neither bin/{name} nor lib/lib{name}.so was installed")
