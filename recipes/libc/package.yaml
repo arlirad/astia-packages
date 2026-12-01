@@ -8,7 +8,7 @@ upstream:
   asset: 'https://github.com/arlirad/astialibc/archive/refs/tags/v{version}.tar.gz'
 install:
   - from: sysroot/include
-    to: lib/include
+    to: include
   - from: sysroot/lib/libc.so
     to: lib/libc.so
     mode: "0644"

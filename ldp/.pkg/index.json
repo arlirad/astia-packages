@@ -1,0 +1,103 @@
+{
+  "schema": 2,
+  "arch": "x86_64",
+  "packages": {
+    "coreutils": {
+      "versions": {
+        "0.1.0": {
+          "compression": "gzip",
+          "sha256": "22cc2512de7a7715e953ba6b421ed668fea8bfddc2ca9b2fd3753422f20bca89",
+          "size": 74085,
+          "index": "file:///tmp/opencode/astia-packages/x86_64/index.json",
+          "dependencies": []
+        }
+      }
+    },
+    "daemond": {
+      "versions": {
+        "0.1.0": {
+          "compression": "gzip",
+          "sha256": "541bdc342f6b4c1b74632402ef9492171585e379224a30d833b05c68d4b61720",
+          "size": 73897,
+          "index": "file:///tmp/opencode/astia-packages/x86_64/index.json",
+          "dependencies": []
+        }
+      }
+    },
+    "hello": {
+      "versions": {
+        "1.0.0": {
+          "compression": "gzip",
+          "sha256": "6eed02ac84079eac0e038cd09ca3ffb632df99b11256bcb70df51054a28c0208",
+          "size": 63446,
+          "index": "file:///tmp/opencode/astia-packages/x86_64/index.json",
+          "dependencies": []
+        },
+        "1.0.1": {
+          "compression": "gzip",
+          "sha256": "5530ceba4e40fb20d92e1b5bc8209a179534d954d234b6b4d89f019aec32ac9c",
+          "size": 456,
+          "index": "file:///tmp/opencode/astia-packages/x86_64/index.json",
+          "dependencies": []
+        }
+      }
+    },
+    "init": {
+      "versions": {
+        "0.1.0": {
+          "compression": "gzip",
+          "sha256": "3af8dee992951159ec0e099d99e6ab20aee120d52965424698755d38b9187f94",
+          "size": 63769,
+          "index": "file:///tmp/opencode/astia-packages/x86_64/index.json",
+          "dependencies": []
+        }
+      }
+    },
+    "libc": {
+      "versions": {
+        "0.1.0": {
+          "compression": "gzip",
+          "sha256": "86d029bc6e9c4d08fa8ae194161a529cd950a3189e54d26d529d15d8c608a32a",
+          "size": 298634,
+          "index": "file:///tmp/opencode/astia-packages/x86_64/index.json",
+          "dependencies": []
+        }
+      }
+    },
+    "nano": {
+      "versions": {
+        "9.3.0": {
+          "compression": "gzip",
+          "sha256": "931e6309771b4711891d8f658eed5c7672b569aa1370d4b0ba9246f29488560b",
+          "size": 115877,
+          "index": "file:///tmp/opencode/astia-packages/x86_64/index.json",
+          "dependencies": [
+            {"name": "ncurses", "constraint": ""}
+          ]
+        }
+      }
+    },
+    "ncurses": {
+      "versions": {
+        "6.6.0": {
+          "compression": "gzip",
+          "sha256": "e364df4008eb8f14b00ffcb8e5be4f068de58ad68fa950705123987087f4e701",
+          "size": 214662,
+          "index": "file:///tmp/opencode/astia-packages/x86_64/index.json",
+          "dependencies": []
+        }
+      }
+    },
+    "sysutils": {
+      "versions": {
+        "0.1.0": {
+          "compression": "gzip",
+          "sha256": "abefa95415159ccc2c7c11e8c67fdb37e7127ae85f8cd5a86d9e5dbe3aafb850",
+          "size": 25624,
+          "index": "file:///tmp/opencode/astia-packages/x86_64/index.json",
+          "dependencies": []
+        }
+      }
+    }
+  }
+}
