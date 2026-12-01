@@ -241,6 +241,7 @@ make install-gcc DESTDIR="$s2"
 # Assemble the package payload.
 # ---------------------------------------------------------------------------
 log "staging"
+rm -rf "$STAGING"
 mkdir -p "$STAGING"
 cp -RL "$s2/bin" "$STAGING/bin"
 cp -RL "$s2/lib" "$STAGING/lib"
