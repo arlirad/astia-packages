@@ -12,6 +12,15 @@ install:
   - from: sysroot/lib/libc.so
     to: lib/libc.so
     mode: "0644"
+  - from: sysroot/lib/libm.so
+    to: lib/libm.so
+    mode: "0755"
+  - from: sysroot/lib/libpthread.so
+    to: lib/libpthread.so
+    mode: "0755"
+  - from: sysroot/lib/libg.a
+    to: lib/libg.a
+    mode: "0644"
   - from: sysroot/lib/libastia_libc.a
     to: lib/libastia_libc.a
     mode: "0644"
