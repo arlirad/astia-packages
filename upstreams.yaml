@@ -21,3 +21,4 @@ recipes:
   - zsh
   - binutils
   - openssl
+  - gcc

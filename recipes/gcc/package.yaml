@@ -1,0 +1,12 @@
+name: gcc
+summary: GNU Compiler Collection (C and C++ for Astia)
+license: GPL-3.0-or-later
+version: "16.2.0"
+static: true
+upstream:
+  kind: release
+  asset: https://ftp.gnu.org/gnu/gcc/gcc-16.2.0/gcc-16.2.0.tar.xz
+build_requires:
+  - libc
+  - binutils
+  - ld

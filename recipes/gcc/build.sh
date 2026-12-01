@@ -1,0 +1,265 @@
+#!/bin/sh
+# Build a native x86_64-unknown-elf GCC that runs on Astia.
+#
+# This is a bootstrap.  The build host first builds a Linux-hosted cross GCC
+# (stage 1) against the Astia sysroot assembled from the libc package, then
+# uses that cross compiler to build the Canadian-cross native compiler
+# (stage 2), whose host and target are both Astia.  GMP, MPFR and MPC are
+# built for Astia with the stage-1 compiler and linked statically into the
+# host tools, so the installed compiler has no runtime dependencies of its
+# own.
+set -eu
+
+: "${SOURCE:?}" "${STAGING:?}" "${WORK:?}" "${VERSION:?}"
+: "${PREFIX:?}" "${ASTIA_CRT0:?}"
+
+recipe_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+target=${ASTIA_TARGET:-x86_64-unknown-elf}
+host_cc=${CC_FOR_BUILD:-cc}
+host_cxx=${CXX_FOR_BUILD:-c++}
+jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
+build_triple=$($host_cc -dumpmachine)
+
+as_tool=$(command -v as)
+ld_tool=$(command -v ld)
+ar_tool=$(command -v ar)
+ranlib_tool=$(command -v ranlib)
+
+# Build-time target tools: the target is x86_64 ELF like the build host, so the
+# host binutils are the right assembler and linker.  GCC wants an unprefixed
+# directory for --with-build-time-tools.
+build_tools=$WORK/build-tools
+mkdir -p "$build_tools"
+ln -sf "$as_tool" "$build_tools/as"
+ln -sf "$ld_tool" "$build_tools/ld"
+ln -sf "$ar_tool" "$build_tools/ar"
+ln -sf "$ranlib_tool" "$build_tools/ranlib"
+
+log() { echo "gcc: $*"; }
+fetch() {
+    url=$1
+    out=$2
+    if [ ! -f "$out" ]; then
+        log "fetching $url"
+        curl -fsSL --max-time 300 -o "$out" "$url"
+    fi
+}
+
+# ---------------------------------------------------------------------------
+# Astia sysroot: headers, libraries and startup object from the build-time
+# package root, which carries the libc, binutils and ld packages.
+# ---------------------------------------------------------------------------
+sysroot=$WORK/sysroot
+rm -rf "$sysroot"
+mkdir -p "$sysroot/lib"
+cp -a "$PREFIX/include" "$sysroot/include"
+cp -a "$PREFIX/lib/." "$sysroot/lib/"
+if [ -f "$PREFIX/lib/crt0.o" ]; then
+    cp "$PREFIX/lib/crt0.o" "$sysroot/lib/crt0.o"
+else
+    cp "$ASTIA_CRT0" "$sysroot/lib/crt0.o"
+fi
+[ -f "$sysroot/lib/libc.a" ] || cp "$sysroot/lib/libastia_libc.a" "$sysroot/lib/libc.a"
+[ -f "$sysroot/lib/libm.a" ] || ar rcs "$sysroot/lib/libm.a"
+[ -f "$sysroot/lib/libpthread.a" ] || ar rcs "$sysroot/lib/libpthread.a"
+[ -f "$sysroot/lib/libg.a" ] || cp "$sysroot/lib/libm.a" "$sysroot/lib/libg.a"
+
+# ---------------------------------------------------------------------------
+# libstdc++ refuses an x86_64-unknown-elf target in its generated configure.
+# The generic ELF files are exactly what this target needs, so accept it.
+# ---------------------------------------------------------------------------
+python3 - "$SOURCE/libstdc++-v3/configure" <<'PY'
+import pathlib
+import sys
+
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+if "*-*-elf*)" not in text:
+    anchor = "    ;;\n  *)\n    as_fn_error $? \"No support for this host/target combination.\" \"$LINENO\" 5\n"
+    insertion = ("    ;;\n  *-*-elf*)\n"
+                 "    # Bare-metal ELF uses the generic OS files.\n"
+                 "    ;;\n  *)\n"
+                 "    as_fn_error $? \"No support for this host/target combination.\" \"$LINENO\" 5\n")
+    if anchor not in text:
+        raise SystemExit("libstdc++ configure: target case anchor not found")
+    path.write_text(text.replace(anchor, insertion, 1))
+PY
+
+# ---------------------------------------------------------------------------
+# Stage 1: Linux-hosted cross GCC with C, C++ and libstdc++.
+# ---------------------------------------------------------------------------
+s1=$WORK/stage1
+s1_build=$WORK/stage1-build
+mkdir -p "$s1_build"
+log "configuring stage 1"
+cd "$s1_build"
+"$SOURCE/configure" \
+    --target="$target" --prefix="$s1" \
+    --with-sysroot="$sysroot" --with-build-sysroot="$sysroot" \
+    --with-native-system-header-dir=/include \
+    --with-as="$as_tool" --with-ld="$ld_tool" \
+    --enable-languages=c,c++ --enable-threads=posix \
+    --disable-bootstrap --disable-multilib --disable-libssp \
+    --disable-libquadmath --disable-libatomic --disable-libgomp \
+    --disable-libvtv --disable-libsanitizer --disable-libstdcxx-pch \
+    --without-zstd --disable-werror --disable-shared --disable-fixincludes
+log "building stage 1"
+make -j"$jobs" all-gcc
+make -j"$jobs" all-target-libgcc
+make -j"$jobs" all-target-libstdc++-v3
+make install-gcc install-target-libgcc install-target-libstdc++-v3
+
+s1_gcc=$s1/bin/$target-gcc
+s1_gxx=$s1/bin/$target-g++
+
+# A target link must work before the expensive native bootstrap starts.
+cat >"$WORK/probe.c" <<'PROBE'
+int main(void) { return 0; }
+PROBE
+if ! "$s1_gcc" -c "$WORK/probe.c" -o "$WORK/probe.o"; then
+    echo "gcc: stage-1 compiler cannot assemble a target object" >&2
+    exit 1
+fi
+if ! "$s1_gcc" -o "$WORK/probe" "$WORK/probe.o"; then
+    echo "gcc: stage-1 compiler cannot link a target program" >&2
+    exit 1
+fi
+
+# ---------------------------------------------------------------------------
+# GMP, MPFR and MPC for Astia.  These are host libraries for cc1/cc1plus.
+# ---------------------------------------------------------------------------
+deps=$WORK/deps
+mkdir -p "$deps" "$WORK/deps-src"
+
+fetch https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz "$WORK/deps-src/gmp.tar.xz"
+fetch https://ftp.gnu.org/gnu/mpfr/mpfr-4.2.1.tar.xz "$WORK/deps-src/mpfr.tar.xz"
+fetch https://ftp.gnu.org/gnu/mpc/mpc-1.3.1.tar.xz "$WORK/deps-src/mpc.tar.xz"
+for name in gmp mpfr mpc; do
+    mkdir -p "$WORK/deps-src/$name"
+    tar xf "$WORK/deps-src/$name.tar.xz" -C "$WORK/deps-src/$name" --strip-components=1
+done
+
+dep_cflags="-O2 -std=gnu99 -include stdio.h -D_GMP_H_HAVE_FILE=1"
+log "building GMP for $target"
+mkdir -p "$WORK/gmp-build"
+cd "$WORK/gmp-build"
+"$WORK/deps-src/gmp/configure" \
+    --build="$build_triple" --host="$target" --prefix="$deps" \
+    --disable-shared --enable-static --disable-assembly \
+    CC="$s1_gcc" AR="$ar_tool" RANLIB="$ranlib_tool" CFLAGS="$dep_cflags"
+make -j"$jobs"
+make install
+
+log "building MPFR for $target"
+mkdir -p "$WORK/mpfr-build"
+cd "$WORK/mpfr-build"
+"$WORK/deps-src/mpfr/configure" \
+    --build="$build_triple" --host="$target" --prefix="$deps" \
+    --with-gmp="$deps" --disable-shared --enable-static \
+    CC="$s1_gcc" AR="$ar_tool" RANLIB="$ranlib_tool" CFLAGS="$dep_cflags"
+make -j"$jobs"
+make install
+
+log "building MPC for $target"
+mkdir -p "$WORK/mpc-build"
+cd "$WORK/mpc-build"
+"$WORK/deps-src/mpc/configure" \
+    --build="$build_triple" --host="$target" --prefix="$deps" \
+    --with-gmp="$deps" --with-mpfr="$deps" --disable-shared --enable-static \
+    CC="$s1_gcc" AR="$ar_tool" RANLIB="$ranlib_tool" CFLAGS="$dep_cflags"
+make -j"$jobs"
+make install
+
+# GMP's installed header guards FILE behind _GMP_H_HAVE_FILE; the configure
+# workaround above sets it, and consumers must see the same definition.
+python3 - "$deps/include/gmp.h" <<'PY'
+import pathlib
+import sys
+
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+marker = "#ifndef __GMP_H__\n"
+if "#include <stdio.h>" not in text.split(marker, 1)[1][:200]:
+    if marker not in text:
+        raise SystemExit("gmp.h: __GMP_H__ guard missing")
+    text = text.replace(marker, marker + "\n#include <stdio.h>\n", 1)
+    path.write_text(text)
+PY
+
+# ---------------------------------------------------------------------------
+# Stage 2: native compiler, host = target = Astia.
+# ---------------------------------------------------------------------------
+s2=$WORK/stage2
+s2_build=$WORK/stage2-build
+mkdir -p "$s2_build"
+log "configuring stage 2"
+cd "$s2_build"
+CC="$s1_gcc" CXX="$s1_gxx" \
+CC_FOR_BUILD="$host_cc" CXX_FOR_BUILD="$host_cxx" \
+"$SOURCE/configure" \
+    --build="$build_triple" --host="$target" --target="$target" \
+    --prefix=/ --with-sysroot=/ --with-build-sysroot="$sysroot" \
+    --with-native-system-header-dir=/include \
+    --with-build-time-tools="$build_tools" \
+    --with-gmp="$deps" --with-mpfr="$deps" --with-mpc="$deps" --without-isl \
+    --enable-languages=c,c++ --enable-threads=posix \
+    --disable-bootstrap --disable-multilib --disable-libssp \
+    --disable-libquadmath --disable-libatomic --disable-libgomp \
+    --disable-libvtv --disable-libsanitizer --disable-libstdcxx-pch \
+    --without-zstd --disable-werror --disable-shared --disable-fixincludes
+log "building stage 2 host tools"
+make -j"$jobs" all-gcc \
+    LDFLAGS="-static -Wl,-Bstatic -Wl,-Ttext-segment=0x40000000 -no-pie"
+make install-gcc DESTDIR="$s2"
+
+# ---------------------------------------------------------------------------
+# Assemble the package payload.
+# ---------------------------------------------------------------------------
+log "staging"
+mkdir -p "$STAGING"
+cp -RL "$s2/bin" "$STAGING/bin"
+cp -RL "$s2/lib" "$STAGING/lib"
+cp -RL "$s2/libexec" "$STAGING/libexec"
+[ -d "$s2/include" ] && cp -RL "$s2/include" "$STAGING/include"
+[ -d "$s2/share" ] && cp -RL "$s2/share" "$STAGING/share"
+
+gcc_version_dir=$STAGING/lib/gcc/$target/$VERSION
+mkdir -p "$gcc_version_dir" "$STAGING/$target/lib" "$STAGING/include"
+
+cp "$s1/lib/gcc/$target/$VERSION/libgcc.a" "$gcc_version_dir/libgcc.a"
+for extra in libgcc_eh.a libgcov.a; do
+    if [ -f "$s1/lib/gcc/$target/$VERSION/$extra" ]; then
+        cp "$s1/lib/gcc/$target/$VERSION/$extra" "$gcc_version_dir/$extra"
+    fi
+done
+cp "$s1/$target/lib/libstdc++.a" "$STAGING/$target/lib/libstdc++.a"
+cp -RL "$s1/$target/include/c++" "$STAGING/include/c++"
+
+# PIC crt objects: the stock target build only emits crtbegin.o/crtend.o,
+# which carry absolute relocations and cannot be linked into a PIE.
+if [ -d "$s1_build/$target/libgcc" ]; then
+    picflags="-O2 -g0 -DIN_GCC -DCROSS_DIRECTORY_STRUCTURE -fPIC \
+        -finhibit-size-directive -fno-inline -fno-exceptions \
+        -fno-zero-initialized-in-bss -fno-toplevel-reorder -fno-tree-vectorize \
+        -fbuilding-libgcc -fno-stack-protector -fno-omit-frame-pointer \
+        -fno-asynchronous-unwind-tables -Wa,--noexecstack \
+        -I. -I../../gcc -I$SOURCE/libgcc -I$SOURCE/gcc -I$SOURCE/include"
+    cd "$s1_build/$target/libgcc"
+    "$s1_gcc" $picflags -c "$SOURCE/libgcc/crtstuff.c" -DCRT_BEGIN \
+        -o "$gcc_version_dir/crtbegin.o"
+    "$s1_gcc" $picflags -c "$SOURCE/libgcc/crtstuff.c" -DCRT_END \
+        -o "$gcc_version_dir/crtend.o"
+elif [ -f "$s1/lib/gcc/$target/$VERSION/crtbegin.o" ]; then
+    cp "$s1/lib/gcc/$target/$VERSION/crtbegin.o" "$gcc_version_dir/crtbegin.o"
+    cp "$s1/lib/gcc/$target/$VERSION/crtend.o" "$gcc_version_dir/crtend.o"
+fi
+
+# Astia defaults: position-independent executables with the Astia interpreter.
+cp "$recipe_dir/specs" "$gcc_version_dir/specs"
+cp "$recipe_dir/specs" "$STAGING/libexec/gcc/$target/$VERSION/specs"
+
+# The host tools are static and self-contained; stripping removes the symbol
+# tables the compiler does not need at run time.
+find "$STAGING/bin" "$STAGING/libexec" -type f -perm -u+x -exec strip --strip-unneeded {} + 2>/dev/null || true
+
+log "staged $(du -sh "$STAGING" | cut -f1)"
