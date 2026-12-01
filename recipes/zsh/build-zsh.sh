@@ -46,8 +46,6 @@ if [ ! -x "$zsh_source/configure" ]; then
     fi
 fi
 
-ASTIA_CROSS_BUILD="$build/astia" ASTIA_SYSROOT="$sysroot" CLANG="$clang" \
-    "$root/toolchain/build-init-libc.sh"
 
 sysroot_content_key=$(
     {
