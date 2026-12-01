@@ -26,14 +26,23 @@ ar_tool=$(command -v ar)
 ranlib_tool=$(command -v ranlib)
 
 # Build-time target tools: the target is x86_64 ELF like the build host, so the
-# host binutils are the right assembler and linker.  GCC wants an unprefixed
-# directory for --with-build-time-tools.
+# host binutils are the right assembler, linker and archiver.  GCC's target
+# libraries invoke the tools by their target-prefixed names, so expose the
+# host tools under those names as well.
 build_tools=$WORK/build-tools
-mkdir -p "$build_tools"
+mkdir -p "$build_tools" "$WORK/target-bin"
 ln -sf "$as_tool" "$build_tools/as"
 ln -sf "$ld_tool" "$build_tools/ld"
 ln -sf "$ar_tool" "$build_tools/ar"
 ln -sf "$ranlib_tool" "$build_tools/ranlib"
+for tool in as ld ar ranlib nm strip objcopy objdump readelf; do
+    tool_path=$(command -v "$tool" || true)
+    if [ -n "$tool_path" ]; then
+        ln -sf "$tool_path" "$WORK/target-bin/$target-$tool"
+    fi
+done
+PATH=$WORK/target-bin:$PATH
+export PATH
 
 log() { echo "gcc: $*"; }
 fetch() {
@@ -91,8 +100,9 @@ PY
 s1=$WORK/stage1
 s1_build=$WORK/stage1-build
 mkdir -p "$s1_build"
-log "configuring stage 1"
 cd "$s1_build"
+if [ ! -f Makefile ]; then
+log "configuring stage 1"
 "$SOURCE/configure" \
     --target="$target" --prefix="$s1" \
     --with-sysroot="$sysroot" --with-build-sysroot="$sysroot" \
@@ -103,6 +113,7 @@ cd "$s1_build"
     --disable-libquadmath --disable-libatomic --disable-libgomp \
     --disable-libvtv --disable-libsanitizer --disable-libstdcxx-pch \
     --without-zstd --disable-werror --disable-shared --disable-fixincludes
+fi
 log "building stage 1"
 make -j"$jobs" all-gcc
 make -j"$jobs" all-target-libgcc
@@ -192,8 +203,9 @@ PY
 s2=$WORK/stage2
 s2_build=$WORK/stage2-build
 mkdir -p "$s2_build"
-log "configuring stage 2"
 cd "$s2_build"
+if [ ! -f Makefile ]; then
+log "configuring stage 2"
 CC="$s1_gcc" CXX="$s1_gxx" \
 CC_FOR_BUILD="$host_cc" CXX_FOR_BUILD="$host_cxx" \
 "$SOURCE/configure" \
@@ -207,6 +219,7 @@ CC_FOR_BUILD="$host_cc" CXX_FOR_BUILD="$host_cxx" \
     --disable-libquadmath --disable-libatomic --disable-libgomp \
     --disable-libvtv --disable-libsanitizer --disable-libstdcxx-pch \
     --without-zstd --disable-werror --disable-shared --disable-fixincludes
+fi
 log "building stage 2 host tools"
 make -j"$jobs" all-gcc \
     LDFLAGS="-static -Wl,-Bstatic -Wl,-Ttext-segment=0x40000000 -no-pie"
