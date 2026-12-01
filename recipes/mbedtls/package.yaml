@@ -1,0 +1,30 @@
+name: mbedtls
+summary: "Mbed TLS: TLS/PSA crypto library for Astia (shared and static)"
+license: Apache-2.0
+library: lib/libmbedtls.so
+upstream:
+  git: https://github.com/Mbed-TLS/mbedtls.git
+  tag: '^mbedtls-(?P<version>[0-9]+\.[0-9]+\.[0-9]+)$'
+  asset: 'https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-{version}/mbedtls-{version}.tar.bz2'
+build_requires:
+  - libc
+install:
+  - from: prefix/lib/libmbedtls.so
+    to: lib/libmbedtls.so
+    mode: "0755"
+  - from: prefix/lib/libmbedx509.so
+    to: lib/libmbedx509.so
+    mode: "0755"
+  - from: prefix/lib/libmbedcrypto.so
+    to: lib/libmbedcrypto.so
+    mode: "0755"
+  - from: prefix/lib/libmbedtls.a
+    to: lib/libmbedtls.a
+  - from: prefix/lib/libmbedx509.a
+    to: lib/libmbedx509.a
+  - from: prefix/lib/libmbedcrypto.a
+    to: lib/libmbedcrypto.a
+  - from: prefix/include/mbedtls
+    to: include/mbedtls
+  - from: prefix/include/psa
+    to: include/psa
