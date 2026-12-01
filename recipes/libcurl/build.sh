@@ -5,6 +5,7 @@ set -eu
 
 : "${SOURCE:?}" "${WORK:?}" "${PREFIX:?}"
 
+root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 clang=${CLANG:-clang}
 target=${ASTIA_TARGET:-x86_64-unknown-elf}
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
@@ -25,7 +26,8 @@ cat >"$cc" <<WRAPPER
 #!/bin/sh
 exec $clang --target=$target -U__linux__ -ffreestanding -fno-builtin -fPIC \\
     -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc \\
-    -isystem "$resource_dir/include" -isystem "$PREFIX/include" "\$@"
+    -isystem "$resource_dir/include" -isystem "$PREFIX/include" "\$@" \\
+    "$PREFIX/lib/crt0.o" "$builtins" "$PREFIX/lib/libc.so"
 WRAPPER
 chmod +x "$cc"
 
@@ -35,6 +37,7 @@ fi
 
 (
     cd "$build"
+    CONFIG_SITE="$root/config.site" PKG_CONFIG=/bin/false \
     "$SOURCE/configure" \
         --host="$target" --build=x86_64-pc-linux-gnu \
         --disable-shared --enable-static \
@@ -45,6 +48,7 @@ fi
         --disable-hsts --disable-aws-sigv4 \
         --with-mbedtls="$PREFIX" --without-libidn2 --without-brotli --without-zstd \
         --without-nghttp2 --without-libpsl \
+        --with-ca-bundle=/etc/ssl/certs/ca-certificates.crt \
         CC="$cc" \
         CPPFLAGS="-I$PREFIX/include" \
         CFLAGS='-O2 -fPIC -ftls-model=initial-exec -fvisibility=default' \

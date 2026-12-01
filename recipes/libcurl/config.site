@@ -1,0 +1,31 @@
+# Astia supplies the freestanding libc/kernel ABI.  These answers replace
+# configure's host-run probes with explicit cross-build results.
+ac_cv_c_bigendian=no
+ac_cv_sizeof_int=4
+ac_cv_sizeof_long=8
+ac_cv_sizeof_off_t=8
+ac_cv_sizeof_short=2
+ac_cv_sizeof_size_t=8
+ac_cv_sizeof_time_t=8
+ac_cv_sizeof_voidp=8
+ac_cv_sizeof_long_long=8
+ac_cv_func_clock_gettime=yes
+ac_cv_func_fchmod=yes
+ac_cv_func_fchown=yes
+ac_cv_func_fork=yes
+ac_cv_func_getaddrinfo=yes
+ac_cv_func_getnameinfo=yes
+ac_cv_func_gettimeofday=yes
+ac_cv_func_gai_strerror=yes
+ac_cv_func_inet_ntop=yes
+ac_cv_func_inet_pton=yes
+ac_cv_func_lchown=yes
+ac_cv_func_realpath=yes
+ac_cv_func_sigaction=yes
+ac_cv_func_siginterrupt=yes
+ac_cv_func_snprintf=yes
+ac_cv_func_strtoll=yes
+ac_cv_func_strtoull=yes
+ac_cv_func_utimes=yes
+ac_cv_func_vsnprintf=yes
+ac_cv_header_zlib_h=no
