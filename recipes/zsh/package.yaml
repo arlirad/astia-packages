@@ -1,0 +1,15 @@
+name: zsh
+summary: "zsh: interactive shell"
+license: MIT
+binary: bin/zsh
+upstream:
+  kind: listing
+  url: https://www.zsh.org/pub/
+  pattern: 'href="zsh-(?P<version>[0-9]+\.[0-9]+(?:\.[0-9]+)?)\.tar\.xz"'
+build_requires:
+  - libc
+  - ncurses
+install:
+  - from: build/output/zsh
+    to: bin/zsh
+    mode: "0755"
