@@ -194,11 +194,17 @@ import sys
 path = pathlib.Path(sys.argv[1])
 text = path.read_text()
 marker = "#ifndef __GMP_H__\n"
-if "#include <stdio.h>" not in text.split(marker, 1)[1][:200]:
-    if marker not in text:
-        raise SystemExit("gmp.h: __GMP_H__ guard missing")
+if marker not in text:
+    raise SystemExit("gmp.h: __GMP_H__ guard missing")
+if "#include <stdio.h>" not in text:
     text = text.replace(marker, marker + "\n#include <stdio.h>\n", 1)
-    path.write_text(text)
+if "#ifndef _GMP_H_HAVE_FILE" not in text:
+    text = text.replace("#include <stdio.h>\n",
+                        "#include <stdio.h>\n\n"
+                        "#ifndef _GMP_H_HAVE_FILE\n"
+                        "#define _GMP_H_HAVE_FILE 1\n"
+                        "#endif\n", 1)
+path.write_text(text)
 PY
 
 # ---------------------------------------------------------------------------
