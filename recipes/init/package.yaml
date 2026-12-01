@@ -1,6 +1,7 @@
 name: init
 summary: "Astia PID 1"
 license: MIT
+static: true
 binary: sbin/init
 upstream:
   git: https://github.com/arlirad/astiainit.git

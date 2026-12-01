@@ -1,6 +1,7 @@
 name: daemond
 summary: "Astia service supervisor"
 license: MIT
+static: true
 binary: sbin/daemond
 upstream:
   git: https://github.com/arlirad/daemond.git

@@ -329,11 +329,18 @@ def verify(name, config):
         binary = root / recipe.get("binary", f"bin/{name}")
 
         if binary.is_file():
-            header = run(["readelf", "-l", str(binary)], text=True,
-                         stdout=subprocess.PIPE).stdout
+            if recipe.get("static"):
+                header = run(["readelf", "-h", str(binary)], text=True,
+                             stdout=subprocess.PIPE).stdout
 
-            if "/lib/ld.astia.so" not in header:
-                die(f"verify: {binary} is not an Astia dynamic executable")
+                if "ELF" not in header:
+                    die(f"verify: {binary} is not an ELF executable")
+            else:
+                header = run(["readelf", "-l", str(binary)], text=True,
+                             stdout=subprocess.PIPE).stdout
+
+                if "/lib/ld.astia.so" not in header:
+                    die(f"verify: {binary} is not an Astia dynamic executable")
         else:
             library = root / recipe.get("library", f"lib/lib{name}.so")
 
