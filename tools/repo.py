@@ -210,7 +210,7 @@ def stage(recipe, work, source, staging):
             die(f"install pattern matched nothing: {entry['from']}")
 
         target = staging / entry["to"]
-        as_directory = not target.suffix
+        trailing_slash = entry["to"].endswith("/")
         mode = int(entry["mode"], 8) if entry.get("mode") else None
 
         for match in matches:
@@ -225,7 +225,7 @@ def stage(recipe, work, source, staging):
                         destination.chmod(mode)
                 continue
 
-            destination = target / match.name if as_directory else target
+            destination = target / match.name if trailing_slash else target
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(match, destination)
             if mode:
