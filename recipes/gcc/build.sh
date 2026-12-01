@@ -121,7 +121,7 @@ fi
 log "building stage 1"
 make -j"$jobs" all-gcc
 make -j"$jobs" all-target-libgcc
-make -j"$jobs" all-target-libstdc++-v3
+make -j"$jobs" all-target-libstdc++-v3 CXXFLAGS_FOR_TARGET="-fPIC"
 make install-gcc install-target-libgcc install-target-libstdc++-v3
 
 s1_gcc=$s1/bin/$target-gcc
