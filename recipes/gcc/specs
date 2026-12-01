@@ -1,2 +1,2 @@
 *self_spec:
-%{!fno-pie:%{!fno-PIE:-fPIE}} -Wa,--noexecstack %{!c:%{!S:%{!E:%{!static:%{!static-pie:%{!r:%{!shared:-pie -Wl,--dynamic-linker=/lib/ld.astia.so}}}}}}}
+%{!ffreestanding:%{!fno-pie:%{!fno-PIE:-fPIE}}} -Wa,--noexecstack %{!c:%{!S:%{!E:%{!static:%{!static-pie:%{!r:%{!shared:%{!ffreestanding:-pie -Wl,--dynamic-linker=/lib/ld.astia.so}}}}}}}}
