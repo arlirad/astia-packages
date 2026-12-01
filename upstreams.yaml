@@ -4,6 +4,7 @@ arch: x86_64
 recipes:
   - coreutils
   - init
+  - kernel
   - daemond
   - netctl
   - dhcpcd
