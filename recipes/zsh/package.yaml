@@ -13,3 +13,7 @@ install:
   - from: build/output/zsh
     to: bin/zsh
     mode: "0755"
+  - from: config/etc/zshenv
+    to: etc/zshenv
+    base: recipe
+    config: true

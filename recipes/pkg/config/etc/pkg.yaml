@@ -1,0 +1,3 @@
+repos:
+  - name: core-github
+    url: https://raw.githubusercontent.com/arlirad/astia-packages/refs/heads/main/

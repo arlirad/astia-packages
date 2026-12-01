@@ -14,3 +14,7 @@ install:
   - from: build/bin
     to: bin
     mode: "0755"
+  - from: config/etc/pkg.yaml
+    to: etc/pkg.yaml
+    base: recipe
+    config: true

@@ -302,7 +302,12 @@ def stage(recipe, work, source, staging):
     directory; one with a suffix is the file's exact path.
     """
     for entry in recipe.get("install", []):
-        base = source if entry.get("base") == "source" else work
+        if entry.get("base") == "source":
+            base = source
+        elif entry.get("base") == "recipe":
+            base = recipe["directory"]
+        else:
+            base = work
         matches = sorted(base.glob(entry["from"]))
 
         if not matches:
@@ -396,6 +401,10 @@ def build(name, config, force=False):
 
         for requirement in recipe.get("depends", []):
             command += ["--dep", requirement]
+
+        for entry in recipe.get("install", []):
+            if entry.get("config"):
+                command += ["--config", entry["to"]]
 
         entry = json.loads(run(command, text=True, stdout=subprocess.PIPE).stdout)
 

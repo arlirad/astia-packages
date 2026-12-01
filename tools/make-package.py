@@ -8,6 +8,7 @@ identical sha256 in the repository index).
 """
 
 import argparse
+import fnmatch
 import gzip
 import hashlib
 import json
@@ -73,6 +74,15 @@ def walk(root):
 def build(args):
     entries = walk(args.root)
 
+    patterns = [pattern.strip("/") for pattern in args.config]
+
+    for pattern in patterns:
+        if not pattern.startswith("etc/"):
+            fail(f"config files must live under etc/: {pattern}")
+
+    def is_config(path):
+        return any(fnmatch.fnmatch(path, pattern) for pattern in patterns)
+
     files = []
     for path, kind, info, data in entries:
         mode = info.st_mode & 0o777
@@ -80,7 +90,7 @@ def build(args):
             fail(f"setuid/setgid is not allowed: {path}")
         if kind == "file":
             files.append({
-                "path": path, "type": "file", "mode": mode,
+                "path": path, "type": "file", "mode": mode, "config": is_config(path),
                 "size": len(data), "sha256": hashlib.sha256(data).hexdigest(),
             })
         else:
@@ -162,6 +172,7 @@ def main():
     parser.add_argument("--summary")
     parser.add_argument("--license")
     parser.add_argument("--dep", dest="dependency", action="append", default=[])
+    parser.add_argument("--config", dest="config", action="append", default=[])
     parser.add_argument("--provides", action="append", default=[])
     parser.add_argument("--conflicts", action="append", default=[])
     build(parser.parse_args())

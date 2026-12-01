@@ -14,3 +14,11 @@ install:
     to: bin
     mode: "0755"
     base: source
+  - from: config/etc/dhcpcd.yaml
+    to: etc/dhcpcd.yaml
+    base: recipe
+    config: true
+  - from: config/etc/daemond/dhcpcd.yaml
+    to: etc/daemond/dhcpcd.yaml
+    base: recipe
+    config: true
