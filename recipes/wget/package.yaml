@@ -1,0 +1,14 @@
+name: wget
+summary: "wget: non-interactive network downloader"
+license: GPL-3.0-or-later
+binary: bin/wget
+upstream:
+  kind: listing
+  url: https://ftp.gnu.org/gnu/wget/
+  pattern: 'href="wget-(?P<version>[0-9]+\.[0-9]+(?:\.[0-9]+)?)\.tar\.gz"'
+build_requires:
+  - libc
+install:
+  - from: build/output/wget
+    to: bin/wget
+    mode: "0755"

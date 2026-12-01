@@ -17,5 +17,6 @@ recipes:
   - pkg
   - ncurses
   - sysutils
+  - wget
   - zsh
   - binutils
