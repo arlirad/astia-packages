@@ -1,4 +1,4 @@
-name: dl
+name: ld
 summary: "Astia userspace ELF interpreter (ld.astia.so)"
 license: MIT
 library: lib/ld.astia.so

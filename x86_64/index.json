@@ -1,6 +1,6 @@
 {
   "arch": "x86_64",
-  "generated_at": "2026-12-01T12:11:42Z",
+  "generated_at": "2026-12-01T12:12:30Z",
   "packages": {
     "binutils": {
       "versions": {
@@ -49,16 +49,6 @@
           "dependencies": [],
           "sha256": "e53246c919d06419bac1f22be281307455744faa2af93168383c4ceac8855f19",
           "size": 74380
-        }
-      }
-    },
-    "dl": {
-      "versions": {
-        "0.1.0": {
-          "compression": "gzip",
-          "dependencies": [],
-          "sha256": "b82a894df33192665b23ce3c8390915a4d7a54fb0f32fd42b0157cef55da6449",
-          "size": 19960
         }
       }
     },
