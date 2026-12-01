@@ -5,6 +5,7 @@ recipes:
   - coreutils
   - init
   - kernel
+  - kernel-headers
   - daemond
   - netctl
   - dhcpcd

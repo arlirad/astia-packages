@@ -1,0 +1,12 @@
+name: kernel-headers
+summary: "Astia kernel ABI headers (userspace API and module interfaces)"
+license: MIT
+file: include/astia/api/syscalls.h
+upstream:
+  git: https://github.com/arlirad/astiakrn.git
+  tag: '^v(?P<version>[0-9]+\.[0-9]+\.[0-9]+)$'
+  asset: 'https://github.com/arlirad/astiakrn/archive/refs/tags/v{version}.tar.gz'
+install:
+  - from: include/astia
+    to: include/astia
+    base: source

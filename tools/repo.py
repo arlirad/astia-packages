@@ -326,6 +326,17 @@ def verify(name, config):
              "-s", "--repo", f"file://{ROOT}"])
         run([config["astia"]["pkg"], "--root", str(root), "-i", name])
 
+        if recipe.get("file"):
+            artifact = root / recipe["file"]
+
+            if not artifact.is_file():
+                die(f"verify: {artifact} was not installed")
+
+            run([config["astia"]["pkg"], "--root", str(root), "-r", name])
+            print(f"repo: verified {name} {version} (install, file, remove)")
+
+            return
+
         binary = root / recipe.get("binary", f"bin/{name}")
 
         if binary.is_file():
