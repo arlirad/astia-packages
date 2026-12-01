@@ -1,6 +1,7 @@
 name: dhcpcd
 summary: "Astia dhcpcd"
 license: MIT
+static: true
 binary: bin/dhcpcd
 upstream:
   git: https://github.com/arlirad/dhcpcd.git

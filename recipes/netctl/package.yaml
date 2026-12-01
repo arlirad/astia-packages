@@ -1,6 +1,7 @@
 name: netctl
 summary: "Astia netctl"
 license: MIT
+static: true
 binary: bin/netctl
 upstream:
   git: https://github.com/arlirad/netctl.git
