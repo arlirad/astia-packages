@@ -31,15 +31,15 @@ cc=$WORK/astia-cc
 cat >"$cc" <<WRAPPER
 #!/bin/sh
 link=1
-for argument in "\\$@"; do
-    case "\\$argument" in
+for argument in "\$@"; do
+    case "\$argument" in
         -c|-E|-S|-M|-MM) link=0 ;;
     esac
 done
-if [ "\\$link" -eq 1 ]; then
-    exec $clang --target=$target -D__linux__ -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem "$resource_dir/include" -isystem "$PREFIX/include" -include "$root/errno-macros.h" "\\$@" "$PREFIX/lib/crt0.o" "$builtins" "$PREFIX/lib/libc.so"
+if [ "\$link" -eq 1 ]; then
+    exec $clang --target=$target -D__linux__ -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem "$resource_dir/include" -isystem "$PREFIX/include" -include "$root/errno-macros.h" "\$@" "$PREFIX/lib/crt0.o" "$builtins" "$PREFIX/lib/libc.so"
 else
-    exec $clang --target=$target -D__linux__ -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem "$resource_dir/include" -isystem "$PREFIX/include" -include "$root/errno-macros.h" "\\$@"
+    exec $clang --target=$target -D__linux__ -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem "$resource_dir/include" -isystem "$PREFIX/include" -include "$root/errno-macros.h" "\$@"
 fi
 WRAPPER
 chmod +x "$cc"
