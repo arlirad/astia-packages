@@ -3,6 +3,7 @@
 arch: x86_64
 recipes:
   - coreutils
+  - curl
   - init
   - kernel
   - kernel-headers

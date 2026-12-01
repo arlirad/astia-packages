@@ -1,0 +1,15 @@
+name: curl
+summary: "curl: command-line HTTP(S) client"
+license: curl
+binary: bin/curl
+upstream:
+  kind: github-releases
+  repo: curl/curl
+  prefix: curl-
+build_requires:
+  - libc
+  - mbedtls
+install:
+  - from: build/src/curl
+    to: bin/curl
+    mode: "0755"
