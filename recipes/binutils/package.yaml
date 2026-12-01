@@ -1,7 +1,7 @@
 name: binutils
 summary: GNU binutils (assembler, linker, archiver, and ELF utilities)
 license: GPL-3.0-or-later
-version: "2.47.2"
+version: "2.47.1"
 upstream:
   kind: release
   # The 2.47.1 package release carries the /lib/ldscripts fix; the upstream
