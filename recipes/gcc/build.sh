@@ -283,6 +283,15 @@ fi
 cp "$recipe_dir/specs" "$gcc_version_dir/specs"
 cp "$recipe_dir/specs" "$STAGING/libexec/gcc/$target/$VERSION/specs"
 
+# LTO is outside the supported package surface, and the LTO binaries and the
+# duplicated driver names would push the payload over the repository's
+# decompressed-stream limit.  The compiler and its C/C++ front ends stay.
+rm -f "$STAGING/bin/lto-dump" "$STAGING/bin/c++" \
+      "$STAGING/bin/$target-c++" "$STAGING/bin/$target-gcc-$VERSION" \
+      "$STAGING/libexec/gcc/$target/$VERSION/lto1" \
+      "$STAGING/libexec/gcc/$target/$VERSION/lto-wrapper"
+rm -rf "$STAGING/lib/gcc/$target/$VERSION/plugin"
+
 # The host tools are static and self-contained; stripping removes the symbol
 # tables the compiler does not need at run time.
 find "$STAGING/bin" "$STAGING/libexec" -type f -perm -u+x -exec strip --strip-unneeded {} + 2>/dev/null || true
