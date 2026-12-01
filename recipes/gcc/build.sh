@@ -144,10 +144,10 @@ mkdir -p "$deps" "$WORK/deps-src"
 
 fetch https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz "$WORK/deps-src/gmp.tar.xz"
 fetch https://ftp.gnu.org/gnu/mpfr/mpfr-4.2.1.tar.xz "$WORK/deps-src/mpfr.tar.xz"
-fetch https://ftp.gnu.org/gnu/mpc/mpc-1.3.1.tar.xz "$WORK/deps-src/mpc.tar.xz"
+fetch https://ftp.gnu.org/gnu/mpc/mpc-1.3.1.tar.gz "$WORK/deps-src/mpc.tar.gz"
 for name in gmp mpfr mpc; do
     mkdir -p "$WORK/deps-src/$name"
-    tar xf "$WORK/deps-src/$name.tar.xz" -C "$WORK/deps-src/$name" --strip-components=1
+    tar xf "$WORK/deps-src/$name.tar."* -C "$WORK/deps-src/$name" --strip-components=1
 done
 
 dep_cflags="-O2 -std=gnu99 -include stdio.h -D_GMP_H_HAVE_FILE=1"
