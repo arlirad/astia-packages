@@ -1,7 +1,22 @@
 {
   "arch": "x86_64",
-  "generated_at": "2026-12-02T09:34:11Z",
+  "generated_at": "2026-12-02T09:36:26Z",
   "packages": {
+    "bc": {
+      "versions": {
+        "1.8.2": {
+          "compression": "gzip",
+          "dependencies": [
+            {
+              "constraint": ">=0.1.2",
+              "name": "libc"
+            }
+          ],
+          "sha256": "9d4f106915b628f66df434d8c82ba346acbd9ebbf763502d28b69b6fbecfbb1c",
+          "size": 50292
+        }
+      }
+    },
     "binutils": {
       "versions": {
         "2.47.1": {
