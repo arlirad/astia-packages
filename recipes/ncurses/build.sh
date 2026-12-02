@@ -17,7 +17,7 @@ cat >"$cc" <<WRAPPER
 #!/bin/sh
 exec $clang --target=$target -U__linux__ -ffreestanding -fno-builtin -fPIC \\
     -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc \\
-    -isystem "$resource_dir/include" -isystem "$ASTIA_SYSROOT/include" "\$@"
+    -isystem "$resource_dir/include" -isystem "$ASTIA_SYSROOT/lib/include" "\$@"
 WRAPPER
 chmod +x "$cc"
 

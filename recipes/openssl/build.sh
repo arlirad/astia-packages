@@ -28,7 +28,7 @@ fi
 cc=$WORK/astia-cc
 cat >"$cc" <<EOF
 #!/bin/sh
-base="--target=$target -U__linux__ -ffreestanding -fno-builtin -fno-stack-protector -fno-asynchronous-unwind-tables -ftls-model=initial-exec -mno-red-zone -nostdinc -isystem $resource_dir/include -isystem $PREFIX/include"
+base="--target=$target -U__linux__ -ffreestanding -fno-builtin -fno-stack-protector -fno-asynchronous-unwind-tables -ftls-model=initial-exec -mno-red-zone -nostdinc -isystem $resource_dir/include -isystem $PREFIX/lib/include"
 pre=""
 libs=""
 case " \$* " in
@@ -65,7 +65,7 @@ sed -i '0,/#include <stdio.h>/s//#include <stdio.h>\n#include <sys\/uio.h>/' \
 
 make -C "$SOURCE" -j "$jobs" build_generated libcrypto.so libssl.so
 
-mkdir -p "$STAGING/lib" "$STAGING/include/openssl"
+mkdir -p "$STAGING/lib" "$STAGING/lib/include/openssl"
 
 # The loader resolves DT_NEEDED names literally, and the package format has no
 # symlinks: ship the versioned soname and a second copy under the linker name.
@@ -74,7 +74,7 @@ for library in libcrypto libssl; do
     install -m 0644 "$SOURCE/$library.so.3" "$STAGING/lib/$library.so"
 done
 
-cp "$SOURCE/include/openssl/"*.h "$STAGING/include/openssl/"
+cp "$SOURCE/include/openssl/"*.h "$STAGING/lib/include/openssl/"
 
 # Shared objects must depend on each other only; libc stays undefined and is
 # resolved from the loading process by the Astia loader.

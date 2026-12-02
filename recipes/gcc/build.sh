@@ -64,8 +64,8 @@ fetch() {
 # ---------------------------------------------------------------------------
 sysroot=$WORK/sysroot
 rm -rf "$sysroot"
-mkdir -p "$sysroot/lib"
-cp -a "$PREFIX/include" "$sysroot/include"
+mkdir -p "$sysroot/lib/include"
+cp -a "$PREFIX/lib/include/." "$sysroot/lib/include/"
 cp -a "$PREFIX/lib/." "$sysroot/lib/"
 if [ -f "$PREFIX/lib/crt0.o" ]; then
     cp "$PREFIX/lib/crt0.o" "$sysroot/lib/crt0.o"
@@ -110,7 +110,7 @@ log "configuring stage 1"
 "$SOURCE/configure" \
     --target="$target" --prefix="$s1" \
     --with-sysroot="$sysroot" --with-build-sysroot="$sysroot" \
-    --with-native-system-header-dir=/include \
+    --with-native-system-header-dir=/lib/include \
     --with-as="$as_tool" --with-ld="$ld_tool" \
     --enable-languages=c,c++ --enable-threads=posix \
     --disable-bootstrap --disable-multilib --disable-libssp \
@@ -223,7 +223,8 @@ CC_FOR_BUILD="$host_cc" CXX_FOR_BUILD="$host_cxx" \
 "$SOURCE/configure" \
     --build="$build_triple" --host="$target" --target="$target" \
     --prefix=/ --with-sysroot=/ --with-build-sysroot="$sysroot" \
-    --with-native-system-header-dir=/include \
+    --with-native-system-header-dir=/lib/include \
+    --with-gxx-include-dir=/lib/include/c++/$VERSION \
     --with-build-time-tools="$build_tools" \
     --with-gmp="$deps" --with-mpfr="$deps" --with-mpc="$deps" --without-isl \
     --enable-languages=c,c++ --enable-threads=posix \
@@ -246,11 +247,11 @@ mkdir -p "$STAGING"
 cp -RL "$s2/bin" "$STAGING/bin"
 cp -RL "$s2/lib" "$STAGING/lib"
 cp -RL "$s2/libexec" "$STAGING/libexec"
-[ -d "$s2/include" ] && cp -RL "$s2/include" "$STAGING/include"
+[ -d "$s2/include" ] && cp -RL "$s2/include/." "$STAGING/lib/include/"
 [ -d "$s2/share" ] && cp -RL "$s2/share" "$STAGING/share"
 
 gcc_version_dir=$STAGING/lib/gcc/$target/$VERSION
-mkdir -p "$gcc_version_dir" "$STAGING/$target/lib" "$STAGING/include"
+mkdir -p "$gcc_version_dir" "$STAGING/$target/lib" "$STAGING/lib/include"
 
 cp "$s1/lib/gcc/$target/$VERSION/libgcc.a" "$gcc_version_dir/libgcc.a"
 for extra in libgcc_eh.a libgcov.a; do
@@ -313,7 +314,7 @@ for member in members:
     (work / member).unlink()
 work.rmdir()
 PYSPLIT
-cp -RL "$s1/$target/include/c++" "$STAGING/include/c++"
+cp -RL "$s1/$target/include/c++" "$STAGING/lib/include/c++"
 
 # PIC crt objects: the stock target build only emits crtbegin.o/crtend.o,
 # which carry absolute relocations and cannot be linked into a PIE.

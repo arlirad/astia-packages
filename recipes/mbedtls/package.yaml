@@ -26,6 +26,6 @@ install:
   - from: prefix/lib/libmbedcrypto.a
     to: lib/libmbedcrypto.a
   - from: prefix/include/mbedtls
-    to: include/mbedtls
+    to: lib/include/mbedtls
   - from: prefix/include/psa
-    to: include/psa
+    to: lib/include/psa

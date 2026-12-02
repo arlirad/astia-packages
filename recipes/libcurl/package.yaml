@@ -14,5 +14,5 @@ install:
     to: lib/libcurl.so
     mode: "0755"
   - from: include/curl
-    to: include/curl
+    to: lib/include/curl
     base: source

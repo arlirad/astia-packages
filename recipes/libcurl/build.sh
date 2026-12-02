@@ -31,9 +31,9 @@ for argument in "\$@"; do
     esac
 done
 if [ "\$link" -eq 1 ]; then
-    exec $clang --target=$target -D__linux__ -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem "$resource_dir/include" -isystem "$PREFIX/include" -include "$root/errno-macros.h" "\$@" "$PREFIX/lib/crt0.o" "$builtins" "$PREFIX/lib/libc.so"
+    exec $clang --target=$target -D__linux__ -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem "$resource_dir/include" -isystem "$PREFIX/lib/include" -include "$root/errno-macros.h" "\$@" "$PREFIX/lib/crt0.o" "$builtins" "$PREFIX/lib/libc.so"
 else
-    exec $clang --target=$target -D__linux__ -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem "$resource_dir/include" -isystem "$PREFIX/include" -include "$root/errno-macros.h" "\$@"
+    exec $clang --target=$target -D__linux__ -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem "$resource_dir/include" -isystem "$PREFIX/lib/include" -include "$root/errno-macros.h" "\$@"
 fi
 WRAPPER
 chmod +x "$cc"
@@ -57,7 +57,7 @@ fi
         --without-nghttp2 --without-libpsl \
         --with-ca-bundle=/etc/ssl/certs/ca-certificates.crt \
         CC="$cc" \
-        CPPFLAGS="-I$PREFIX/include" \
+        CPPFLAGS="-I$PREFIX/lib/include" \
         CFLAGS='-O2 -fPIC -ftls-model=initial-exec -fvisibility=default' \
         LDFLAGS="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$PREFIX/lib -L$PREFIX/lib"
 )

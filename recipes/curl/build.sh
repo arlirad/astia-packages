@@ -17,9 +17,9 @@ builtins=$resource_dir/lib/linux/libclang_rt.builtins-x86_64.a
 mbedtls_static=$WORK/mbedtls-static
 rm -rf "$mbedtls_static"
 mkdir -p "$mbedtls_static/lib" "$mbedtls_static/include"
-cp -R "$PREFIX/include/mbedtls" "$mbedtls_static/include/mbedtls"
-if [ -d "$PREFIX/include/psa" ]; then
-    cp -R "$PREFIX/include/psa" "$mbedtls_static/include/psa"
+cp -R "$PREFIX/lib/include/mbedtls" "$mbedtls_static/include/mbedtls"
+if [ -d "$PREFIX/lib/include/psa" ]; then
+    cp -R "$PREFIX/lib/include/psa" "$mbedtls_static/include/psa"
 fi
 for library in libmbedtls.a libmbedx509.a libmbedcrypto.a; do
     cp "$PREFIX/lib/$library" "$mbedtls_static/lib/$library"
@@ -37,9 +37,9 @@ for argument in "\$@"; do
     esac
 done
 if [ "\$link" -eq 1 ]; then
-    exec $clang --target=$target -D__linux__ -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem "$resource_dir/include" -isystem "$PREFIX/include" -include "$root/errno-macros.h" "\$@" "$PREFIX/lib/crt0.o" "$builtins" "$PREFIX/lib/libc.so"
+    exec $clang --target=$target -D__linux__ -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem "$resource_dir/include" -isystem "$PREFIX/lib/include" -include "$root/errno-macros.h" "\$@" "$PREFIX/lib/crt0.o" "$builtins" "$PREFIX/lib/libc.so"
 else
-    exec $clang --target=$target -D__linux__ -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem "$resource_dir/include" -isystem "$PREFIX/include" -include "$root/errno-macros.h" "\$@"
+    exec $clang --target=$target -D__linux__ -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem "$resource_dir/include" -isystem "$PREFIX/lib/include" -include "$root/errno-macros.h" "\$@"
 fi
 WRAPPER
 chmod +x "$cc"
@@ -64,7 +64,7 @@ fi
         --without-zstd --without-nghttp2 --without-libpsl \
         --with-ca-bundle=/etc/ssl/certs/ca-certificates.crt \
         CC="$cc" \
-        CPPFLAGS="-I$PREFIX/include" \
+        CPPFLAGS="-I$PREFIX/lib/include" \
         CFLAGS='-O2 -fPIC -ftls-model=initial-exec -fvisibility=default' \
         LDFLAGS="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$PREFIX/lib -L$mbedtls_static/lib -L$PREFIX/lib"
 )

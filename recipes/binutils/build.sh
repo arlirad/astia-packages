@@ -47,7 +47,7 @@ for arg in "\$@"; do
 done
 base="$clang --target=$target -U__linux__ -ffreestanding -fno-builtin \\
     -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -fPIC \\
-    -nostdinc -isystem $resource_dir/include -isystem $ASTIA_SYSROOT/include"
+    -nostdinc -isystem $resource_dir/include -isystem $ASTIA_SYSROOT/lib/include"
 if [ "\$link" = 0 ]; then exec \$base "\$@"; fi
 if [ "\$reloc" = 1 ]; then exec \$base -nostdlib "\$@"; fi
 if [ "\$shared" = 1 ]; then

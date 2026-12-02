@@ -14,7 +14,7 @@ resource_dir=$($clang --target="$target" -print-resource-dir)
 
 mkdir -p "$out/obj"
 
-common="--target=$target -ffreestanding -fno-builtin -fPIC -fno-plt -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem $resource_dir/include -isystem $PREFIX/include -I $SOURCE -I $SOURCE/arch/$arch"
+common="--target=$target -ffreestanding -fno-builtin -fPIC -fno-plt -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem $resource_dir/include -isystem $PREFIX/lib/include -I $SOURCE -I $SOURCE/arch/$arch"
 
 for source in error.c ld.c aio_wait.c mode.c symcount.c; do
     $clang $common -Wall -Wextra -c "$SOURCE/$source" -o "$out/obj/${source%.c}.o"
