@@ -1,6 +1,6 @@
 {
   "arch": "x86_64",
-  "generated_at": "2026-12-02T09:33:21Z",
+  "generated_at": "2026-12-02T09:34:11Z",
   "packages": {
     "binutils": {
       "versions": {
@@ -191,6 +191,24 @@
           "dependencies": [],
           "sha256": "4c9735f4875c2b111446524a129a299c39f1862a10e18080e17cef8ac6c34104",
           "size": 19997
+        }
+      }
+    },
+    "less": {
+      "versions": {
+        "710.0.0": {
+          "compression": "gzip",
+          "dependencies": [
+            {
+              "constraint": ">=0.1.2",
+              "name": "libc"
+            },
+            {
+              "name": "ncurses"
+            }
+          ],
+          "sha256": "c8389b66a31c0ccf419cb8a4d49b05d43b82aecf8c4c5a44a3ce5b855b2567c4",
+          "size": 128312
         }
       }
     },
