@@ -26,3 +26,7 @@ install:
     to: etc/ssh/sshd_config
     base: recipe
     config: true
+  - from: config/etc/daemond/disabled/sshd.yaml
+    to: etc/daemond/disabled/sshd.yaml
+    base: recipe
+    config: true
