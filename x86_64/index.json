@@ -1,6 +1,6 @@
 {
   "arch": "x86_64",
-  "generated_at": "2026-12-02T12:32:37Z",
+  "generated_at": "2026-12-02T12:32:51Z",
   "packages": {
     "bc": {
       "versions": {
@@ -122,8 +122,8 @@
               "name": "libc"
             }
           ],
-          "sha256": "3f041f88ef44c64b1ee89f359e713a801ee52cdeb81bc8026abafaa7d5146820",
-          "size": 810121
+          "sha256": "01563aca76618f50d70949989891d28387a00160a53cc00fd7f1e23cd4d81d7a",
+          "size": 800658
         }
       }
     },
