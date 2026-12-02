@@ -247,7 +247,7 @@ mkdir -p "$STAGING"
 cp -RL "$s2/bin" "$STAGING/bin"
 cp -RL "$s2/lib" "$STAGING/lib"
 cp -RL "$s2/libexec" "$STAGING/libexec"
-[ -d "$s2/include" ] && cp -RL "$s2/include/." "$STAGING/lib/include/"
+[ -d "$s2/include" ] && cp -RL "$s2/include" "$STAGING/lib/"
 [ -d "$s2/share" ] && cp -RL "$s2/share" "$STAGING/share"
 
 gcc_version_dir=$STAGING/lib/gcc/$target/$VERSION
