@@ -1,6 +1,6 @@
 {
   "arch": "x86_64",
-  "generated_at": "2026-12-01T23:55:45Z",
+  "generated_at": "2026-12-02T00:22:00Z",
   "packages": {
     "binutils": {
       "versions": {
@@ -49,6 +49,26 @@
           "dependencies": [],
           "sha256": "7c7830ac988fc62d8281a50e301fa583d538fe3fabe7c3a0e65a36a84eec6b41",
           "size": 75049
+        }
+      }
+    },
+    "gcc": {
+      "versions": {
+        "16.2.0": {
+          "compression": "gzip",
+          "dependencies": [
+            {
+              "name": "libc"
+            },
+            {
+              "name": "binutils"
+            },
+            {
+              "name": "ld"
+            }
+          ],
+          "sha256": "c6a628b999c110b52618ed4bcbafd9ee2e0fefb0c48fd33f085090fc1952de73",
+          "size": 49810914
         }
       }
     },
