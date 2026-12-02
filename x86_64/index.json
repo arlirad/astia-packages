@@ -1,6 +1,6 @@
 {
   "arch": "x86_64",
-  "generated_at": "2026-12-02T12:33:15Z",
+  "generated_at": "2026-12-02T12:33:54Z",
   "packages": {
     "bc": {
       "versions": {
@@ -203,8 +203,8 @@
         "0.1.0": {
           "compression": "gzip",
           "dependencies": [],
-          "sha256": "9d7e1aec9d62334abda13c5c857964f5b86f3d773b89f0c10b9ccbb40ec2e75e",
-          "size": 157204
+          "sha256": "d692e3d334b5238ca93d60b11830bf124619b3a8ef625eb771368bf5dc487928",
+          "size": 157236
         }
       }
     },
