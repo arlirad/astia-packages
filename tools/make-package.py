@@ -71,6 +71,20 @@ def walk(root):
     return entries
 
 
+def user_account(spec):
+    parts = spec.split(":")
+    if len(parts) < 4:
+        raise SystemExit(
+            "make-package: --user expects name:group:home:shell[:system]")
+    name, group, home, shell = parts[:4]
+    entry = {"name": name, "group": group, "home": home, "shell": shell}
+    flags = parts[4:]
+    if len(flags) > 1:
+        raise SystemExit("make-package: --user has too many fields")
+    entry["system"] = bool(flags and flags[0] not in ("", "0", "false", "no"))
+    return entry
+
+
 def build(args):
     entries = walk(args.root)
 
@@ -113,6 +127,10 @@ def build(args):
         manifest["summary"] = args.summary
     if args.license:
         manifest["license"] = args.license
+    if args.user:
+        manifest["users"] = sorted(
+            (user_account(spec) for spec in args.user),
+            key=lambda entry: entry["name"])
 
     document = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode() + b"\n"
 
@@ -175,6 +193,8 @@ def main():
     parser.add_argument("--config", dest="config", action="append", default=[])
     parser.add_argument("--provides", action="append", default=[])
     parser.add_argument("--conflicts", action="append", default=[])
+    parser.add_argument("--user", action="append", default=[],
+                        help="account as name:group:home:shell[:system]")
     build(parser.parse_args())
 
 

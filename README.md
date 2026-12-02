@@ -37,6 +37,25 @@ tools/make-index.py --repo . --arch x86_64
 `make-package.py` prints the index entry (`sha256`, `size`) and
 `make-index.py` rewrites `x86_64/index.json` from the archives present.
 
+### Accounts
+
+A package that needs a user or group declares it in the manifest; the client
+creates it on install.  With the recipe tooling:
+
+```yaml
+users:
+  - name: sshd
+    group: sshd
+    home: /var/empty
+    shell: /bin/false
+    system: true
+```
+
+`repo.py` turns each entry into a `--user name:group:home:shell[:system]`
+argument for `make-package.py`.  System accounts get the first free id in
+100..999 (ordinary accounts 1000..60000), existing names keep their id, and
+removing a package leaves the account in place.
+
 ## Consuming it
 
 `/etc/pkg.yaml` on the machine:

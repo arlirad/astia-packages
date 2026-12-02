@@ -1,5 +1,5 @@
-# OpenSSH server.  Installed disabled: enabling it needs host keys and the
-# locked sshd privilege-separation account in /etc/passwd.
+# OpenSSH server.  Installed disabled: enabling it needs a host key (the
+# package creates the locked sshd account through its users entry).
 description: OpenSSH daemon
 exec: /usr/sbin/sshd
 args:

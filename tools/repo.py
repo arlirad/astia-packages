@@ -404,6 +404,12 @@ def build(name, config, force=False):
         for requirement in recipe.get("depends", []):
             command += ["--dep", requirement]
 
+        for user in recipe.get("users", []):
+            spec = "{name}:{group}:{home}:{shell}".format(**user)
+            if user.get("system"):
+                spec += ":system"
+            command += ["--user", spec]
+
         for entry in recipe.get("install", []):
             if entry.get("config"):
                 command += ["--config", entry["to"]]

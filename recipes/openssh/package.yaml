@@ -9,6 +9,12 @@ build_requires:
   - libc
 depends:
   - libc >=0.1.2
+users:
+  - name: sshd
+    group: sshd
+    home: /var/empty
+    shell: /bin/false
+    system: true
 install:
   - from: build/output/ssh
     to: bin/ssh
