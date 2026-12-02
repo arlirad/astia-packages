@@ -24,6 +24,9 @@ install:
   - from: sysroot/lib/libastia_libc.a
     to: lib/libastia_libc.a
     mode: "0644"
+  - from: sysroot/lib/libastia_libc.a
+    to: lib/libc.a
+    mode: "0644"
   - from: sysroot/lib/crt0.o
     to: lib/crt0.o
     mode: "0644"
