@@ -1,6 +1,6 @@
 {
   "arch": "x86_64",
-  "generated_at": "2026-12-02T16:09:18Z",
+  "generated_at": "2026-12-02T16:09:35Z",
   "packages": {
     "bc": {
       "versions": {
@@ -574,8 +574,8 @@
               "name": "ncurses"
             }
           ],
-          "sha256": "542deab3fa0c91751224b2a0610c12a89e4ac34d26a0cd69a46fe7a5574fd612",
-          "size": 617356
+          "sha256": "f8c5afb55fc3fcef513f009dee6307512c621fa64aad876854786a0ae78b55c4",
+          "size": 617354
         }
       }
     },
