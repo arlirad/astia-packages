@@ -12,6 +12,7 @@ recipes:
   - dhcpcd
   - libc
   - libcurl
+  - make
   - mbedtls
   - nano
   - pkg
