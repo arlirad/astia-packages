@@ -54,7 +54,7 @@ fetch() {
     out=$2
     if [ ! -f "$out" ]; then
         log "fetching $url"
-        curl -fsSL --max-time 300 -o "$out" "$url"
+        curl -fsSL --retry 3 --retry-delay 10 --max-time 900 -o "$out" "$url"
     fi
 }
 
