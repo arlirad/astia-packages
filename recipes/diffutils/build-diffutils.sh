@@ -60,7 +60,7 @@ done
 
 cat >"$build/astia-cc" <<EOF
 #!/bin/sh
-exec $clang --target=$target -D_POSIX_C_SOURCE=200809L -D_GNU_SOURCE -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem "$resource_dir/include" -isystem "$sysroot/include" -L"$sysroot/lib" "\$@"
+exec $clang --target=$target -D_POSIX_C_SOURCE=200809L -D_GNU_SOURCE -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem "$resource_dir/include" -isystem "$root/../common/overlay" -isystem "$sysroot/lib/include" -L"$sysroot/lib" "\$@"
 EOF
 chmod +x "$build/astia-cc"
 compiler_launcher=${TMPDIR:-/tmp}/astia-diffutils-cc-$(printf '%s' "$build" |
@@ -80,7 +80,6 @@ ac_cv_sizeof_off_t=8
 ac_cv_sizeof_time_t=8
 ac_cv_sizeof_voidp=8
 ac_cv_func_fork=yes
-ac_cv_header_langinfo_h=no
 gl_cv_func_strcasecmp_works=yes
 EOF
 

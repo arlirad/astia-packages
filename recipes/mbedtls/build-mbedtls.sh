@@ -39,8 +39,8 @@ if [ -z "$archive_tool" ]; then
     exit 1
 fi
 
-if [ ! -d "$sysroot/include" ]; then
-    echo "mbedtls: Astia sysroot headers missing: $sysroot/include" >&2
+if [ ! -d "$sysroot/lib/include" ]; then
+    echo "mbedtls: Astia sysroot headers missing: $sysroot/lib/include" >&2
     exit 1
 fi
 
@@ -127,7 +127,7 @@ cat > "$build/cc" <<EOF
 #!/bin/sh
 exec $clang --target=$target -ffreestanding -fno-builtin -fno-stack-protector \\
     -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc \\
-    -isystem "$resource_dir/include" -isystem "$sysroot/include" "\$@"
+    -isystem "$resource_dir/include" -isystem "$root/../common/overlay" -isystem "$sysroot/lib/include" "\$@"
 EOF
 chmod +x "$build/cc"
 

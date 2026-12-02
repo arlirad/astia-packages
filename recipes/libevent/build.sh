@@ -26,7 +26,7 @@ case " \$* " in
   *" -shared "*) runtime="" ;;
   *) runtime="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib $crt0 $builtins $sysroot/lib/libc.so" ;;
 esac
-exec $clang --target=$target -Wno-unused-command-line-argument -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -ftls-model=initial-exec -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem $resource_dir/include -isystem "$root/../common/overlay" -isystem $sysroot/include \$runtime -L"$sysroot/lib" "\$@"
+exec $clang --target=$target -Wno-unused-command-line-argument -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -ftls-model=initial-exec -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem $resource_dir/include -isystem "$root/../common/overlay" -isystem $sysroot/lib/include \$runtime -L"$sysroot/lib" "\$@"
 WRAP
 chmod +x "$build/astia-cc"
 launcher=${TMPDIR:-/tmp}/astia-libevent-cc-$(printf '%s' "$build" | sha256sum | awk '{print $1}')

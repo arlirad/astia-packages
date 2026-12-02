@@ -48,7 +48,7 @@ cat > "$build/astia-cc" <<EOF
 #!/bin/sh
 exec $clang --target=$target -ffreestanding -fno-builtin -fPIE \\
 -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc \\
--isystem "$resource_dir/include" -isystem "$config_compat_dir/sysroot/include" "\$@"
+-isystem "$resource_dir/include" -isystem "$config_compat_dir/sysroot/lib/include" "\$@"
 EOF
 chmod +x "$build/astia-cc"
 compiler_launcher=${TMPDIR:-/tmp}/astia-openssh-cc-$(printf '%s' "$build" |

@@ -54,7 +54,7 @@ done
 
 "$clang" --target="$target" -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin \
     -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone \
-    -nostdinc -isystem "$resource_dir/include" -isystem "$root/../common/overlay" -isystem "$sysroot/include" \
+    -nostdinc -isystem "$resource_dir/include" -isystem "$root/../common/overlay" -isystem "$sysroot/lib/include" \
     -isystem "$compat" -c "$compat/shims.c" -o "$build/shims.o"
 
 cat >"$build/astia-cc" <<EOF
@@ -66,7 +66,7 @@ case " \$* " in
   *" -shared "*) runtime="" ;;
   *) runtime="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib $build/shims.o $config_compat_dir/crt0.o $config_compat_dir/libclang_rt.builtins.a $sysroot/lib/libc.so" ;;
 esac
-exec $clang --target=$target -Wno-unused-command-line-argument -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem "$resource_dir/include" -isystem "$root/../common/overlay" -isystem "$sysroot/include" \$runtime -L"$sysroot/lib" "\$@"
+exec $clang --target=$target -Wno-unused-command-line-argument -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem "$resource_dir/include" -isystem "$root/../common/overlay" -isystem "$sysroot/lib/include" \$runtime -L"$sysroot/lib" "\$@"
 EOF
 chmod +x "$build/astia-cc"
 compiler_launcher=${TMPDIR:-/tmp}/astia-xz-cc-$(printf '%s' "$build" |

@@ -1,3 +1,2 @@
-/* The BSD getopt extension dash touches from its history builtin.  Astia's
- * getopt resets on optind, so the flag only needs to exist. */
-int optreset;
+/* The Astia libc provides these symbols since 0.1.12; the translation unit
+ * stays so existing recipe build flags keep working. */

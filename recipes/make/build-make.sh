@@ -37,7 +37,7 @@ mkdir -p "$build/output"
 $clang --target="$target" -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin \
     -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone \
     -nostdinc -isystem "$resource_dir/include" \
-    -isystem "$sysroot/include" -c "$root/compat/tmpfile_compat.c" \
+    -isystem "$root/../common/overlay" -isystem "$sysroot/lib/include" -c "$root/compat/tmpfile_compat.c" \
     -o "$build/tmpfile_compat.o"
 config_compat_dir=${TMPDIR:-/tmp}/astia-make-config-$(printf '%s' "$build" |
     sha256sum | awk '{print $1}')
@@ -54,7 +54,7 @@ done
 
 cat >"$build/astia-cc" <<EOF
 #!/bin/sh
-exec $clang --target=$target -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem "$resource_dir/include" -isystem "$config_compat_dir/sysroot/include" -isystem "$root/compat" -L"$sysroot/lib" "\$@"
+exec $clang --target=$target -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem "$resource_dir/include" -isystem "$config_compat_dir/sysroot/lib/include" -isystem "$root/compat" -L"$sysroot/lib" "\$@"
 EOF
 chmod +x "$build/astia-cc"
 compiler_launcher=${TMPDIR:-/tmp}/astia-make-cc-$(printf '%s' "$build" |

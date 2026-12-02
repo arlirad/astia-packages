@@ -62,7 +62,7 @@ done
 
 "$clang" --target="$target" -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin \
     -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone \
-    -nostdinc -isystem "$resource_dir/include" -isystem "$sysroot/include" \
+    -nostdinc -isystem "$resource_dir/include" -isystem "$root/../common/overlay" -isystem "$sysroot/lib/include" \
     -isystem "$compat" -c "$compat/shims.c" -o "$build/shims.o"
 
 cat >"$build/astia-cc" <<EOF
@@ -71,9 +71,9 @@ cat >"$build/astia-cc" <<EOF
 # data files are not polluted by header content.
 case " \$* " in
   *" -E "*) prelude="" ;;
-  *) prelude="-include $compat/prelude.h -include $sysroot/include/limits.h" ;;
+  *) prelude="-include $compat/prelude.h -include $sysroot/lib/include/limits.h" ;;
 esac
-exec $clang --target=$target -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem "$resource_dir/include" -isystem "$sysroot/include" -isystem "$compat" \$prelude -L"$sysroot/lib" "\$@"
+exec $clang --target=$target -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem "$resource_dir/include" -isystem "$root/../common/overlay" -isystem "$sysroot/lib/include" -isystem "$compat" \$prelude -L"$sysroot/lib" "\$@"
 EOF
 chmod +x "$build/astia-cc"
 compiler_launcher=${TMPDIR:-/tmp}/astia-patch-cc-$(printf '%s' "$build" |

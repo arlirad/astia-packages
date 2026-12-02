@@ -38,7 +38,7 @@ mkdir -p "$build/output"
 # and tell configure the function exists.  The libc also has no glob/fnmatch,
 # so the package carries the small implementations from the shared directory.
 overlay=$root/../common/overlay
-shim_cflags="--target=$target -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem $resource_dir/include -isystem $overlay -isystem $sysroot/include"
+shim_cflags="--target=$target -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem $resource_dir/include -isystem $overlay -isystem $sysroot/lib/include"
 # shellcheck disable=SC2086
 $clang $shim_cflags -c "$root/../common/compat/pending.c" -o "$build/pending.o"
 # shellcheck disable=SC2086
@@ -72,7 +72,7 @@ done
 
 cat >"$build/astia-cc" <<EOF
 #!/bin/sh
-exec $clang --target=$target -D_POSIX_C_SOURCE=200809L -D_GNU_SOURCE -Dstatic_assert=_Static_assert -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem "$resource_dir/include" -isystem "$root/../common/overlay" -isystem "$sysroot/include" -L"$sysroot/lib" "\$@"
+exec $clang --target=$target -D_POSIX_C_SOURCE=200809L -D_GNU_SOURCE -Dstatic_assert=_Static_assert -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem "$resource_dir/include" -isystem "$root/../common/overlay" -isystem "$sysroot/lib/include" -L"$sysroot/lib" "\$@"
 EOF
 chmod +x "$build/astia-cc"
 compiler_launcher=${TMPDIR:-/tmp}/astia-tar-cc-$(printf '%s' "$build" |
@@ -92,7 +92,6 @@ ac_cv_sizeof_off_t=8
 ac_cv_sizeof_time_t=8
 ac_cv_sizeof_voidp=8
 ac_cv_func_fork=yes
-ac_cv_header_langinfo_h=no
 ac_cv_func___fpending=yes
 gl_cv_func_strcasecmp_works=yes
 EOF

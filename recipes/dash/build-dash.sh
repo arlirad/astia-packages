@@ -35,12 +35,12 @@ mkdir -p "$build"
 # The libc has getopt() but neither <getopt.h> nor the BSD optreset flag.
 $clang --target="$target" -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin \
     -fno-pie -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone \
-    -nostdinc -isystem "$resource_dir/include" -isystem "$sysroot/include" \
+    -nostdinc -isystem "$resource_dir/include" -isystem "$root/../common/overlay" -isystem "$sysroot/lib/include" \
     -isystem "$root/compat" -c "$root/compat/optreset.c" \
     -o "$build/optreset.o"
 $clang --target="$target" -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin \
     -fno-pie -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone \
-    -nostdinc -isystem "$resource_dir/include" -isystem "$sysroot/include" \
+    -nostdinc -isystem "$resource_dir/include" -isystem "$root/../common/overlay" -isystem "$sysroot/lib/include" \
     -isystem "$root/compat" -c "$root/compat/dash_compat.c" \
     -o "$build/dash_compat.o"
 config_compat_dir=${TMPDIR:-/tmp}/astia-dash-config-$(printf '%s' "$build" |
@@ -60,9 +60,9 @@ cat >"$build/astia-cc" <<EOF
 # header content there corrupts it.
 case " \$* " in
   *" -E "*) prelude="" ;;
-  *) prelude="-include $root/compat/prelude.h -include $config_compat_dir/sysroot/include/limits.h" ;;
+  *) prelude="-include $root/compat/prelude.h -include $config_compat_dir/sysroot/lib/include/limits.h" ;;
 esac
-exec $clang --target=$target -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem "$resource_dir/include" -isystem "$config_compat_dir/sysroot/include" -isystem "$root/compat" \$prelude -L"$sysroot/lib" "\$@"
+exec $clang --target=$target -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem "$resource_dir/include" -isystem "$config_compat_dir/sysroot/lib/include" -isystem "$root/compat" \$prelude -L"$sysroot/lib" "\$@"
 EOF
 chmod +x "$build/astia-cc"
 compiler_launcher=${TMPDIR:-/tmp}/astia-dash-cc-$(printf '%s' "$build" |

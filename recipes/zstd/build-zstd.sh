@@ -50,7 +50,7 @@ ln -sfn "$build/astia-cc" "$launcher"
 "$clang" --target="$target" -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin \
     -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone \
     -nostdinc -isystem "$resource_dir/include" -isystem "$overlay" \
-    -isystem "$sysroot/include" -isystem "$compat" \
+    -isystem "$sysroot/lib/include" -isystem "$compat" \
     -c "$compat/shims.c" -o "$build/shims.o"
 
 make -C "$source/programs" -j "$jobs" zstd \

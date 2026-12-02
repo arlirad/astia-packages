@@ -49,7 +49,7 @@ fi
 
 sysroot_content_key=$(
     {
-        find "$sysroot/include" -type f -exec sha256sum {} + | sort
+        find "$sysroot/lib/include" -type f -exec sha256sum {} + | sort
         sha256sum "$sysroot/lib/libastia_libc.a" "$sysroot/lib/libc.so"
     } | sha256sum | awk '{print $1}'
 )
@@ -75,7 +75,7 @@ cat > "$build/astia-cc" <<EOF
 exec $clang --target=x86_64-unknown-elf -ffreestanding -fno-builtin \
 -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables \
 -mno-red-zone -nostdinc -isystem "$resource_dir/include" \
--isystem "$config_compat_dir/sysroot/include" -L"$sysroot/lib" -L"$config_compat_dir" "\$@"
+-isystem "$config_compat_dir/sysroot/lib/include" -L"$sysroot/lib" -L"$config_compat_dir" "\$@"
 EOF
 chmod +x "$build/astia-cc"
 compiler_launcher=${TMPDIR:-/tmp}/astia-zsh-cc-$(printf '%s' "$build" |

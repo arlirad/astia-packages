@@ -89,7 +89,7 @@ done
 
 cat >"$build/astia-cc" <<EOF
 #!/bin/sh
-exec $clang --target=$target -D__linux__ -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem "$resource_dir/include" -isystem "$config_compat_dir/sysroot/include" -L"$sysroot/lib" -include "$config_compat_dir/astia-ports/errno-macros.h" "\$@"
+exec $clang --target=$target -D__linux__ -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem "$resource_dir/include" -isystem "$config_compat_dir/sysroot/lib/include" -L"$sysroot/lib" -include "$config_compat_dir/astia-ports/errno-macros.h" "\$@"
 EOF
 
 chmod +x "$build/astia-cc"
@@ -169,7 +169,7 @@ if [ ! -f "$build/Makefile" ] || [ ! -f "$build/.astia-config-key" ] ||
         --disable-ntlm --without-libpsl --without-zlib --without-libuuid \
         --with-ssl=openssl --with-libssl-prefix="$sysroot" \
         CC="$compiler_launcher" \
-        CPPFLAGS="-I$config_compat_dir/sysroot/include" \
+        CPPFLAGS="-I$config_compat_dir/sysroot/lib/include" \
         CFLAGS='-O0' \
         LDFLAGS="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib -L$sysroot/lib -L$config_compat_dir" \
         LIBS="$config_compat_dir/crt0.o $builtins $sysroot/lib/libc.so"

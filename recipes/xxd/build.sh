@@ -28,7 +28,7 @@ mkdir -p "$build"
 "$clang" --target="$target" -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin \
     -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone \
     -nostdinc -isystem "$resource_dir/include" -isystem "$root/../common/overlay" \
-    -isystem "$sysroot/include" -c "$source/src/xxd/xxd.c" -o "$build/xxd.o"
+    -isystem "$sysroot/lib/include" -c "$source/src/xxd/xxd.c" -o "$build/xxd.o"
 "$clang" --target="$target" -nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start \
     -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,"$sysroot/lib" \
     -o "$build/xxd" "$crt0" "$build/xxd.o" "$builtins" \
