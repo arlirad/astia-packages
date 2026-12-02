@@ -1,6 +1,49 @@
 {
   "arch": "x86_64",
   "generated_at": "2026-12-02T16:15:23Z",
+  "groups": {
+    "astia": [
+      "bc",
+      "binutils",
+      "coreutils",
+      "curl",
+      "daemond",
+      "dash",
+      "dhcpcd",
+      "diffutils",
+      "file",
+      "gawk",
+      "gzip",
+      "init",
+      "kernel",
+      "ld",
+      "less",
+      "libc",
+      "libcurl",
+      "make",
+      "mbedtls",
+      "nano",
+      "ncurses",
+      "netctl",
+      "patch",
+      "pkg",
+      "sed",
+      "sysutils",
+      "tar",
+      "wget",
+      "xxd",
+      "xz",
+      "zsh",
+      "zstd"
+    ],
+    "devel": [
+      "binutils",
+      "gcc",
+      "kernel-headers",
+      "m4",
+      "make"
+    ]
+  },
   "packages": {
     "bc": {
       "versions": {

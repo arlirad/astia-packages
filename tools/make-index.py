@@ -10,6 +10,11 @@ import sys
 import tarfile
 import time
 
+try:
+    import yaml
+except ImportError:  # pragma: no cover - the bot environment ships PyYAML
+    yaml = None
+
 
 def fail(message):
     print(f"make-index: {message}", file=sys.stderr)
@@ -23,6 +28,38 @@ def read_manifest(path):
         except KeyError:
             fail(f"{path}: missing package.json")
         return json.loads(tar.extractfile(member).read())
+
+
+def read_groups(repo, package_names):
+    """Load groups.yaml, failing when a member is not in this repository."""
+    path = os.path.join(repo, "groups.yaml")
+    if not os.path.isfile(path):
+        return {}
+
+    if yaml is None:
+        fail("groups.yaml requires PyYAML")
+
+    with open(path, encoding="utf-8") as handle:
+        document = yaml.safe_load(handle) or {}
+
+    groups = {}
+    for name, members in (document.get("groups") or {}).items():
+        name = str(name)
+        if name in package_names:
+            fail(f"group {name} has the same name as a package")
+        if len(name) >= 32:
+            fail(f"group name {name} is too long")
+        if not members:
+            fail(f"group {name} has no members")
+        seen = []
+        for member in members:
+            member = str(member)
+            if member not in package_names:
+                fail(f"group {name} names unknown package {member}")
+            if member not in seen:
+                seen.append(member)
+        groups[name] = sorted(seen)
+    return groups
 
 
 def main():
@@ -58,6 +95,8 @@ def main():
         }
 
     stamp = int(os.environ.get("SOURCE_DATE_EPOCH", str(int(time.time()))))
+    groups = read_groups(args.repo, set(packages))
+
     index = {
         "schema": 2,
         "arch": args.arch,
@@ -65,6 +104,8 @@ def main():
         "repository": {"name": args.name, "channel": args.channel},
         "packages": packages,
     }
+    if groups:
+        index["groups"] = groups
     output = os.path.join(directory, "index.json")
     with open(output, "w", encoding="utf-8") as handle:
         json.dump(index, handle, sort_keys=True, indent=2)
