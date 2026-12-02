@@ -1,7 +1,7 @@
 name: kernel-headers
 summary: "Astia kernel headers: the whole include/astia tree"
 license: MIT
-file: include/astia/api/syscalls.h
+file: lib/include/astia/api/syscalls.h
 upstream:
   git: https://github.com/arlirad/astiakrn.git
   tag: '^v(?P<version>[0-9]+\.[0-9]+\.[0-9]+)$'
