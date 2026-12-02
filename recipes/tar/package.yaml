@@ -11,6 +11,7 @@ build_requires:
   - libc
 depends:
   - libc >=0.1.2
+  - gzip
 install:
   - from: build/src/tar
     to: bin/tar
