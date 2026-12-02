@@ -1,0 +1,15 @@
+name: xxd
+version: "9.1.1000"
+summary: "xxd: hex dump and reverse"
+license: Vim
+binary: bin/xxd
+upstream:
+  asset: 'https://github.com/vim/vim/archive/refs/tags/v{version}.tar.gz'
+build_requires:
+  - libc
+depends:
+  - libc >=0.1.2
+install:
+  - from: build/xxd
+    to: bin/xxd
+    mode: "0755"

@@ -11,17 +11,29 @@ recipes:
   - daemond
   - netctl
   - dhcpcd
+  - diffutils
+  - less
+  - libevent
   - libc
   - libcurl
+  - m4
   - make
   - mbedtls
   - nano
+  - patch
   - pkg
+  - sed
   - ncurses
   - sysutils
+  - tar
   - wget
+  - xz
   - zsh
+  - bc
   - binutils
   - openssl
   - openssh
   - gcc
+  - gzip
+  - gawk
+  - file

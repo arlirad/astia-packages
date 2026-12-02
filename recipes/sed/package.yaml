@@ -1,0 +1,17 @@
+name: sed
+version: "4.9"
+summary: "GNU sed: stream editor"
+license: GPL-3.0-or-later
+binary: bin/sed
+upstream:
+  kind: listing
+  url: https://ftp.gnu.org/gnu/sed/
+  pattern: 'sed-(?P<version>[0-9]+\.[0-9]+(?:\.[0-9]+)?)\.tar\.xz'
+build_requires:
+  - libc
+depends:
+  - libc >=0.1.2
+install:
+  - from: build/sed/sed
+    to: bin/sed
+    mode: "0755"

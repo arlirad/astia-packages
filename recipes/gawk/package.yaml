@@ -1,0 +1,20 @@
+name: gawk
+version: "5.4.2"
+summary: "GNU awk: pattern scanning and processing language"
+license: GPL-3.0-or-later
+binary: bin/gawk
+upstream:
+  kind: listing
+  url: https://ftp.gnu.org/gnu/gawk/
+  pattern: 'gawk-(?P<version>[0-9]+\.[0-9]+(?:\.[0-9]+)?)\.tar\.xz'
+build_requires:
+  - libc
+depends:
+  - libc >=0.1.2
+install:
+  - from: build/gawk
+    to: bin/gawk
+    mode: "0755"
+  - from: build/gawk
+    to: bin/awk
+    mode: "0755"

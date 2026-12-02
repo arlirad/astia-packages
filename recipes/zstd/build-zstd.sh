@@ -1,0 +1,76 @@
+#!/bin/sh
+# Cross-build zstd.  The project has no configure: its Makefile probes the
+# compiler for pthread/zlib/lzma/lz4 support, which the wrapper answers.
+set -eu
+
+root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+source=${SOURCE:?}
+sysroot=${ASTIA_SYSROOT:?}
+crt0=${ASTIA_CRT0:-$sysroot/lib/crt0.o}
+clang=${CLANG:-clang}
+target=${ASTIA_TARGET:-x86_64-unknown-elf}
+jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
+build=${WORK:?}/build
+
+source=$(CDPATH= cd -- "$source" && pwd)
+
+if [ ! -f "$source/programs/Makefile" ]; then
+    echo "zstd: programs/Makefile missing" >&2
+    exit 1
+fi
+if [ ! -f "$crt0" ]; then
+    echo "zstd: Astia startup object missing: $crt0" >&2
+    exit 1
+fi
+
+resource_dir=$("$clang" --target="$target" -print-resource-dir)
+builtins=$(find "$resource_dir" -name "libclang_rt.builtins-x86_64.a" -print -quit)
+if [ -z "$builtins" ]; then
+    echo "zstd: clang compiler builtins not found" >&2
+    exit 1
+fi
+
+mkdir -p "$build"
+compat=$root/../common/compat
+overlay=$root/../common/overlay
+
+sed -e "s|@CLANG@|$clang|g" \
+    -e "s|@TARGET@|$target|g" \
+    -e "s|@RESOURCE@|$resource_dir/include|g" \
+    -e "s|@OVERLAY@|$overlay|g" \
+    -e "s|@SYSROOT@|$sysroot|g" \
+    -e "s|@BUILD@|$build|g" \
+    -e "s|@CRT0@|$crt0|g" \
+    -e "s|@BUILTINS@|$builtins|g" \
+    "$root/astia-cc.in" >"$build/astia-cc"
+chmod +x "$build/astia-cc"
+launcher=${TMPDIR:-/tmp}/astia-zstd-cc-$(printf '%s' "$build" | sha256sum | awk '{print $1}')
+ln -sfn "$build/astia-cc" "$launcher"
+
+"$clang" --target="$target" -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin \
+    -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone \
+    -nostdinc -isystem "$resource_dir/include" -isystem "$overlay" \
+    -isystem "$sysroot/include" -isystem "$compat" \
+    -c "$compat/shims.c" -o "$build/shims.o"
+
+make -C "$source/programs" -j "$jobs" zstd \
+    CC="$launcher" \
+    CFLAGS="-O2" \
+    LDFLAGS="-Wl,-rpath-link,$sysroot/lib" \
+    HAVE_PTHREAD=0 HAVE_ZLIB=0 HAVE_LZMA=0 HAVE_LZ4=0
+
+if [ ! -f "$source/programs/zstd" ]; then
+    echo "zstd: expected build output missing" >&2
+    exit 1
+fi
+
+if command -v readelf >/dev/null 2>&1; then
+    readelf -d "$source/programs/zstd" | grep -q 'NEEDED.*libc\.so' || {
+        echo "zstd: the binary is not linked against libc.so" >&2
+        exit 1
+    }
+    readelf -l "$source/programs/zstd" | grep -q '/lib/ld.astia.so' || {
+        echo "zstd: the binary does not carry /lib/ld.astia.so" >&2
+        exit 1
+    }
+fi

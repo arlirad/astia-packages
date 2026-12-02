@@ -1,0 +1,17 @@
+name: patch
+version: "2.8.1"
+summary: "GNU patch: apply diffs to files"
+license: GPL-3.0-or-later
+binary: bin/patch
+upstream:
+  kind: listing
+  url: https://ftp.gnu.org/gnu/patch/
+  pattern: 'patch-(?P<version>[0-9]+\.[0-9]+(?:\.[0-9]+)?)\.tar\.xz'
+build_requires:
+  - libc
+depends:
+  - libc >=0.1.2
+install:
+  - from: build/src/patch
+    to: bin/patch
+    mode: "0755"

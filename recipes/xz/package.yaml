@@ -1,0 +1,17 @@
+name: xz
+version: "5.8.4"
+summary: "XZ Utils: xz compression"
+license: 0BSD
+binary: bin/xz
+upstream:
+  kind: listing
+  url: https://tukaani.org/xz/
+  pattern: 'href="(?P<url>https://github\.com/tukaani-project/xz/releases/download/v[0-9.]+/xz-(?P<version>[0-9]+\.[0-9]+(?:\.[0-9]+)?)\.tar\.gz)"'
+build_requires:
+  - libc
+depends:
+  - libc >=0.1.2
+install:
+  - from: build/src/xz/xz
+    to: bin/xz
+    mode: "0755"

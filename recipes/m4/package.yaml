@@ -1,0 +1,17 @@
+name: m4
+version: "1.4.21"
+summary: "GNU m4: macro processor"
+license: GPL-3.0-or-later
+binary: bin/m4
+upstream:
+  kind: listing
+  url: https://ftp.gnu.org/gnu/m4/
+  pattern: 'm4-(?P<version>[0-9]+\.[0-9]+(?:\.[0-9]+)?)\.tar\.(?:xz|gz)'
+build_requires:
+  - libc
+depends:
+  - libc >=0.1.2
+install:
+  - from: build/src/m4
+    to: bin/m4
+    mode: "0755"

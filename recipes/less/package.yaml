@@ -1,0 +1,19 @@
+name: less
+version: "710"
+summary: "less: pager"
+license: GPL-3.0-or-later
+binary: bin/less
+upstream:
+  kind: listing
+  url: https://www.greenwoodsoftware.com/less/download.html
+  pattern: 'less-(?P<version>[0-9]+)\.tar\.gz'
+build_requires:
+  - libc
+  - ncurses
+depends:
+  - libc >=0.1.2
+  - ncurses
+install:
+  - from: build/less
+    to: bin/less
+    mode: "0755"

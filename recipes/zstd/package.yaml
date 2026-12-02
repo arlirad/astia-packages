@@ -1,0 +1,16 @@
+name: zstd
+summary: "zstd: fast lossless compression"
+license: BSD-3-Clause
+binary: bin/zstd
+upstream:
+  kind: github-releases
+  repo: facebook/zstd
+build_requires:
+  - libc
+depends:
+  - libc >=0.1.2
+install:
+  - from: programs/zstd
+    to: bin/zstd
+    base: source
+    mode: "0755"

@@ -1,0 +1,17 @@
+name: bc
+version: "1.07.1"
+summary: "GNU bc: arbitrary precision calculator"
+license: GPL-3.0-or-later
+binary: bin/bc
+upstream:
+  kind: listing
+  url: https://ftp.gnu.org/gnu/bc/
+  pattern: 'bc-(?P<version>[0-9]+\.[0-9]+(?:\.[0-9]+)?)\.tar\.(?:gz|xz)'
+build_requires:
+  - libc
+depends:
+  - libc >=0.1.2
+install:
+  - from: build/bc/bc
+    to: bin/bc
+    mode: "0755"

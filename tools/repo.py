@@ -75,7 +75,11 @@ def package_version(upstream):
     while len(parts) < 3:
         parts.append("0")
 
-    return ".".join(parts)
+    # Some projects zero-pad a component (bc 1.08.2) and SemVer forbids the
+    # leading zero, so drop it.
+    return ".".join(
+        str(int(part)) if part.isdigit() else part for part in parts
+    )
 
 
 def load_config():

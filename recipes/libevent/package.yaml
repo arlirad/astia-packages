@@ -1,0 +1,17 @@
+name: libevent
+version: "2.1.12"
+summary: "libevent: asynchronous event notification library"
+license: BSD-3-Clause
+library: lib/libevent_core.a
+file: lib/libevent_core.a
+upstream:
+  asset: 'https://github.com/libevent/libevent/releases/download/release-{version}-stable/libevent-{version}-stable.tar.gz'
+build_requires:
+  - libc
+install:
+  - from: build/out/lib
+    to: lib
+  - from: build/out/include
+    to: include
+depends:
+  - libc >=0.1.2
