@@ -1,6 +1,6 @@
 {
   "arch": "x86_64",
-  "generated_at": "2026-12-02T15:56:03Z",
+  "generated_at": "2026-12-02T16:01:28Z",
   "packages": {
     "bc": {
       "versions": {
@@ -541,6 +541,29 @@
           ],
           "sha256": "95900d4d29d6ab2841318ff2795429a8bd3571e96379d854b537c3bd62d1af07",
           "size": 253851
+        }
+      }
+    },
+    "tmux": {
+      "versions": {
+        "3.8.0": {
+          "compression": "gzip",
+          "dependencies": [
+            {
+              "constraint": ">=0.1.14",
+              "name": "libc"
+            },
+            {
+              "constraint": ">=2.1.12",
+              "name": "libevent"
+            },
+            {
+              "constraint": ">=6.6.0",
+              "name": "ncurses"
+            }
+          ],
+          "sha256": "815c101c012aed13401e03a62a268a163a6ef10c0ecd4c6a240a5e034314aa66",
+          "size": 617488
         }
       }
     },
