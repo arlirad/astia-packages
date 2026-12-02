@@ -2,6 +2,9 @@
 # Build the Astia ncurses port as a shared library.
 set -eu
 
+ASTIA_SYSROOT=$PREFIX
+ASTIA_CRT0=$PREFIX/lib/crt0.o
+
 : "${SOURCE:?}" "${STAGING:?}" "${WORK:?}" "${VERSION:?}"
 : "${ASTIA_ROOT:?}" "${ASTIA_SYSROOT:?}" "${ASTIA_CRT0:?}"
 

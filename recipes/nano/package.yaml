@@ -8,4 +8,5 @@ upstream:
 depends:
   - ncurses
 build_requires:
+  - libc
   - ncurses

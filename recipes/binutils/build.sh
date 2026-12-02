@@ -5,6 +5,11 @@
 # Astia sysroot and start files.
 set -eu
 
+# Build against the installed libc package root rather than an external
+# sysroot; the package installs headers under lib/include.
+ASTIA_SYSROOT=$PREFIX
+ASTIA_CRT0=$PREFIX/lib/crt0.o
+
 : "${SOURCE:?}" "${STAGING:?}" "${WORK:?}" "${VERSION:?}"
 : "${ASTIA_SYSROOT:?}" "${ASTIA_CRT0:?}"
 

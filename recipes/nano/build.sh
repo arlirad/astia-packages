@@ -2,6 +2,9 @@
 # Cross-build nano for Astia using the port script from the astia checkout.
 set -eu
 
+ASTIA_SYSROOT=$PREFIX
+ASTIA_CRT0=$PREFIX/lib/crt0.o
+
 : "${SOURCE:?}" "${STAGING:?}" "${WORK:?}" "${VERSION:?}"
 : "${ASTIA_ROOT:?}" "${ASTIA_SYSROOT:?}" "${ASTIA_CRT0:?}" "${PREFIX:?}"
 
