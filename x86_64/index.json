@@ -1,6 +1,6 @@
 {
   "arch": "x86_64",
-  "generated_at": "2026-12-02T12:49:55Z",
+  "generated_at": "2026-12-02T12:50:14Z",
   "packages": {
     "bc": {
       "versions": {
@@ -377,8 +377,8 @@
               "name": "dash"
             }
           ],
-          "sha256": "6b1a161de4629b34094f4f14fdb1693ec13463ae9fe21004b5d0ec84867831f2",
-          "size": 119314
+          "sha256": "5649b73722f168a2391371e03700be82aae88e40c2f50aa124999559c74f3585",
+          "size": 117905
         }
       }
     },
