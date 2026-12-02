@@ -60,17 +60,52 @@ def expand(value, environment):
     return value
 
 
+def component_key(part):
+    """Numeric value of one version component, including a letter suffix.
+
+    tmux spells its maintenance releases 3.7a, 3.7b, ... so a component may
+    be "7c": the digits are the number and the letters are the patch level.
+    """
+    match = re.fullmatch(r"(\d+)[pP](\d+)", part)
+    if match is not None:
+        return int(match.group(1)), int(match.group(2))
+
+    match = re.fullmatch(r"(\d+)([A-Za-z]+)", part)
+    if match is not None:
+        return int(match.group(1)), sum(
+            ord(letter.lower()) - ord("a") + 1 for letter in match.group(2)
+        )
+
+    return int(part), 0
+
+
 def semver_key(version):
     core = version.split("-", 1)[0].split(".")
-    numbers = tuple(int(part) for part in core)
+    numbers = tuple(component_key(part)[0] for part in core)
+    letter = sum(component_key(part)[1] for part in core)
 
-    return numbers + (0,) * (3 - len(numbers))
+    result = numbers + (0,) * (3 - len(numbers))
+
+    return result + (letter,) if letter else result
 
 
 def package_version(upstream):
     # OpenSSH portable spells its patch level as a p-suffix (9.9p2); the
     # package manager only accepts numeric components, so promote it to one.
     parts = upstream.replace("p", ".").split(".")
+
+    # A letter suffix (tmux 3.7c) becomes the next numeric component.
+    expanded = []
+    for part in parts:
+        match = re.fullmatch(r"(\d+)([A-Za-z]+)", part)
+        if match is not None:
+            expanded.append(match.group(1))
+            expanded.append(
+                str(sum(ord(letter.lower()) - ord("a") + 1
+                        for letter in match.group(2))))
+        else:
+            expanded.append(part)
+    parts = expanded
 
     while len(parts) < 3:
         parts.append("0")

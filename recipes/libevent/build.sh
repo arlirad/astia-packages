@@ -45,3 +45,8 @@ mkdir -p "$build/out/lib" "$build/out/include"
 cp "$build"/.libs/libevent*.a "$build/out/lib/"
 cp -a "$build/include/event2" "$build/out/include/"
 cp -a "$source/include/event2/"*.h "$build/out/include/event2/" 2>/dev/null || true
+# libevent 2.x still installs its 1.4 compatibility headers; tmux and other
+# portables include <event.h> rather than <event2/event.h>.
+for header in event.h evdns.h evhttp.h evrpc.h evutil.h; do
+    cp "$source/include/$header" "$build/out/include/" 2>/dev/null || true
+done

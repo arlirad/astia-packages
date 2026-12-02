@@ -1,0 +1,19 @@
+name: tmux
+summary: "tmux: terminal multiplexer"
+license: ISC
+binary: bin/tmux
+upstream:
+  kind: github-releases
+  repo: tmux/tmux
+build_requires:
+  - libc
+  - libevent
+  - ncurses
+depends:
+  - libc >=0.1.14
+  - libevent >=2.1.12
+  - ncurses >=6.6.0
+install:
+  - from: build/tmux
+    to: bin/tmux
+    mode: "0755"

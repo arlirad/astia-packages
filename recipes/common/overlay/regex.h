@@ -20,6 +20,9 @@ typedef struct {
 #define REG_NOSUB 4
 #define REG_NEWLINE 8
 
+#define REG_NOTBOL 1
+#define REG_NOTEOL 2
+
 #define REG_NOMATCH 1
 #define REG_BADPAT 2
 #define REG_ESPACE 12
