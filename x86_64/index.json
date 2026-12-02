@@ -1,6 +1,6 @@
 {
   "arch": "x86_64",
-  "generated_at": "2026-12-02T06:29:14Z",
+  "generated_at": "2026-12-02T06:34:17Z",
   "packages": {
     "binutils": {
       "versions": {
@@ -301,8 +301,8 @@
               "name": "libc"
             }
           ],
-          "sha256": "05ea7bb8a80b2114ebb5ffb181ab374ac855197c307d15a8499f2e5070a24418",
-          "size": 1262204
+          "sha256": "cee41c89af958fc8490c5ca996b80aee9f543e2c5cce8906e43b2dbf2c95b869",
+          "size": 1262488
         }
       }
     },
