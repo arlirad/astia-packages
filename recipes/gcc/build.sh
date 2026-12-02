@@ -222,7 +222,7 @@ CC="$s1_gcc" CXX="$s1_gxx" \
 CC_FOR_BUILD="$host_cc" CXX_FOR_BUILD="$host_cxx" \
 "$SOURCE/configure" \
     --build="$build_triple" --host="$target" --target="$target" \
-    --prefix=/ --with-sysroot=/ --with-build-sysroot="$sysroot" \
+    --prefix=/ --with-build-sysroot="$sysroot" \
     --with-native-system-header-dir=/lib/include \
     --with-gxx-include-dir=/lib/include/c++/$VERSION \
     --with-build-time-tools="$build_tools" \
