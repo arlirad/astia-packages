@@ -56,6 +56,25 @@ argument for `make-package.py`.  System accounts get the first free id in
 100..999 (ordinary accounts 1000..60000), existing names keep their id, and
 removing a package leaves the account in place.
 
+### Groups
+
+`groups.yaml` at the repository root names sets of packages; `make-index.py`
+publishes them under `groups` in `index.json`:
+
+```yaml
+groups:
+  astia:
+    - kernel
+    - init
+    - libc
+    - coreutils
+```
+
+`pkg install astia` installs every member explicitly, the way pacman groups
+do.  Members must be packages published in this repository and a group may not
+share its name with one.  `make-index.py` fails instead of publishing a group
+that names an unknown package.
+
 ## Consuming it
 
 `/etc/pkg.yaml` on the machine:

@@ -1,0 +1,47 @@
+# Package groups.  `pkg install <group>` installs every member explicitly, the
+# same way pacman groups do.  Members must be packages in this repository, and
+# a group cannot share its name with a package.
+groups:
+  # A complete Astia system: boot files, runtime, shells and the everyday
+  # userland.  `pkg -i astia --root /target` is the whole base install.
+  astia:
+    - kernel
+    - init
+    - daemond
+    - ld
+    - libc
+    - coreutils
+    - sysutils
+    - netctl
+    - dhcpcd
+    - pkg
+    - libcurl
+    - mbedtls
+    - dash
+    - zsh
+    - nano
+    - ncurses
+    - curl
+    - wget
+    - make
+    - binutils
+    - bc
+    - diffutils
+    - file
+    - gawk
+    - gzip
+    - less
+    - patch
+    - sed
+    - tar
+    - xxd
+    - xz
+    - zstd
+
+  # Compiler and headers on top of the base system.
+  devel:
+    - gcc
+    - kernel-headers
+    - make
+    - binutils
+    - m4
