@@ -10,6 +10,7 @@ build_requires:
   - libc
 depends:
   - libc >=0.1.2
+  - dash
 install:
   - from: build/output/make
     to: bin/make
