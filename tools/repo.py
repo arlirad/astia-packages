@@ -492,6 +492,17 @@ def verify(name, config):
 
             return
 
+        if recipe.get("script"):
+            binary = root / recipe.get("binary", f"bin/{name}")
+
+            if not binary.is_file():
+                die(f"verify: {binary} was not installed")
+
+            run([config["astia"]["pkg"], "--root", str(root), "-r", name])
+            print(f"repo: verified {name} {version} (install, script, remove)")
+
+            return
+
         targets = recipe.get("verify")
 
         if targets:
