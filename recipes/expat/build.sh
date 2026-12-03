@@ -1,0 +1,69 @@
+#!/bin/sh
+# Build expat (static) for Astia against the libc package's sysroot.
+set -eu
+
+: "${SOURCE:?}" "${WORK:?}" "${PREFIX:?}"
+
+root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+build=${WORK:?}/build
+source=$SOURCE
+sysroot=$PREFIX
+crt0=${ASTIA_CRT0:-$sysroot/lib/crt0.o}
+clang=${CLANG:-clang}
+target=${ASTIA_TARGET:-x86_64-unknown-elf}
+jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
+
+source=$(CDPATH= cd -- "$source" && pwd)
+resource_dir=$("$clang" --target="$target" -print-resource-dir)
+builtins=$(find "$resource_dir" -name "libclang_rt.builtins-x86_64.a" -print -quit)
+if [ -z "$builtins" ]; then
+    echo "expat: clang compiler builtins not found" >&2
+    exit 1
+fi
+
+if [ ! -x "$source/configure" ]; then
+    echo "expat: the release tarball does not ship configure" >&2
+    exit 1
+fi
+
+mkdir -p "$build"
+
+cat >"$build/astia-cc" <<WRAP
+#!/bin/sh
+case " \$* " in
+  *" -c "*|*" -E "*|*" -S "*) runtime="" ;;
+  *" -shared "*) runtime="-nostdlib -Wl,-shared -Wl,--sysroot=$sysroot" ;;
+  *) runtime="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib -Wl,--sysroot=$sysroot $crt0 $builtins $sysroot/lib/libc.so" ;;
+esac
+exec $clang --target=$target -Wno-unused-command-line-argument -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIC -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem "$resource_dir/include" -isystem "$root/../common/overlay" -isystem "$sysroot/lib/include" \$runtime -L"$sysroot/lib" "\$@"
+WRAP
+chmod +x "$build/astia-cc"
+launcher=${TMPDIR:-/tmp}/astia-expat-cc-$(printf '%s' "$build" | sha256sum | awk '{print $1}')
+ln -sfn "$build/astia-cc" "$launcher"
+
+cat >"$build/config.site" <<'EOF'
+ac_cv_func_mmap=yes
+ac_cv_func_getrandom=yes
+ac_cv_func_arc4random=no
+EOF
+
+cd "$build"
+CONFIG_SITE="$build/config.site" \
+    "$source/configure" \
+    --host="$target" \
+    --build=x86_64-pc-linux-gnu \
+    --prefix="$build/out" \
+    --disable-shared \
+    --without-xmlwf \
+    --without-examples \
+    --without-tests \
+    --without-docbook \
+    CC="$launcher"
+
+make -C "$build" -j "$jobs"
+make -C "$build" install
+
+if [ ! -f "$build/out/lib/libexpat.a" ]; then
+    echo "expat: expected library missing" >&2
+    exit 1
+fi

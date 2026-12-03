@@ -1,0 +1,20 @@
+name: expat
+summary: "expat: XML parser library"
+license: MIT
+library: lib/libexpat.a
+file: lib/libexpat.a
+upstream:
+  kind: github-releases
+  repo: libexpat/libexpat
+  prefix: 'R_'
+build_requires:
+  - libc
+depends:
+  - libc >=0.1.2
+install:
+  - from: build/out/lib/libexpat.a
+    to: lib/libexpat.a
+  - from: build/out/include/expat.h
+    to: lib/include/expat.h
+  - from: build/out/include/expat_external.h
+    to: lib/include/expat_external.h

@@ -1,0 +1,121 @@
+#!/bin/sh
+# Build git for Astia against the libc, zlib and expat sysroot.
+set -eu
+
+: "${SOURCE:?}" "${WORK:?}" "${PREFIX:?}"
+
+root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+build=${WORK:?}/build
+source=$SOURCE
+sysroot=$PREFIX
+crt0=${ASTIA_CRT0:-$sysroot/lib/crt0.o}
+clang=${CLANG:-clang}
+target=${ASTIA_TARGET:-x86_64-unknown-elf}
+jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
+
+source=$(CDPATH= cd -- "$source" && pwd)
+resource_dir=$("$clang" --target="$target" -print-resource-dir)
+builtins=$(find "$resource_dir" -name "libclang_rt.builtins-x86_64.a" -print -quit)
+if [ -z "$builtins" ]; then
+    echo "git: clang compiler builtins not found" >&2
+    exit 1
+fi
+
+if [ ! -x "$source/configure" ]; then
+    echo "git: the release tarball does not ship configure" >&2
+    exit 1
+fi
+
+mkdir -p "$build"
+
+cat >"$build/astia-cc" <<WRAP
+#!/bin/sh
+case " \$* " in
+  *" -c "*|*" -E "*|*" -S "*) runtime="" ;;
+  *" -shared "*) runtime="-nostdlib -Wl,-shared -Wl,--sysroot=$sysroot" ;;
+  *) runtime="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib -Wl,--sysroot=$sysroot $crt0 $builtins $sysroot/lib/libc.so" ;;
+esac
+exec $clang --target=$target -Wno-unused-command-line-argument -D_POSIX_C_SOURCE=200809L -D_GNU_SOURCE -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem "$resource_dir/include" -isystem "$root/../common/overlay" -isystem "$sysroot/lib/include" \$runtime -L"$sysroot/lib" "\$@"
+WRAP
+chmod +x "$build/astia-cc"
+launcher=${TMPDIR:-/tmp}/astia-git-cc-$(printf '%s' "$build" | sha256sum | awk '{print $1}')
+ln -sfn "$build/astia-cc" "$launcher"
+
+cat >"$build/config.site" <<'EOF'
+ac_cv_func_fork=yes
+ac_cv_func_lstat=yes
+ac_cv_func_setitimer=yes
+ac_cv_func_sigaction=yes
+ac_cv_func_fork_works=yes
+ac_cv_fread_reads_directories=no
+ac_cv_snprintf_returns_bogus=no
+ac_cv_c_regex_with_reg_startend=no
+ac_cv_sane_mode_bits=yes
+EOF
+
+# git has no out-of-tree build: configure and make run in the source tree.
+cd "$source"
+CONFIG_SITE="$build/config.site" \
+    "$source/configure" \
+    --host="$target" \
+    --build=x86_64-pc-linux-gnu \
+    --prefix=/usr \
+    --without-iconv \
+    --without-curl \
+    --without-openssl \
+    --without-tcltk \
+    --without-python \
+    --with-expat="$sysroot" \
+    CC="$launcher"
+
+make -C "$source" -j "$jobs" \
+    NO_PERL=YesPlease \
+    NO_PYTHON=YesPlease \
+    NO_TCLTK=YesPlease \
+    NO_GETTEXT=YesPlease \
+    NO_INSTALL_HARDLINKS=YesPlease \
+    FSMONITOR_DAEMON_BACKEND= \
+    FSMONITOR_OS_SETTINGS=
+
+make -C "$source" install \
+    prefix="$build/out" \
+    NO_PERL=YesPlease \
+    NO_PYTHON=YesPlease \
+    NO_TCLTK=YesPlease \
+    NO_GETTEXT=YesPlease \
+    NO_INSTALL_HARDLINKS=YesPlease \
+    FSMONITOR_DAEMON_BACKEND= \
+    FSMONITOR_OS_SETTINGS=
+
+# make install writes one copy of the multi-call binary per builtin.  The
+# binary dispatches every builtin from argv, so only the dashed helpers that
+# cannot go through it, plus the shell setup scripts, need their own copy.
+keep_libexec="git git-upload-pack git-receive-pack git-upload-archive
+    git-http-backend git-daemon git-shell git-sh-setup git-sh-i18n
+    git-submodule git-instaweb git-merge-one-file git-request-pull"
+for file in "$build/out/libexec/git-core"/*; do
+    [ -f "$file" ] || continue
+    base=${file##*/}
+    case " $(printf '%s' "$keep_libexec" | tr '\n' ' ') " in
+        *" $base "*) ;;
+        *) rm -f "$file" ;;
+    esac
+done
+for file in "$build/out/bin"/*; do
+    [ -f "$file" ] || continue
+    base=${file##*/}
+    [ "$base" = git ] || rm -f "$file"
+done
+
+# Keep code rather than debug sections in what remains.
+find "$build/out/bin" "$build/out/libexec" -type f 2>/dev/null |
+    while IFS= read -r file; do
+        if readelf -h "$file" >/dev/null 2>&1; then
+            strip --strip-unneeded "$file" 2>/dev/null || true
+        fi
+    done
+
+if [ ! -x "$build/out/bin/git" ]; then
+    echo "git: expected binary missing" >&2
+    exit 1
+fi
