@@ -5,4 +5,12 @@ set -eu
 
 : "${SOURCE:?}" "${WORK:?}" "${PREFIX:?}"
 
-ASTIA_SYSROOT=$PREFIX ASTIA_CRT0=$PREFIX/lib/crt0.o sh "$SOURCE/build.sh"
+# The libc package keeps headers under lib/include; compose the sysroot the
+# component build expects without copying anything.
+sysroot=$WORK/sysroot
+mkdir -p "$sysroot/lib"
+ln -sfn "$PREFIX/lib/include" "$sysroot/include"
+ln -sfn "$PREFIX/lib/libc.so" "$sysroot/lib/libc.so"
+ln -sfn "$PREFIX/lib/libastia_libc.a" "$sysroot/lib/libastia_libc.a"
+
+ASTIA_SYSROOT=$sysroot ASTIA_CRT0=$PREFIX/lib/crt0.o sh "$SOURCE/build.sh"

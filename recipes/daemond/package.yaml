@@ -10,7 +10,11 @@ upstream:
 build_requires:
   - libc
 install:
-  - from: build/bin
-    to: sbin
+  - from: build/bin/daemond
+    to: sbin/daemond
+    mode: "0755"
+    base: source
+  - from: build/bin/daemonctl
+    to: bin/daemonctl
     mode: "0755"
     base: source
