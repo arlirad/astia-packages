@@ -47,16 +47,17 @@ CC="$build/astia-cc" HOSTCC=cc AR=ar RANLIB=ranlib STRIP=strip NM=nm \
 # perl-cross leaves a few target answers at the host defaults; pin the ones
 # the Astia libc makes unambiguous, and drop extensions that either duplicate
 # core code or need libraries Astia does not have.
-python3 - "$source/config.sh" <<'PY'
+python3 - "$source/config.sh" "$sysroot/lib/include/astia/api" <<'PY'
 import pathlib, re, sys
 
 path = pathlib.Path(sys.argv[1])
+sysinc = sys.argv[2]
 text = path.read_text()
 text = re.sub(r"^d_nanosleep=.*$", "", text, flags=re.M)
 text += "\nd_nanosleep='define'\n"
 text = re.sub(r"^netdb_name_type=.*$", "netdb_name_type='const char *'", text, flags=re.M)
 text = re.sub(r"^drand01=.*$", "drand01='rand()'", text, flags=re.M)
-text = re.sub(r"^usrinc='[^']*'", "usrinc=''", text, flags=re.M)
+text = re.sub(r"^usrinc='[^']*'", f"usrinc='{sysinc}'", text, flags=re.M)
 
 def drop(key, unwanted):
     global text
@@ -91,28 +92,39 @@ PY
 make -j "$jobs" >"$build/make.log" 2>&1
 
 # installperl scans lib/, while extensions keep their .pm/.pod in their own
-# directories until a pm_to_blib copy runs.  Copy each static extension's
-# lib/ tree and the top-level .pm/.pod files it ships, so the installed tree
-# is complete.
-chmod -R u+w "$source/lib"
+# directories until pm_to_blib runs.  The stamps can survive configure, so
+# force each static extension to regenerate its copies.
 for extension in $(sed -n 's/^fullpath_static_ext = //p' "$source/Makefile.config"); do
-    if [ -d "$source/$extension/lib" ]; then
-        cp -af "$source/$extension/lib/." "$source/lib/"
-    fi
-    for module in "$source/$extension"/*.pm "$source/$extension"/*.pod; do
-        if [ -f "$module" ]; then
-            cp -af "$module" "$source/lib/"
-        fi
-    done
+    rm -f "$source/$extension/pm_to_blib"
+    make -C "$source/$extension" pm_to_blib >>"$build/make.log" 2>&1 || true
 done
 
-# PathTools keeps Cwd.pm at its root rather than in lib/.
-cp -af "$source/dist/PathTools/Cwd.pm" "$source/lib/Cwd.pm"
-if [ -f "$source/dist/PathTools/Cwd.pod" ]; then
-    cp -af "$source/dist/PathTools/Cwd.pod" "$source/lib/Cwd.pod"
-fi
-
 make install DESTDIR="$build/out" >>"$build/install.log" 2>&1
+
+# The constant-generating modules scan the host's headers during a native
+# build; Astia forwards errno.h/socket headers through its API directory, so
+# seed the standard Linux values from the host module and drop the arch guard.
+for module in Errno.pm Socket.pm Fcntl.pm; do
+    host_module=$(perl -MConfig -e "print \"\$Config{archlibexp}/$module\"")
+    target_module=$(find "$build/out/lib/perl5" -name "$module" -print -quit)
+
+    if [ -f "$host_module" ] && [ -n "$target_module" ]; then
+        chmod u+w "$target_module"
+        cp -f "$host_module" "$target_module"
+        python3 - "$target_module" <<'INNER'
+import pathlib, sys
+
+path = pathlib.Path(sys.argv[1])
+lines = path.read_text().splitlines(keepends=True)
+kept = [
+    line for line in lines
+    if "Config{'archname'}" not in line
+    and "does not match executable architecture" not in line
+]
+path.write_text("".join(kept))
+INNER
+    fi
+done
 
 if [ ! -x "$build/out/bin/perl" ]; then
     echo "perl: expected binary missing" >&2
