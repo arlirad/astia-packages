@@ -59,7 +59,7 @@ CONFIG_SITE="$build/config.site" \
     "$source/configure" \
     --host="$target" \
     --build=x86_64-pc-linux-gnu \
-    --prefix=/usr \
+    --prefix=/ \
     --without-iconv \
     --without-curl \
     --without-openssl \

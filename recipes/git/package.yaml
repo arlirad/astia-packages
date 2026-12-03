@@ -17,7 +17,9 @@ depends:
 install:
   - from: build/out/bin
     to: bin
+    mode: "0755"
   - from: build/out/libexec
     to: libexec
+    mode: "0755"
   - from: build/out/share/git-core
     to: share/git-core
