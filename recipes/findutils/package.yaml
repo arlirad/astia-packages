@@ -1,0 +1,19 @@
+name: findutils
+summary: "findutils: find and xargs"
+license: GPL-3.0-or-later
+binary: bin/find
+upstream:
+  kind: listing
+  url: https://ftp.gnu.org/gnu/findutils/
+  pattern: 'findutils-(?P<version>[0-9]+\.[0-9]+(?:\.[0-9]+)?)\.tar\.xz'
+build_requires:
+  - libc
+depends:
+  - libc >=0.1.2
+install:
+  - from: build/find/find
+    to: bin/find
+    mode: "0755"
+  - from: build/xargs/xargs
+    to: bin/xargs
+    mode: "0755"
