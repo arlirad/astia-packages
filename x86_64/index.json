@@ -1,6 +1,6 @@
 {
   "arch": "x86_64",
-  "generated_at": "2026-12-03T07:31:23Z",
+  "generated_at": "2026-12-03T07:37:48Z",
   "groups": {
     "astia": [
       "bc",
@@ -215,6 +215,21 @@
           ],
           "sha256": "8f816b2d24760ae97a92cbf42cf42cac1db5c93b576e35908702e457283e5e8f",
           "size": 13043795
+        }
+      }
+    },
+    "grep": {
+      "versions": {
+        "3.12.0": {
+          "compression": "gzip",
+          "dependencies": [
+            {
+              "constraint": ">=0.1.2",
+              "name": "libc"
+            }
+          ],
+          "sha256": "fcabeddd017b02f8bde8feeef35a2ecd20ca2de79ca7bbff67fcbac31b115f26",
+          "size": 124008
         }
       }
     },
