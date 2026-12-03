@@ -1,6 +1,6 @@
 {
   "arch": "x86_64",
-  "generated_at": "2026-12-03T14:07:15Z",
+  "generated_at": "2026-12-03T14:22:40Z",
   "groups": {
     "astia": [
       "bc",
@@ -86,8 +86,8 @@
               "name": "autoconf"
             }
           ],
-          "sha256": "9ee5e31123c32d4f0cd00529759b7ca41a8fdf705340b15fe6b34367931a159b",
-          "size": 484944
+          "sha256": "a7b8ec4c0ad37f421eb9acd9429d19f141ae52b6bb45121caf9ecfe7598b1136",
+          "size": 514578
         }
       }
     },
