@@ -113,6 +113,22 @@ ac_cv_header_utmpx_h=no
 ac_cv_prog_CC=${CC:-cc}
 EOF
 
+# Astia's stdin is frequently a pipe; do not probe it with lseek, which
+# makes grep treat ESPIPE from the later SEEK_END as a fatal error.
+python3 - "$source/src/grep.c" <<'PATCH'
+import pathlib, sys
+
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+old = """  bufoffset = fd == STDIN_FILENO ? lseek (fd, 0, SEEK_CUR) : 0;
+  seek_failed = bufoffset < 0;"""
+new = """  bufoffset = 0;
+  seek_failed = fd == STDIN_FILENO;"""
+if old not in text:
+    raise SystemExit("grep reset() pattern not found")
+path.write_text(text.replace(old, new))
+PATCH
+
 cd "$build"
 CONFIG_SITE="$build/config.site" \
     "$config_compat_dir/source/configure" \
