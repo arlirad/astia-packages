@@ -1,0 +1,16 @@
+name: grep
+summary: "grep: print lines matching a pattern"
+license: GPL-3.0-or-later
+binary: bin/grep
+upstream:
+  kind: listing
+  url: https://ftp.gnu.org/gnu/grep/
+  pattern: 'grep-(?P<version>[0-9]+\.[0-9]+(?:\.[0-9]+)?)\.tar\.xz'
+build_requires:
+  - libc
+depends:
+  - libc >=0.1.2
+install:
+  - from: build/src/grep
+    to: bin/grep
+    mode: "0755"
