@@ -1,0 +1,25 @@
+name: automake
+summary: "automake: generate Makefile.in files"
+license: GPL-3.0-or-later
+binary: bin/automake
+upstream:
+  kind: listing
+  url: https://ftp.gnu.org/gnu/automake/
+  pattern: 'automake-(?P<version>[0-9]+\.[0-9]+(?:\.[0-9]+)?)\.tar\.xz'
+build_requires:
+  - libc
+  - perl
+depends:
+  - libc >=0.1.2
+  - perl >=5.44.0
+  - autoconf >=2.73.0
+install:
+  - from: build/out/bin
+    to: bin
+    mode: "0755"
+  - from: build/out/share/automake-1.20
+    to: share/automake-1.20
+  - from: build/out/share/aclocal-1.20
+    to: share/aclocal-1.20
+  - from: build/out/share/aclocal
+    to: share/aclocal
