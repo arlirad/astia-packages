@@ -37,40 +37,6 @@ CC="$build/astia-cc" PERL=/bin/perl \
 make -j "$jobs" >"$build/make.log" 2>&1
 make install DESTDIR="$build/out" >>"$build/install.log" 2>&1
 
-mkdir -p "$build/out/share/automake-1.20/scripts"
-cat >"$build/launcher.c" <<'EOF'
-#include <unistd.h>
-
-int main(int argc, char** argv) {
-    char* args[64];
-    int   i;
-
-    args[0] = "/bin/perl";
-    args[1] = REAL_SCRIPT;
-
-    for (i = 1; i < argc && i < 62; ++i)
-        args[i + 1] = argv[i];
-
-    args[i + 1] = 0;
-    execv("/bin/perl", args);
-
-    return 127;
-}
-EOF
-
-for script in "$build/out/bin"/*; do
-    [ -f "$script" ] || continue
-    name=${script##*/}
-    case $(head -c 2 "$script" 2>/dev/null) in
-    '#!')
-        mv "$script" "$build/out/share/automake-1.20/scripts/$name"
-        "$build/astia-cc" -O2 -DREAL_SCRIPT="\"/share/automake-1.20/scripts/$name\"" \
-            -o "$script" "$build/launcher.c"
-        chmod 0755 "$script"
-        ;;
-    esac
-done
-
 mkdir -p "$build/out/share/aclocal"
 
 if [ ! -x "$build/out/bin/automake" ]; then
