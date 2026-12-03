@@ -1,6 +1,6 @@
 {
   "arch": "x86_64",
-  "generated_at": "2026-12-03T07:23:52Z",
+  "generated_at": "2026-12-03T07:28:10Z",
   "groups": {
     "astia": [
       "bc",
@@ -192,6 +192,29 @@
           "dependencies": [],
           "sha256": "ea68a64a868aabb601a8afeca1dbdd0fb27b615e20931755f5793aa650286d1a",
           "size": 49404831
+        }
+      }
+    },
+    "git": {
+      "versions": {
+        "2.56.1": {
+          "compression": "gzip",
+          "dependencies": [
+            {
+              "constraint": ">=0.1.2",
+              "name": "libc"
+            },
+            {
+              "constraint": ">=1.4.0",
+              "name": "zlib"
+            },
+            {
+              "constraint": ">=2.11.0",
+              "name": "expat"
+            }
+          ],
+          "sha256": "4010f7e01992659213af3c96ede3aaf546321559c70c4712c6916dd2379af7cb",
+          "size": 13043803
         }
       }
     },
