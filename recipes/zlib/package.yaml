@@ -1,0 +1,19 @@
+name: zlib
+summary: "zlib: compression library"
+license: Zlib
+library: lib/libz.a
+file: lib/libz.a
+upstream:
+  kind: github-releases
+  repo: madler/zlib
+build_requires:
+  - libc
+depends:
+  - libc >=0.1.2
+install:
+  - from: build/out/lib/libz.a
+    to: lib/libz.a
+  - from: build/out/include/zlib.h
+    to: lib/include/zlib.h
+  - from: build/out/include/zconf.h
+    to: lib/include/zconf.h
