@@ -1,0 +1,17 @@
+name: perl
+summary: "perl: the Perl language"
+license: Artistic-1.0-Perl
+binary: bin/perl
+version: "5.44.0"
+upstream:
+  asset: 'https://www.cpan.org/src/5.0/perl-{version}.tar.gz'
+build_requires:
+  - libc
+depends:
+  - libc >=0.1.2
+install:
+  - from: build/out/bin/perl
+    to: bin/perl
+    mode: "0755"
+  - from: build/out/lib/perl5
+    to: lib/perl5

@@ -1,0 +1,126 @@
+#!/bin/sh
+# Cross-build Perl with perl-cross.  The overlay provides a configure that
+# never runs target executables; the wrapper supplies Astia's sysroot.
+set -eu
+
+: "${SOURCE:?}" "${WORK:?}" "${PREFIX:?}" "${VERSION:?}"
+
+root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+build=${WORK:?}/build
+source=$SOURCE
+sysroot=$PREFIX
+crt0=${ASTIA_CRT0:-$sysroot/lib/crt0.o}
+clang=${CLANG:-clang}
+target=${ASTIA_TARGET:-x86_64-unknown-elf}
+jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
+
+source=$(CDPATH= cd -- "$source" && pwd)
+resource_dir=$("$clang" --target="$target" -print-resource-dir)
+builtins=$(find "$resource_dir" -name "libclang_rt.builtins-x86_64.a" -print -quit)
+if [ -z "$builtins" ]; then
+    echo "perl: clang compiler builtins not found" >&2
+    exit 1
+fi
+
+# perl-cross overwrites the top-level Makefile and configure.
+tar xzf "$root/perl-cross-1.6.5.tar.gz" -C "$source" --strip-components=1
+
+mkdir -p "$build"
+cat >"$build/astia-cc" <<WRAP
+#!/bin/sh
+case " \$* " in
+  *" -c "*|*" -E "*|*" -S "*) runtime="" ;;
+  *" -shared "*) runtime="-nostdlib -Wl,-shared -Wl,--sysroot=$sysroot" ;;
+  *) runtime="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib -Wl,--sysroot=$sysroot $crt0 $builtins $sysroot/lib/libc.so" ;;
+esac
+exec $clang --target=$target -Wno-unused-command-line-argument -D_POSIX_C_SOURCE=200809L -D_GNU_SOURCE -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem "$resource_dir/include" -isystem "$sysroot/lib/include" \$runtime -L"$sysroot/lib" "\$@"
+WRAP
+chmod +x "$build/astia-cc"
+
+cd "$source"
+CC="$build/astia-cc" HOSTCC=cc AR=ar RANLIB=ranlib STRIP=strip NM=nm \
+    READELF=readelf OBJDUMP=objdump \
+    ./configure --target=x86_64-unknown-linux-gnu \
+    --build=x86_64-pc-linux-gnu --prefix=/ --no-dynaloader \
+    >"$build/configure.log" 2>&1
+
+# perl-cross leaves a few target answers at the host defaults; pin the ones
+# the Astia libc makes unambiguous, and drop extensions that either duplicate
+# core code or need libraries Astia does not have.
+python3 - "$source/config.sh" <<'PY'
+import pathlib, re, sys
+
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+text = re.sub(r"^d_nanosleep=.*$", "", text, flags=re.M)
+text += "\nd_nanosleep='define'\n"
+text = re.sub(r"^netdb_name_type=.*$", "netdb_name_type='const char *'", text, flags=re.M)
+text = re.sub(r"^drand01=.*$", "drand01='rand()'", text, flags=re.M)
+text = re.sub(r"^usrinc='[^']*'", "usrinc=''", text, flags=re.M)
+
+def drop(key, unwanted):
+    global text
+    match = re.search(rf"^{key}='([^']*)'", text, re.M)
+    if match is None:
+        return
+    words = [word for word in match.group(1).split() if word not in unwanted]
+    text = text[:match.start(1)] + " ".join(words) + text[match.end(1):]
+
+unwanted = {"re", "Compress/Raw/Bzip2", "Compress/Raw/Zlib"}
+drop("static_ext", unwanted)
+drop("extensions", unwanted)
+path.write_text(text)
+PY
+
+CC="$build/astia-cc" HOSTCC=cc AR=ar RANLIB=ranlib STRIP=strip NM=nm \
+    READELF=readelf OBJDUMP=objdump \
+    ./configure --regenerate >>"$build/configure.log" 2>&1
+
+# The generated extension list is embedded in Makefile.config; keep it in
+# step with config.sh before the first build.
+python3 - "$source/Makefile.config" <<'PY'
+import pathlib, sys
+
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+for token in (" ext/re", " cpan/Compress-Raw-Bzip2", " cpan/Compress-Raw-Zlib"):
+    text = text.replace(token, "")
+path.write_text(text)
+PY
+
+make -j "$jobs" >"$build/make.log" 2>&1
+
+# installperl scans lib/, while extensions keep their .pm/.pod in their own
+# directories until a pm_to_blib copy runs.  Copy each static extension's
+# lib/ tree and the top-level .pm/.pod files it ships, so the installed tree
+# is complete.
+chmod -R u+w "$source/lib"
+for extension in $(sed -n 's/^fullpath_static_ext = //p' "$source/Makefile.config"); do
+    if [ -d "$source/$extension/lib" ]; then
+        cp -af "$source/$extension/lib/." "$source/lib/"
+    fi
+    for module in "$source/$extension"/*.pm "$source/$extension"/*.pod; do
+        if [ -f "$module" ]; then
+            cp -af "$module" "$source/lib/"
+        fi
+    done
+done
+
+# PathTools keeps Cwd.pm at its root rather than in lib/.
+cp -af "$source/dist/PathTools/Cwd.pm" "$source/lib/Cwd.pm"
+if [ -f "$source/dist/PathTools/Cwd.pod" ]; then
+    cp -af "$source/dist/PathTools/Cwd.pod" "$source/lib/Cwd.pod"
+fi
+
+make install DESTDIR="$build/out" >>"$build/install.log" 2>&1
+
+if [ ! -x "$build/out/bin/perl" ]; then
+    echo "perl: expected binary missing" >&2
+    exit 1
+fi
+for module in POSIX.pm Cwd.pm; do
+    if ! find "$build/out/lib/perl5" -name "$module" -print -quit | grep -q .; then
+        echo "perl: expected module missing: $module" >&2
+        exit 1
+    fi
+done
