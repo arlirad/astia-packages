@@ -1,0 +1,20 @@
+name: bzip2
+summary: "bzip2: block-sorting file compressor"
+license: bzip2-1.0.6
+binary: bin/bzip2
+upstream:
+  kind: listing
+  url: https://sourceware.org/pub/bzip2/
+  pattern: 'bzip2-(?P<version>[0-9]+\.[0-9]+\.[0-9]+)\.tar\.gz'
+build_requires:
+  - libc
+depends:
+  - libc >=0.1.2
+install:
+  - from: build/out/bin
+    to: bin
+    mode: "0755"
+  - from: build/out/lib/libbz2.a
+    to: lib/libbz2.a
+  - from: build/out/include/bzlib.h
+    to: include/bzlib.h

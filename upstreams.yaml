@@ -35,11 +35,13 @@ recipes:
   - wget
   - xz
   - zsh
+  - lua
   - bc
   - binutils
   - openssl
   - openssh
   - gcc
   - gzip
+  - bzip2
   - gawk
   - file
