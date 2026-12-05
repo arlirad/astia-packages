@@ -1,6 +1,6 @@
 {
   "arch": "x86_64",
-  "generated_at": "2026-12-05T19:10:39Z",
+  "generated_at": "2026-12-05T19:11:07Z",
   "groups": {
     "astia": [
       "bc",
@@ -861,6 +861,21 @@
           ],
           "sha256": "fb1fc8faa4d5459283ba3a0cfe28a3cb40472d2c298eda0ff36be84e6fb8a9c5",
           "size": 108339
+        }
+      }
+    },
+    "sqlite": {
+      "versions": {
+        "3.54.1": {
+          "compression": "gzip",
+          "dependencies": [
+            {
+              "constraint": ">=0.1.22",
+              "name": "libc"
+            }
+          ],
+          "sha256": "ea4234b85b31968fbda676719eedbe9e73e275a5a02804297a7e17b47535bf54",
+          "size": 1780715
         }
       }
     },
