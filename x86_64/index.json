@@ -1,6 +1,6 @@
 {
   "arch": "x86_64",
-  "generated_at": "2026-12-05T18:05:50Z",
+  "generated_at": "2026-12-05T18:06:09Z",
   "groups": {
     "astia": [
       "bc",
@@ -291,8 +291,8 @@
               "name": "m4"
             }
           ],
-          "sha256": "a5ebfdf941ebf247bb19297aa51857ba0946115ff4f4717773cdd7a1b5ce4bc8",
-          "size": 731926
+          "sha256": "91195e03659bea7f0e13b5ff557beca5530af6311f2533f12fbd9506c3ce2717",
+          "size": 733845
         }
       }
     },
