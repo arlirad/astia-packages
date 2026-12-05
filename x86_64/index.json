@@ -1,6 +1,6 @@
 {
   "arch": "x86_64",
-  "generated_at": "2026-12-05T15:19:46Z",
+  "generated_at": "2026-12-05T15:23:12Z",
   "groups": {
     "astia": [
       "bc",
@@ -570,10 +570,22 @@
             {
               "constraint": ">=0.1.2",
               "name": "libc"
+            },
+            {
+              "constraint": ">=0.1.1",
+              "name": "coreutils"
+            },
+            {
+              "constraint": ">=4.10.0",
+              "name": "sed"
+            },
+            {
+              "constraint": ">=2.47.1",
+              "name": "binutils"
             }
           ],
-          "sha256": "ff99d877913398873baa270ccec5569f22b476b4ba773c3af0f68c34331aebe7",
-          "size": 553563
+          "sha256": "679d3296ed6ebd3ef4ba7645d8e6fcefe873650e83dd9c1fcc01231b0feb7586",
+          "size": 553598
         }
       }
     },
