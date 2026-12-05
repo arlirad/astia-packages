@@ -1,0 +1,20 @@
+name: bison
+summary: "GNU Bison: parser generator"
+license: GPL-3.0-or-later
+binary: bin/bison
+upstream:
+  kind: listing
+  url: https://ftp.gnu.org/gnu/bison/
+  pattern: 'bison-(?P<version>[0-9]+\.[0-9]+(?:\.[0-9]+)?)\.tar\.xz'
+build_requires:
+  - libc
+  - m4
+depends:
+  - libc >=0.1.2
+  - m4 >=1.4.21
+install:
+  - from: build/out/bin
+    to: bin
+    mode: "0755"
+  - from: build/out/share/bison
+    to: share/bison

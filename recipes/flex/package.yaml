@@ -1,0 +1,23 @@
+name: flex
+summary: "flex: fast lexical analyzer generator"
+license: BSD-2-Clause
+binary: bin/flex
+upstream:
+  kind: github-releases
+  repo: westes/flex
+build_requires:
+  - libc
+  - m4
+depends:
+  - libc >=0.1.2
+  - m4 >=1.4.21
+install:
+  - from: build/out/bin
+    to: bin
+    mode: "0755"
+  - from: build/out/include
+    to: include
+  - from: build/out/lib/libfl.a
+    to: lib/libfl.a
+  - from: build/out/lib/pkgconfig
+    to: lib/pkgconfig

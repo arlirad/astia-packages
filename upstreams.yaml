@@ -17,6 +17,12 @@ recipes:
   - libc
   - libcurl
   - m4
+  - autoconf
+  - automake
+  - libtool
+  - bison
+  - flex
+  - pkgconf
   - make
   - mbedtls
   - nano
