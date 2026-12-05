@@ -26,9 +26,11 @@ recipes:
   - make
   - mbedtls
   - nano
+  - htop
   - patch
   - pkg
   - sed
+  - sqlite
   - ncurses
   - sysutils
   - tar

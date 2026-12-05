@@ -1,0 +1,17 @@
+name: htop
+summary: "htop: interactive process viewer"
+license: GPL-2.0-or-later
+binary: bin/htop
+upstream:
+  kind: github-releases
+  repo: htop-dev/htop
+build_requires:
+  - libc
+  - ncurses
+depends:
+  - libc >=0.1.23
+  - ncurses >=6.6.0
+install:
+  - from: build/out/bin
+    to: bin
+    mode: "0755"
