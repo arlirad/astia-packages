@@ -37,17 +37,8 @@ CC="$build/astia-cc" ./configure \
     --with-pkg-config-dir=/lib/pkgconfig:/share/pkgconfig \
     >"$build/configure.log" 2>&1
 
-# The test programs link against libc functions Astia does not have yet
-# (tmpfile), so build only the tool and stage the files it installs.
-make -j "$jobs" pkgconf >"$build/make.log" 2>&1
-
-install -d "$build/out/bin" "$build/out/share/aclocal" "$build/out/lib" \
-    "$build/out/include"
-install -m 0755 "$source/pkgconf" "$build/out/bin/pkgconf"
-install -m 0644 "$source/pkg.m4" "$build/out/share/aclocal/pkg.m4"
-install -m 0644 "$source/.libs/libpkgconf.a" "$build/out/lib/libpkgconf.a"
-install -d "$build/out/include/pkgconf"
-install -m 0644 "$source"/libpkgconf/*.h "$build/out/include/pkgconf/"
+make -j "$jobs" >"$build/make.log" 2>&1
+make install DESTDIR="$build/out" >>"$build/install.log" 2>&1
 
 if [ ! -x "$build/out/bin/pkgconf" ]; then
     echo "pkgconf: expected binary missing" >&2

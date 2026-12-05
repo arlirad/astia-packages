@@ -1,7 +1,6 @@
 #!/bin/sh
 # Cross-build Lua for Astia.  The POSIX configuration avoids the readline
-# and dlopen dependencies of the Linux target; its _setjmp/_longjmp calls are
-# mapped to the plain setjmp/longjmp that Astia's libc provides.
+# and dlopen dependencies of the Linux target.
 set -eu
 
 : "${SOURCE:?}" "${WORK:?}" "${PREFIX:?}"
@@ -31,45 +30,7 @@ WRAP
 chmod +x "$build/astia-cc"
 
 
-# LUA_USE_POSIX switches liolib to the unlocked stdio family, which Astia's
-# libc does not provide.  Keep the POSIX target but use the plain getc path.
-python3 - "$source" <<'PATCH'
-import pathlib
-import sys
-
-source = pathlib.Path(sys.argv[1]) / "src/liolib.c"
-text = source.read_text()
-old = """#if defined(LUA_USE_POSIX)
-#define l_getc(f)\t\tgetc_unlocked(f)
-#define l_lockfile(f)\t\tflockfile(f)
-#define l_unlockfile(f)\t\tfunlockfile(f)
-#else
-"""
-new = """/* Astia's libc has no unlocked stdio. */
-#if 0
-#define l_getc(f)\t\tgetc_unlocked(f)
-#define l_lockfile(f)\t\tflockfile(f)
-#define l_unlockfile(f)\t\tfunlockfile(f)
-#else
-"""
-assert old in text
-source.write_text(text.replace(old, new, 1))
-PATCH
-
-# io.tmpfile() needs tmpfile(), which Astia's libc does not have yet.  The
-# stub lets the link succeed and makes that one call report a normal error.
-cat >"$build/tmpfile.c" <<'C'
-#include <stdio.h>
-
-FILE *tmpfile(void)
-{
-    return NULL;
-}
-C
-"$build/astia-cc" -c "$build/tmpfile.c" -o "$build/tmpfile.o"
-
 make -C "$source" posix CC="$build/astia-cc" AR="ar rcu" RANLIB=ranlib \
-    MYCFLAGS="-D_setjmp=setjmp -D_longjmp=longjmp" SYSLIBS="$build/tmpfile.o" \
     -j "$jobs" >"$build/make.log" 2>&1
 
 install -d "$build/out/bin" "$build/out/lib" "$build/out/include"
