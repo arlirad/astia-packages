@@ -9,6 +9,9 @@ upstream:
 build_requires:
   - libc
   - mbedtls
+depends:
+  - libc >=0.1.24
+  - mbedtls >=3.6.4
 install:
   - from: result/libcurl.so
     to: lib/libcurl.so
