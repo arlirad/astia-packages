@@ -1,0 +1,18 @@
+name: cpio
+summary: "GNU cpio 2.15: copy files to and from archives"
+license: GPL-3.0-or-later
+version: "2.15"
+binary: bin/cpio
+upstream:
+  kind: release
+  asset: https://ftp.gnu.org/gnu/cpio/cpio-2.15.tar.gz
+build_requires:
+  - libc
+depends:
+  - libc
+install:
+  - from: build/out/bin/cpio
+    to: bin/cpio
+    mode: "0755"
+verify:
+  - bin/cpio

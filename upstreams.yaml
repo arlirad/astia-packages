@@ -31,6 +31,7 @@ recipes:
   - rsync
   - pcre2
   - tree
+  - cpio
   - mbedtls
   - nano
   - htop
