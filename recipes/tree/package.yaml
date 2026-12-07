@@ -1,0 +1,18 @@
+name: tree
+summary: "tree 2.3.2: recursive directory listing"
+license: GPL-2.0-or-later
+version: "2.3.2"
+binary: bin/tree
+upstream:
+  kind: release
+  asset: https://github.com/Old-Man-Programmer/tree/archive/refs/tags/2.3.2.tar.gz
+build_requires:
+  - libc
+depends:
+  - libc
+install:
+  - from: build/out/bin/tree
+    to: bin/tree
+    mode: "0755"
+verify:
+  - bin/tree
