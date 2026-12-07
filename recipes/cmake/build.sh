@@ -169,7 +169,7 @@ write_wrapper astia-cxx "${CXX:-clang++}" "-nostdinc++ $cxx_defines $cxx_include
 
 # The shim always goes through the C++ wrapper: the group also carries the C++
 # runtime archives, which is exactly what the libuv/CMake link needs anyway.
-"$WORK/astia-cxx" -O2 -c "$compat/shim.c" -o "$compat/shim.o"
+"$WORK/astia-cc" -O2 -c "$compat/shim.c" -o "$compat/shim.o"
 llvm-ar rcs "$compat/shim.a" "$compat/shim.o"
 
 cat >"$WORK/toolchain.cmake" <<TOOLCHAIN
