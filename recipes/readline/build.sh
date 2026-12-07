@@ -30,7 +30,7 @@ done
 
 cat >"$build/astia-cc" <<WRAP
 #!/bin/sh
-exec $clang --target=$target -ffreestanding -fno-builtin -fno-pic -fno-pie \
+exec $clang --target=$target -ffreestanding -fno-builtin -fPIE \
 -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone \
 -nostdinc -include signal.h -isystem "$resource_dir/include" -isystem "$sysroot/lib/include" \
 -L"$sysroot/lib" -L"$build/stubs" "\$@"

@@ -27,7 +27,7 @@ done
 
 cat >"$build/astia-cc" <<WRAP
 #!/bin/sh
-exec $clang --target=$target -ffreestanding -fno-builtin -fno-pic -fno-pie \
+exec $clang --target=$target -ffreestanding -fno-builtin -fPIE \
 -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone \
 -nostdinc -isystem "$resource_dir/include" -isystem "$sysroot/lib/include" \
 -L"$sysroot/lib" -L"$build/stubs" "\$@"
@@ -38,6 +38,7 @@ cat >"$build/config.site" <<'SITE'
 # Astia supplies the freestanding libc/kernel ABI.  These answers keep the
 # cross-build probes from selecting host-only implementations or failing on
 # calls the kernel does not (yet) expose.
+ac_cv_c_bigendian=no
 ac_cv_func_lstat=yes
 ac_cv_func_wait3=no
 ac_cv_func_waitpid=yes
@@ -59,7 +60,9 @@ SITE
 cd "$build"
 CONFIG_SITE="$build/config.site" \
 CC="$build/astia-cc" \
-CFLAGS="-O2" \
+CC_FOR_BUILD="${CC_FOR_BUILD:-cc}" \
+CFLAGS_FOR_BUILD="-O1 -std=gnu17" \
+CFLAGS="-O2 -std=gnu17" \
 LDFLAGS="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib" \
 LIBS="$sysroot/lib/crt0.o $sysroot/lib/libc.so $builtins -lreadline -lncurses" \
     "$source/configure" \
@@ -72,8 +75,10 @@ LIBS="$sysroot/lib/crt0.o $sysroot/lib/libc.so $builtins -lreadline -lncurses" \
         --enable-job-control \
         >"$build/configure.log" 2>&1
 
-make -j "$jobs" >"$build/make.log" 2>&1
-make install DESTDIR="$out" >"$build/install.log" 2>&1
+# man2html is a host-only documentation helper whose link pulls the host
+# startup files into our target LDFLAGS; only the shell is packaged.
+make -j "$jobs" bash >"$build/make.log" 2>&1
+mkdir -p "$out/bin"
+cp bash "$out/bin/bash"
 
-test -x "$out/bin/bash" || { echo "bash binary missing" >&2; exit 1; }
 log "built $(du -h "$out/bin/bash" | cut -f1) bash"
