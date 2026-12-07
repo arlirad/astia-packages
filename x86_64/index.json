@@ -1,6 +1,6 @@
 {
   "arch": "x86_64",
-  "generated_at": "2026-12-07T16:58:23Z",
+  "generated_at": "2026-12-07T17:09:46Z",
   "groups": {
     "astia": [
       "bc",
@@ -811,6 +811,16 @@
           "dependencies": [],
           "sha256": "d390c58bd9be55eba2829802992e66df1839300cf38cdd5cce1eb347b9538e27",
           "size": 73544
+        }
+      }
+    },
+    "ninja": {
+      "versions": {
+        "1.13.2": {
+          "compression": "gzip",
+          "dependencies": [],
+          "sha256": "486552034d75a3ade2f5189c8b23de08f2a7c3b1aed33d64e3f4296b0653193f",
+          "size": 538851
         }
       }
     },
