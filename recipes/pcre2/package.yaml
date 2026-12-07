@@ -1,0 +1,27 @@
+name: pcre2
+summary: "PCRE2 10.49: Perl-compatible regular expressions"
+license: BSD-3-Clause
+version: "10.49"
+library: lib/libpcre2-8.a
+file: lib/libpcre2-8.a
+upstream:
+  kind: release
+  asset: https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.49/pcre2-10.49.tar.gz
+build_requires:
+  - libc
+depends:
+  - libc
+install:
+  - from: build/out/lib/libpcre2-8.a
+    to: lib/libpcre2-8.a
+    mode: "0644"
+  - from: build/out/lib/pkgconfig/libpcre2-8.pc
+    to: lib/pkgconfig/libpcre2-8.pc
+  - from: build/out/include/pcre2.h
+    to: lib/include/pcre2.h
+  - from: build/out/bin/pcre2grep
+    to: bin/pcre2grep
+    mode: "0755"
+  - from: build/out/bin/pcre2test
+    to: bin/pcre2test
+    mode: "0755"
