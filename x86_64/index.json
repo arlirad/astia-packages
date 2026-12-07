@@ -1,6 +1,6 @@
 {
   "arch": "x86_64",
-  "generated_at": "2026-12-07T17:21:06Z",
+  "generated_at": "2026-12-07T17:21:40Z",
   "groups": {
     "astia": [
       "bc",
@@ -88,6 +88,23 @@
           ],
           "sha256": "ee1f9d193560ba243c979e71b238654e44e9e4c10920d32d146f9e4b00c7c70c",
           "size": 512631
+        }
+      }
+    },
+    "bash": {
+      "versions": {
+        "5.3.0": {
+          "compression": "gzip",
+          "dependencies": [
+            {
+              "name": "libc"
+            },
+            {
+              "name": "ncurses"
+            }
+          ],
+          "sha256": "8094002adcc744a516a9cf854723380e4ae412eb6e48637b3db0a7b20641f831",
+          "size": 568653
         }
       }
     },
