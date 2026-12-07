@@ -1,0 +1,19 @@
+name: rsync
+summary: "rsync 3.5.2: fast incremental file transfer"
+license: GPL-3.0-or-later
+version: "3.5.2"
+binary: bin/rsync
+upstream:
+  kind: release
+  asset: https://download.samba.org/pub/rsync/src/rsync-3.5.2.tar.gz
+build_requires:
+  - libc
+  - zlib
+depends:
+  - libc
+install:
+  - from: build/out/bin/rsync
+    to: bin/rsync
+    mode: "0755"
+verify:
+  - bin/rsync
