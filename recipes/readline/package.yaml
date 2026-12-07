@@ -1,0 +1,18 @@
+name: readline
+summary: "GNU Readline 8.3: line editing library for interactive programs"
+license: GPL-3.0-or-later
+version: "8.3"
+library: lib/libreadline.a
+file: lib/libreadline.a
+upstream:
+  kind: release
+  asset: https://ftp.gnu.org/gnu/readline/readline-8.3.tar.gz
+build_requires:
+  - libc
+  - ncurses
+install:
+  - from: build/out/lib/libreadline.a
+    to: lib/libreadline.a
+    mode: "0644"
+  - from: build/out/include/readline
+    to: lib/include/readline
