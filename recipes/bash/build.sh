@@ -21,7 +21,7 @@ builtins=$(find "$resource_dir" -name "libclang_rt.builtins-x86_64.a" -print -qu
 rm -rf "$build"
 mkdir -p "$build/stubs"
 
-for stub in dl m rt tinfo terminfo curses termcap pthread util; do
+for stub in dl m rt tinfo terminfo curses termcap pthread util readline history; do
     ar rcs "$build/stubs/lib$stub.a"
 done
 
