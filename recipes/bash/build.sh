@@ -1,0 +1,79 @@
+#!/bin/sh
+# Cross-build GNU Bash for Astia against libc, readline and ncurses.
+set -eu
+
+: "${SOURCE:?}" "${WORK:?}" "${PREFIX:?}"
+
+source=$(CDPATH= cd -- "$SOURCE" && pwd)
+build=$WORK/build
+out=$build/out
+sysroot=$PREFIX
+clang=${CLANG:-clang}
+target=${ASTIA_TARGET:-x86_64-unknown-elf}
+jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
+
+log() { echo "bash: $*"; }
+
+resource_dir=$("$clang" --target="$target" -print-resource-dir)
+builtins=$(find "$resource_dir" -name "libclang_rt.builtins-x86_64.a" -print -quit)
+[ -n "$builtins" ] || { echo "clang builtins archive missing" >&2; exit 1; }
+
+rm -rf "$build"
+mkdir -p "$build/stubs"
+
+for stub in dl m rt tinfo terminfo curses termcap pthread util; do
+    ar rcs "$build/stubs/lib$stub.a"
+done
+
+cat >"$build/astia-cc" <<WRAP
+#!/bin/sh
+exec $clang --target=$target -ffreestanding -fno-builtin -fno-pic -fno-pie \
+-fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone \
+-nostdinc -isystem "$resource_dir/include" -isystem "$sysroot/lib/include" \
+-L"$sysroot/lib" -L"$build/stubs" "\$@"
+WRAP
+chmod +x "$build/astia-cc"
+
+cat >"$build/config.site" <<'SITE'
+# Astia supplies the freestanding libc/kernel ABI.  These answers keep the
+# cross-build probes from selecting host-only implementations or failing on
+# calls the kernel does not (yet) expose.
+ac_cv_func_lstat=yes
+ac_cv_func_wait3=no
+ac_cv_func_waitpid=yes
+ac_cv_func_sigsuspend=yes
+ac_cv_func_sigaction=yes
+ac_cv_func_fork=yes
+ac_cv_func_setpgid=yes
+ac_cv_func_setsid=yes
+ac_cv_func_kill=yes
+ac_cv_func_strptime=yes
+ac_cv_func_working_mktime=yes
+bash_cv_job_control_missing=present
+bash_cv_sys_named_pipes=present
+bash_cv_unusable_rtsigs=no
+bash_cv_func_sigsetjmp=present
+bash_cv_printf_a_format=yes
+SITE
+
+cd "$build"
+CONFIG_SITE="$build/config.site" \
+CC="$build/astia-cc" \
+CFLAGS="-O2" \
+LDFLAGS="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib" \
+LIBS="$sysroot/lib/crt0.o $sysroot/lib/libc.so $builtins -lreadline -lncurses" \
+    "$source/configure" \
+        --host="$target" \
+        --build=x86_64-pc-linux-gnu \
+        --prefix=/ \
+        --without-bash-malloc \
+        --disable-nls \
+        --with-installed-readline \
+        --enable-job-control \
+        >"$build/configure.log" 2>&1
+
+make -j "$jobs" >"$build/make.log" 2>&1
+make install DESTDIR="$out" >"$build/install.log" 2>&1
+
+test -x "$out/bin/bash" || { echo "bash binary missing" >&2; exit 1; }
+log "built $(du -h "$out/bin/bash" | cut -f1) bash"

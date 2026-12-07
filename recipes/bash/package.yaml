@@ -1,0 +1,21 @@
+name: bash
+summary: "GNU Bash 5.3: the Bourne Again SHell"
+license: GPL-3.0-or-later
+version: "5.3"
+binary: bin/bash
+upstream:
+  kind: release
+  asset: https://ftp.gnu.org/gnu/bash/bash-5.3.tar.gz
+build_requires:
+  - libc
+  - readline
+  - ncurses
+depends:
+  - libc
+  - ncurses
+install:
+  - from: build/out/bin/bash
+    to: bin/bash
+    mode: "0755"
+verify:
+  - bin/bash
