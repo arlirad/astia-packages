@@ -29,6 +29,7 @@ recipes:
   - readline
   - bash
   - rsync
+  - pcre2
   - mbedtls
   - nano
   - htop

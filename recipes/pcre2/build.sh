@@ -27,10 +27,22 @@ done
 
 cat >"$build/astia-cc" <<WRAP
 #!/bin/sh
-exec $clang --target=$target -ffreestanding -fno-builtin -fPIE \
--fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone \
--nostdinc -isystem "$resource_dir/include" -isystem "$sysroot/lib/include" \
--L"$sysroot/lib" -L"$build/stubs" "\$@"
+link=1
+shared=0
+for argument in "\$@"; do
+    case "\$argument" in
+        -c|-E|-S|-M|-MM) link=0 ;;
+        -shared|-r) shared=1 ;;
+    esac
+done
+common="--target=$target -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem $resource_dir/include -isystem $sysroot/lib/include -L$sysroot/lib -L$build/stubs"
+if [ "\$link" -eq 0 ]; then
+    exec $clang \$common "\$@"
+fi
+if [ "\$shared" -eq 1 ]; then
+    exec $clang \$common -nostdlib "\$@"
+fi
+exec $clang \$common -nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib "\$@" $sysroot/lib/crt0.o $sysroot/lib/libc.so $builtins
 WRAP
 chmod +x "$build/astia-cc"
 
@@ -39,7 +51,7 @@ CONFIG_SITE=/dev/null \
 CC="$build/astia-cc" \
 CFLAGS="-O2" \
 LDFLAGS="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib" \
-LIBS="$sysroot/lib/crt0.o $sysroot/lib/libc.so $builtins" \
+LIBS="" \
     "$source/configure" \
         --host="$target" \
         --build=x86_64-pc-linux-gnu \
