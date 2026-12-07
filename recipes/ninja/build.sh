@@ -61,7 +61,7 @@ for argument in "\$@"; do
         *) args+=("\$argument") ;;
     esac
 done
-common=(--target=$target -D__astia__ -fno-builtin -fno-pic -fno-pie -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -nostdinc++ -isystem $compat/include -isystem $resource_dir/include -isystem $gcc_include -isystem $gcc_include/$target -isystem $sysroot/lib/include $extra -include $compat/clang-builtins.h)
+common=(--target=$target -D__astia__ -Drestrict=__restrict -fno-builtin -fno-pic -fno-pie -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -nostdinc++ -isystem $compat/include -isystem $resource_dir/include -isystem $gcc_include -isystem $gcc_include/$target -isystem $sysroot/lib/include $extra -include $compat/clang-builtins.h)
 compile=0
 for argument in "\$@"; do
     case "\$argument" in
