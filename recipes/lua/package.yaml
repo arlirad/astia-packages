@@ -17,4 +17,4 @@ install:
   - from: build/out/lib/liblua.a
     to: lib/liblua.a
   - from: build/out/include
-    to: include
+    to: lib/include

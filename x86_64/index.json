@@ -1,6 +1,6 @@
 {
   "arch": "x86_64",
-  "generated_at": "2026-12-07T15:48:33Z",
+  "generated_at": "2026-12-07T16:17:38Z",
   "groups": {
     "astia": [
       "bc",
@@ -726,8 +726,8 @@
               "name": "libc"
             }
           ],
-          "sha256": "0bb8611d92b3c16a00e0e7dd4d706d5056b547cb2771e7c9abed4e35f13e511c",
-          "size": 408967
+          "sha256": "f1c3c1c084fdc21a04f1638b2ff78c56956e5dbb5c58b1d48db130b32d5c1545",
+          "size": 408834
         }
       }
     },
