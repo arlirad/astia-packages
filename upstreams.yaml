@@ -30,6 +30,7 @@ recipes:
   - bash
   - rsync
   - pcre2
+  - tree
   - mbedtls
   - nano
   - htop

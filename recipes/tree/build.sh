@@ -29,10 +29,15 @@ exec $clang --target=$target -ffreestanding -fno-builtin -fPIE \
 WRAP
 chmod +x "$build/astia-cc"
 
-"$build/astia-cc" -O2 -D_GNU_SOURCE -D_LARGEFILE64_SOURCE \
-    -nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start \
+mkdir -p "$build/obj"
+for file in "$source"/*.c; do
+    object=$build/obj/$(basename "$file" .c).o
+    "$build/astia-cc" -O2 -D_LARGEFILE64_SOURCE -I"$source" -c "$file" -o "$object"
+done
+
+"$build/astia-cc" -O2 -nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start \
     -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,"$sysroot/lib" \
-    -o "$out/bin/tree" "$source/tree.c" \
+    -o "$out/bin/tree" "$build/obj"/*.o \
     "$sysroot/lib/crt0.o" "$sysroot/lib/libc.so" "$builtins"
 
 test -x "$out/bin/tree" || { echo "tree binary missing" >&2; exit 1; }
