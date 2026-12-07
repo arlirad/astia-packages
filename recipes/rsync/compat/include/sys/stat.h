@@ -2,6 +2,8 @@
 
 #include_next <sys/stat.h>
 
+#include <sys/time.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
