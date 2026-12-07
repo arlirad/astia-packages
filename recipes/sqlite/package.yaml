@@ -18,4 +18,4 @@ install:
   - from: build/out/lib/pkgconfig
     to: lib/pkgconfig
   - from: build/out/include
-    to: include
+    to: lib/include

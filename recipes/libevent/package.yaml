@@ -12,6 +12,6 @@ install:
   - from: build/out/lib
     to: lib
   - from: build/out/include
-    to: include
+    to: lib/include
 depends:
   - libc >=0.1.2

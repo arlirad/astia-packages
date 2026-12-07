@@ -17,4 +17,4 @@ install:
   - from: build/out/lib/libbz2.a
     to: lib/libbz2.a
   - from: build/out/include/bzlib.h
-    to: include/bzlib.h
+    to: lib/include/bzlib.h

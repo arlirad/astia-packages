@@ -16,7 +16,7 @@ install:
     to: bin
     mode: "0755"
   - from: build/out/include
-    to: include
+    to: lib/include
   - from: build/out/lib/libfl.a
     to: lib/libfl.a
   - from: build/out/lib/pkgconfig

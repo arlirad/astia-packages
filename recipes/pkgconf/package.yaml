@@ -19,4 +19,4 @@ install:
   - from: build/out/lib/libpkgconf.a
     to: lib/libpkgconf.a
   - from: build/out/include
-    to: include
+    to: lib/include
