@@ -19,6 +19,9 @@ index is for that architecture by construction.
   always produces the same `sha256`.
 - Payload members are regular files and directories only. No symlinks, hard
   links, devices, setuid/setgid, absolute paths or `..`.
+- Headers live under `lib/include`, the sysroot the compiler searches (same as
+  libc, kernel-headers and zlib). `make-package.py` rejects a top-level
+  `include/` payload, which would only pollute the image root.
 - `package.json` is inside the archive: `format_schema`, `name`, `version`,
   `files[]` (`path`, `type`, `mode`, `size`, `sha256`), `dependencies[]`
   (`{name, constraint}` with a mini-parser: `1.2.3`, `>=1.2.0, <2.0.0`),

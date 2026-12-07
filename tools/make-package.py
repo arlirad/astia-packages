@@ -47,6 +47,11 @@ def normalize(name):
     parts = [part for part in name.split("/") if part not in ("", ".")]
     if any(part == ".." for part in parts) or not parts:
         fail(f"invalid path in payload: {name}")
+    # Headers belong to the sysroot include directory, exactly like libc,
+    # kernel-headers and zlib.  A top-level "include" pollutes "/" and is
+    # never searched by the compiler, so catch it before publishing.
+    if parts[0] == "include":
+        fail(f"header path '{'/'.join(parts)}' must live under lib/include")
     return "/".join(parts)
 
 
