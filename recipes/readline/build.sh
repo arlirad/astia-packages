@@ -32,10 +32,24 @@ cat >"$build/astia-cc" <<WRAP
 #!/bin/sh
 exec $clang --target=$target -ffreestanding -fno-builtin -fno-pic -fno-pie \
 -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone \
--nostdinc -isystem "$resource_dir/include" -isystem "$sysroot/lib/include" \
+-nostdinc -include signal.h -isystem "$resource_dir/include" -isystem "$sysroot/lib/include" \
 -L"$sysroot/lib" -L"$build/stubs" "\$@"
 WRAP
 chmod +x "$build/astia-cc"
+
+# Readline assumes VEOL exists on every termios system; Astia's c_cc array
+# keeps the glibc indexes it implements and has no end-of-line slot.
+python3 - "$source/rltty.c" <<'PATCH'
+import pathlib
+import sys
+
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+old = "  _rl_tty_chars.t_eol = tiop->c_cc[VEOL];"
+new = "#ifdef VEOL\n" + old + "\n#endif"
+if old in text:
+    path.write_text(text.replace(old, new, 1))
+PATCH
 
 cd "$build"
 CONFIG_SITE=/dev/null \
