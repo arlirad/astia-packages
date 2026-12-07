@@ -24,6 +24,7 @@ recipes:
   - flex
   - pkgconf
   - make
+  - cmake
   - mbedtls
   - nano
   - htop

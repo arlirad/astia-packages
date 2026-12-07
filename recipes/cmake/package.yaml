@@ -1,0 +1,19 @@
+name: cmake
+summary: "CMake 3.13.5: cross-platform build system generator"
+license: BSD-3-Clause
+version: "3.13.5"
+static: true
+binary: bin/cmake
+upstream:
+  kind: release
+  asset: https://github.com/Kitware/CMake/releases/download/v3.13.5/cmake-3.13.5.tar.gz
+install:
+  - from: out/bin
+    to: bin
+    mode: "0755"
+  - from: out/lib
+    to: lib
+build_requires:
+  - libc
+  - gcc
+  - binutils
