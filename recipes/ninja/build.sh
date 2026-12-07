@@ -11,7 +11,8 @@ set -eu
 : "${SOURCE:?}" "${WORK:?}" "${PREFIX:?}"
 
 recipe_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
-clang=${CXX:-clang++}
+cxx=${CXX:-clang++}
+cc=${CC:-clang}
 target=${ASTIA_TARGET:-x86_64-unknown-elf}
 out=$WORK/out
 objects=$WORK/obj
@@ -20,7 +21,7 @@ compat=$WORK/compat
 log() { echo "ninja: $*"; }
 
 sysroot=$PREFIX
-resource_dir=$(clang --target="$target" -print-resource-dir)
+resource_dir=$("$cc" --target="$target" -print-resource-dir)
 builtins=$(find "$resource_dir" -name "libclang_rt.builtins-x86_64.a" -print -quit)
 [ -n "$builtins" ] || { echo "clang builtins archive missing" >&2; exit 1; }
 
@@ -75,8 +76,8 @@ WRAP
     chmod +x "$WORK/$name"
 }
 
-write_wrapper astia-cc "$clang" ""
-write_wrapper astia-cxx "$clang" ""
+write_wrapper astia-cc "$cc" ""
+write_wrapper astia-cxx "$cxx" ""
 
 "$WORK/astia-cc" -O2 -c "$compat/shim.c" -o "$compat/shim.o"
 llvm-ar rcs "$compat/shim.a" "$compat/shim.o"

@@ -2,6 +2,8 @@
 
 #include_next <sys/select.h>
 
+#include <signal.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
