@@ -26,6 +26,8 @@ recipes:
   - make
   - cmake
   - ninja
+  - readline
+  - bash
   - mbedtls
   - nano
   - htop
