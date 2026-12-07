@@ -25,6 +25,7 @@ recipes:
   - pkgconf
   - make
   - cmake
+  - ninja
   - mbedtls
   - nano
   - htop

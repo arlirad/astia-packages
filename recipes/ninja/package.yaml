@@ -1,0 +1,17 @@
+name: ninja
+summary: "Ninja 1.13.2: small, fast build system"
+license: Apache-2.0
+version: "1.13.2"
+static: true
+binary: bin/ninja
+upstream:
+  kind: release
+  asset: https://github.com/ninja-build/ninja/archive/refs/tags/v1.13.2.tar.gz
+install:
+  - from: out/bin
+    to: bin
+    mode: "0755"
+build_requires:
+  - libc
+  - gcc
+  - binutils
