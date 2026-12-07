@@ -28,6 +28,7 @@ recipes:
   - ninja
   - readline
   - bash
+  - rsync
   - mbedtls
   - nano
   - htop
