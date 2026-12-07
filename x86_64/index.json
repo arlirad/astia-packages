@@ -1,6 +1,6 @@
 {
   "arch": "x86_64",
-  "generated_at": "2026-12-07T17:24:43Z",
+  "generated_at": "2026-12-07T17:25:16Z",
   "groups": {
     "astia": [
       "bc",
@@ -103,8 +103,8 @@
               "name": "ncurses"
             }
           ],
-          "sha256": "8094002adcc744a516a9cf854723380e4ae412eb6e48637b3db0a7b20641f831",
-          "size": 568653
+          "sha256": "2270ad1748bc1ff3f5287c45ca2ab6353106e8f3a8971599f24b9f1d77643885",
+          "size": 566849
         }
       }
     },
