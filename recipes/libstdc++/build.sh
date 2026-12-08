@@ -14,10 +14,19 @@ rm -rf "$WORK/gcc"
 mkdir -p "$WORK/gcc" "$STAGING/lib"
 tar xzf "$archive" -C "$WORK/gcc"
 
-for file in libstdc++.so.6 libgcc_s.so.1; do
-    test -f "$WORK/gcc/lib/$file" || {
-        echo "libstdc++: $file missing from the gcc package" >&2
+# Older gcc packages carry the runtime under lib/, newer ones only keep the
+# link names in the target library directory.
+for pair in \
+    "libstdc++.so.6:x86_64-unknown-elf/lib/libstdc++.so" \
+    "libgcc_s.so.1:x86_64-unknown-elf/lib/libgcc_s.so"; do
+    destination=${pair%%:*}
+    source=${pair#*:}
+    if [ -f "$WORK/gcc/lib/$destination" ]; then
+        cp "$WORK/gcc/lib/$destination" "$STAGING/lib/$destination"
+    elif [ -f "$WORK/gcc/$source" ]; then
+        cp "$WORK/gcc/$source" "$STAGING/lib/$destination"
+    else
+        echo "libstdc++: $destination missing from the gcc package" >&2
         exit 1
-    }
-    cp "$WORK/gcc/lib/$file" "$STAGING/lib/$file"
+    fi
 done
