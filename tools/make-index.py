@@ -108,7 +108,7 @@ def main():
         index["groups"] = groups
     output = os.path.join(directory, "index.json")
     with open(output, "w", encoding="utf-8") as handle:
-        json.dump(index, handle, sort_keys=True, indent=2)
+        json.dump(index, handle, sort_keys=True, separators=(",", ":"))
         handle.write("\n")
     print(f"make-index: {output} ({len(packages)} package(s))")
 
