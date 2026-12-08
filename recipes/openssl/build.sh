@@ -14,12 +14,16 @@ case "$arch" in
         arch_flags=-mno-red-zone
         builtins_glob=libclang_rt.builtins-x86_64.a
         link_flags=
+        openssl_target=linux-x86_64
+        base_flag="-Wl,-no-pie -Wl,-Ttext-segment=0x40000000"
         ;;
     aarch64)
         target=${ASTIA_TARGET:-aarch64-unknown-elf}
         arch_flags="-mno-outline-atomics -mstrict-align"
         builtins_glob=libclang_rt.builtins-aarch64.a
         link_flags=-fuse-ld=lld
+        openssl_target=linux-aarch64
+        base_flag="-Wl,-no-pie -Wl,--image-base=0x50000000"
         ;;
     *) echo "openssl: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
@@ -47,7 +51,7 @@ fi
 cc=$WORK/astia-cc
 cat >"$cc" <<EOF
 #!/bin/sh
-base="--target=$target -U__linux__ -ffreestanding -fno-builtin -fno-stack-protector -fno-asynchronous-unwind-tables -ftls-model=initial-exec $arch_flags -nostdinc -isystem $resource_dir/include -isystem $PREFIX/lib/include"
+base="-L$WORK/stubs --target=$target -U__linux__ -ffreestanding -fno-builtin -fno-stack-protector -fno-asynchronous-unwind-tables -ftls-model=initial-exec $arch_flags -nostdinc -isystem $resource_dir/include -isystem $PREFIX/lib/include"
 pre=""
 libs=""
 case " \$* " in
@@ -56,13 +60,17 @@ case " \$* " in
     # clang's bare-metal driver drops -shared and defaults to static archives.
     pre="-Wl,-Bdynamic -Wl,--as-needed"
     libs="-Wl,-shared $builtins" ;;
-  *) libs="$PREFIX/lib/crt0.o $PREFIX/lib/libastia_libc.a $builtins -Wl,-no-pie -Wl,-Ttext-segment=0x40000000" ;;
+  *) libs="$PREFIX/lib/crt0.o $PREFIX/lib/libastia_libc.a $builtins $base_flag" ;;
 esac
-exec $clang \$base -nostdlib \$pre "\$@" \$libs
+exec $clang $link_flags \$base -nostdlib \$pre "\$@" \$libs
 EOF
 chmod +x "$cc"
 
 archive_tool=$(command -v llvm-ar || command -v ar)
+
+# OpenSSL's link line asks for -ldl; the Astia libc has no separate libdl.
+mkdir -p "$WORK/stubs"
+"$archive_tool" rcs "$WORK/stubs/libdl.a"
 ranlib_tool=$(command -v llvm-ranlib || command -v ranlib)
 nm_tool=$(command -v llvm-nm || command -v nm)
 
@@ -76,7 +84,7 @@ sed -i '0,/#include <stdio.h>/s//#include <stdio.h>\n#include <sys\/uio.h>/' \
     cd "$SOURCE"
     CC="$cc" AR="$archive_tool" RANLIB="$ranlib_tool" NM="$nm_tool" \
         perl ./Configure \
-        linux-x86_64 shared \
+        $openssl_target shared \
         no-async no-comp no-docs no-dso no-engine no-legacy no-quic \
         no-secure-memory no-ssl3 no-weak-ssl-ciphers \
         --prefix=/usr --openssldir=/etc/ssl --libdir=lib
