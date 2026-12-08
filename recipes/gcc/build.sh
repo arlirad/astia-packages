@@ -163,7 +163,6 @@ log "configuring stage 1"
     --target="$target" --prefix="$s1" \
     --with-sysroot="$sysroot" --with-build-sysroot="$sysroot" \
     --with-native-system-header-dir=/lib/include \
-    --libexecdir="$s1/lib" \
     --with-as="$as_tool" --with-ld="$ld_tool" \
     --enable-languages=c,c++ --enable-threads=posix \
     --disable-bootstrap --disable-multilib --disable-libssp \
@@ -356,7 +355,7 @@ CC="$s1_gcc" CXX="$s1_gxx" \
 CC_FOR_BUILD="$host_cc" CXX_FOR_BUILD="$host_cxx" \
 "$SOURCE/configure" \
     --build="$build_triple" --host="$target" --target="$target" \
-    --prefix=/ --libexecdir=/lib --with-build-sysroot="$sysroot" \
+    --prefix=/ --with-build-sysroot="$sysroot" \
     --with-native-system-header-dir=/lib/include \
     --with-gxx-include-dir=/lib/include/c++/$gcc_version \
     --with-build-time-tools="$build_tools" \
@@ -485,12 +484,12 @@ cp "$recipe_dir/specs" "$gcc_version_dir/specs"
 # decompressed-stream limit.  The compiler and its C/C++ front ends stay.
 rm -f "$STAGING/bin/lto-dump" "$STAGING/bin/c++" \
       "$STAGING/bin/$target-c++" "$STAGING/bin/$target-gcc-$gcc_version" \
-      "$STAGING/lib/gcc/$target/$gcc_version/lto1" \
-      "$STAGING/lib/gcc/$target/$gcc_version/lto-wrapper"
+      "$STAGING/libexec/gcc/$target/$gcc_version/lto1" \
+      "$STAGING/libexec/gcc/$target/$gcc_version/lto-wrapper"
 rm -rf "$STAGING/lib/gcc/$target/$gcc_version/plugin"
 
 # The host tools are static and self-contained; stripping removes the symbol
 # tables the compiler does not need at run time.
-find "$STAGING/bin" "$STAGING/lib/gcc" -type f -perm -u+x -exec strip --strip-unneeded {} + 2>/dev/null || true
+find "$STAGING/bin" "$STAGING/libexec" -type f -perm -u+x -exec strip --strip-unneeded {} + 2>/dev/null || true
 
 log "staged $(du -sh "$STAGING" | cut -f1)"
