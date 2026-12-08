@@ -428,7 +428,10 @@ def build(name, config, force=False):
             "UPSTREAM_VERSION": upstream,
             "ASTIA_ROOT": config["astia"]["root"],
             "ASTIA_SYSROOT": config["astia"]["sysroot"],
-            "ASTIA_CRT0": config["astia"]["crt0"],
+            # building.yaml's crt0 belongs to the primary architecture's
+            # integration image; a cross build uses the libc it just installed.
+            "ASTIA_CRT0": config["astia"]["crt0"] if arch == "x86_64"
+                          else str(prefix / "lib/crt0.o"),
             "ASTIA_ARCH": arch,
             "CLANG": os.environ.get("CLANG", "clang"),
         })
