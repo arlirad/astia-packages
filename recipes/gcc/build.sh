@@ -144,10 +144,12 @@ fi
 
 # libtool's host_os case does not recognise a bare-metal ELF target, so it
 # leaves the SONAME and library name patterns empty even with --enable-shared
-# and a working dynamic linker.  Fill in the Linux conventions in the
-# generated script; the target has a real interpreter and libc.so.
+# and a working dynamic linker.  The target has a real interpreter and
+# libc.so, so fill in the Linux conventions in the generated script.  The
+# target library is configured during make, not by the top-level configure.
 stage1_libtool=$s1_build/$target/libstdc++-v3/libtool
-if [ -f "$stage1_libtool" ]; then
+fix_libtool_names() {
+    test -f "$stage1_libtool" || return 0
     sed -i \
         -e 's|^version_type=.*|version_type=linux|' \
         -e 's|^need_lib_prefix=.*|need_lib_prefix=no|' \
@@ -156,11 +158,17 @@ if [ -f "$stage1_libtool" ]; then
         -e 's|^library_names_spec=.*|library_names_spec='"'"'${libname}${release}${shared_ext}$versuffix ${libname}${release}${shared_ext}$major $libname${shared_ext}'"'"'|' \
         -e 's|^shlibpath_var=.*|shlibpath_var=LD_LIBRARY_PATH|' \
         "$stage1_libtool"
-fi
+    if ! grep -q "^soname_spec='\${libname}" "$stage1_libtool"; then
+        echo "gcc: libtool SONAME pattern was not applied" >&2
+        exit 1
+    fi
+}
 
 log "building stage 1"
 make -j"$jobs" all-gcc
 make -j"$jobs" all-target-libgcc CFLAGS_FOR_TARGET="-fPIC"
+make -j"$jobs" configure-target-libstdc++-v3
+fix_libtool_names
 make -j"$jobs" all-target-libstdc++-v3 CFLAGS_FOR_TARGET="-fPIC" CXXFLAGS_FOR_TARGET="-fPIC"
 make install-gcc install-target-libgcc install-target-libstdc++-v3
 
