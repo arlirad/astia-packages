@@ -95,7 +95,30 @@ if "*-*-elf*)" not in text:
                  "    as_fn_error $? \"No support for this host/target combination.\" \"$LINENO\" 5\n")
     if anchor not in text:
         raise SystemExit("libstdc++ configure: target case anchor not found")
-    path.write_text(text.replace(anchor, insertion, 1))
+    text = text.replace(anchor, insertion, 1)
+
+# libtool treats a bare-metal ELF target as having no dynamic linker, which
+# switches libstdc++ to static-only.  Astia has a real interpreter and
+# libc.so, so give the target the Linux shared-library conventions.
+text = text.replace('test "$ld_shlibs" = no && can_build_shared=no',
+                    'test "$ld_shlibs" = no && test "$host_os" != elf && '
+                    'can_build_shared=no', 1)
+anchor = "*)\n  dynamic_linker=no\n  ;;\nesac"
+shared = ("elf*)\n"
+          "  version_type=linux\n"
+          "  need_lib_prefix=no\n"
+          "  need_version=no\n"
+          "  library_names_spec='${libname}${release}${shared_ext}$versuffix "
+          "${libname}${release}${shared_ext}$major $libname${shared_ext}'\n"
+          "  soname_spec='${libname}${release}${shared_ext}$major'\n"
+          "  shlibpath_var=LD_LIBRARY_PATH\n"
+          "  dynamic_linker=yes\n"
+          "  ;;\n"
+          "*)\n  dynamic_linker=no\n  ;;\nesac")
+if anchor not in text:
+    raise SystemExit("libstdc++ configure: libtool host_os anchor not found")
+text = text.replace(anchor, shared, 1)
+path.write_text(text)
 PY
 
 # ---------------------------------------------------------------------------
