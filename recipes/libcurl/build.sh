@@ -7,13 +7,35 @@ set -eu
 
 root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 clang=${CLANG:-clang}
-target=${ASTIA_TARGET:-x86_64-unknown-elf}
+arch=${ASTIA_ARCH:-x86_64}
+case "$arch" in
+    x86_64)
+        target=${ASTIA_TARGET:-x86_64-unknown-elf}
+        arch_flags=-mno-red-zone
+        builtins_glob=libclang_rt.builtins-x86_64.a
+        link_flags=
+        ;;
+    aarch64)
+        target=${ASTIA_TARGET:-aarch64-unknown-elf}
+        arch_flags="-mno-outline-atomics -mstrict-align"
+        builtins_glob=libclang_rt.builtins-aarch64.a
+        link_flags=-fuse-ld=lld
+        ;;
+    *) echo "libcurl: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
+esac
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
 out=$WORK/result
 build=$WORK/build
 
 resource_dir=$($clang --target="$target" -print-resource-dir)
-builtins=$resource_dir/lib/linux/libclang_rt.builtins-x86_64.a
+builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit 2>/dev/null || true)
+if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
+    builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ]; then
+    echo "libcurl: compiler builtins not found" >&2
+    exit 1
+fi
 
 mkdir -p "$out" "$build"
 
@@ -31,9 +53,9 @@ for argument in "\$@"; do
     esac
 done
 if [ "\$link" -eq 1 ]; then
-    exec $clang --target=$target -D__linux__ -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem "$resource_dir/include" -isystem "$PREFIX/lib/include" -include "$root/errno-macros.h" "\$@" "$PREFIX/lib/crt0.o" "$builtins" "$PREFIX/lib/libc.so"
+    exec $clang $link_flags --target=$target -D__linux__ -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags -nostdinc -isystem "$resource_dir/include" -isystem "$PREFIX/lib/include" -include "$root/errno-macros.h" "\$@" "$PREFIX/lib/crt0.o" "$builtins" "$PREFIX/lib/libc.so"
 else
-    exec $clang --target=$target -D__linux__ -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem "$resource_dir/include" -isystem "$PREFIX/lib/include" -include "$root/errno-macros.h" "\$@"
+    exec $clang $link_flags --target=$target -D__linux__ -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags -nostdinc -isystem "$resource_dir/include" -isystem "$PREFIX/lib/include" -include "$root/errno-macros.h" "\$@"
 fi
 WRAPPER
 chmod +x "$cc"
@@ -64,7 +86,7 @@ fi
 
 make -C "$build/lib" -j "$jobs"
 
-$clang --target="$target" -nostdlib -Wl,-shared -Wl,-soname,libcurl.so \
+$clang $link_flags --target="$target" -nostdlib -Wl,-shared -Wl,-soname,libcurl.so \
     -o "$out/libcurl.so" \
     -Wl,--whole-archive "$build/lib/.libs/libcurl.a" -Wl,--no-whole-archive \
     -Wl,-Bdynamic "$PREFIX/lib/libmbedtls.so" "$PREFIX/lib/libmbedx509.so" \
