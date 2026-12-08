@@ -36,6 +36,7 @@ groups:
     - patch
     - sed
     - tar
+    - unzip
     - xxd
     - xz
     - zstd
