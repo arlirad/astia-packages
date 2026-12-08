@@ -2,6 +2,7 @@ name: libevent
 version: "2.1.12"
 summary: "libevent: asynchronous event notification library"
 license: BSD-3-Clause
+architectures: [x86_64, aarch64]
 library: lib/libevent_core.a
 file: lib/libevent_core.a
 upstream:

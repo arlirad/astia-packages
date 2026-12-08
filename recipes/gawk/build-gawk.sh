@@ -9,7 +9,23 @@ source=${SOURCE:?}
 sysroot=${ASTIA_SYSROOT:?}
 crt0=${ASTIA_CRT0:-$sysroot/lib/crt0.o}
 clang=${CLANG:-clang}
-target=${ASTIA_TARGET:-x86_64-unknown-elf}
+arch=${ASTIA_ARCH:-x86_64}
+case "$arch" in
+    x86_64)
+        target=${ASTIA_TARGET:-x86_64-unknown-elf}
+        arch_flags=$arch_flags
+        builtins_glob=libclang_rt.builtins-x86_64.a
+        link_flags=
+        ;;
+    aarch64)
+        target=${ASTIA_TARGET:-aarch64-unknown-elf}
+        arch_flags="-mno-outline-atomics -mstrict-align"
+        builtins_glob=libclang_rt.builtins-aarch64.a
+        link_flags=-fuse-ld=lld
+        ;;
+    *) echo "gawk: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
+esac
+
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
 
 source=$(CDPATH= cd -- "$source" && pwd)
@@ -23,8 +39,11 @@ if [ ! -f "$crt0" ]; then
     exit 1
 fi
 
-resource_dir=$("$clang" --target="$target" -print-resource-dir)
-builtins=$(find "$resource_dir" -name "libclang_rt.builtins-x86_64.a" -print -quit)
+resource_dir=$("$clang" $link_flags --target="$target" -print-resource-dir)
+builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit 2>/dev/null || true)
+if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
+    builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
 if [ -z "$builtins" ]; then
     echo "gawk: clang compiler builtins not found" >&2
     exit 1
@@ -52,8 +71,8 @@ for stub in dl pthread rt util crypt resolv nsl m; do
     ar rcs "$config_compat_dir/lib$stub.a"
 done
 
-"$clang" --target="$target" -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin \
-    -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone \
+"$clang" $link_flags --target="$target" -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin \
+    -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags \
     -nostdinc -isystem "$resource_dir/include" -isystem "$root/../common/overlay" -isystem "$sysroot/lib/include" \
     -isystem "$compat" -c "$compat/shims.c" -o "$build/shims.o"
 
@@ -65,7 +84,7 @@ case " \$* " in
   *" -E "*) prelude="" ;;
   *) prelude="-include $compat/prelude.h -include $sysroot/lib/include/limits.h" ;;
 esac
-exec $clang --target=$target -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem "$resource_dir/include" -isystem "$root/../common/overlay" -isystem "$sysroot/lib/include" -isystem "$compat" \$prelude -L"$sysroot/lib" "\$@"
+exec $clang $link_flags --target=$target -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags -nostdinc -isystem "$resource_dir/include" -isystem "$root/../common/overlay" -isystem "$sysroot/lib/include" -isystem "$compat" \$prelude -L"$sysroot/lib" "\$@"
 EOF
 chmod +x "$build/astia-cc"
 compiler_launcher=${TMPDIR:-/tmp}/astia-gawk-cc-$(printf '%s' "$build" |

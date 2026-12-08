@@ -10,13 +10,32 @@ build=$WORK/build
 out=$build/out
 sysroot=$PREFIX
 clang=${CLANG:-clang}
-target=${ASTIA_TARGET:-x86_64-unknown-elf}
+arch=${ASTIA_ARCH:-x86_64}
+case "$arch" in
+    x86_64)
+        target=${ASTIA_TARGET:-x86_64-unknown-elf}
+        arch_flags=-mno-red-zone
+        builtins_glob=libclang_rt.builtins-x86_64.a
+        link_flags=
+        ;;
+    aarch64)
+        target=${ASTIA_TARGET:-aarch64-unknown-elf}
+        arch_flags="-mno-outline-atomics -mstrict-align"
+        builtins_glob=libclang_rt.builtins-aarch64.a
+        link_flags=-fuse-ld=lld
+        ;;
+    *) echo "readline: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
+esac
+
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
 
 log() { echo "readline: $*"; }
 
 resource_dir=$("$clang" --target="$target" -print-resource-dir)
-builtins=$(find "$resource_dir" -name "libclang_rt.builtins-x86_64.a" -print -quit)
+builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit 2>/dev/null || true)
+if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
+    builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
 [ -n "$builtins" ] || { echo "clang builtins archive missing" >&2; exit 1; }
 
 rm -rf "$build"
@@ -30,8 +49,8 @@ done
 
 cat >"$build/astia-cc" <<WRAP
 #!/bin/sh
-exec $clang --target=$target -ffreestanding -fno-builtin -fPIE \
--fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone \
+exec $clang $link_flags --target=$target -ffreestanding -fno-builtin -fPIE \
+-fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags \
 -nostdinc -include signal.h -isystem "$resource_dir/include" -isystem "$sysroot/lib/include" \
 -L"$sysroot/lib" -L"$build/stubs" "\$@"
 WRAP

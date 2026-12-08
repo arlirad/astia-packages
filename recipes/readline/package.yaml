@@ -1,6 +1,7 @@
 name: readline
 summary: "GNU Readline 8.3: line editing library for interactive programs"
 license: GPL-3.0-or-later
+architectures: [x86_64, aarch64]
 version: "8.3"
 library: lib/libreadline.a
 file: lib/libreadline.a

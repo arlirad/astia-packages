@@ -1,6 +1,7 @@
 name: curl
 summary: "curl: command-line HTTP(S) client"
 license: curl
+architectures: [x86_64, aarch64]
 binary: bin/curl
 upstream:
   kind: github-releases

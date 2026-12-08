@@ -7,11 +7,30 @@ set -eu
 : "${SOURCE:?}" "${STAGING:?}" "${WORK:?}" "${VERSION:?}" "${PREFIX:?}"
 
 clang=${CLANG:-clang}
-target=${ASTIA_TARGET:-x86_64-unknown-elf}
+arch=${ASTIA_ARCH:-x86_64}
+case "$arch" in
+    x86_64)
+        target=${ASTIA_TARGET:-x86_64-unknown-elf}
+        arch_flags=-mno-red-zone
+        builtins_glob=libclang_rt.builtins-x86_64.a
+        link_flags=
+        ;;
+    aarch64)
+        target=${ASTIA_TARGET:-aarch64-unknown-elf}
+        arch_flags="-mno-outline-atomics -mstrict-align"
+        builtins_glob=libclang_rt.builtins-aarch64.a
+        link_flags=-fuse-ld=lld
+        ;;
+    *) echo "openssl: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
+esac
+
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
 
 resource_dir=$($clang --target="$target" -print-resource-dir)
-builtins=$(find "$resource_dir" -name 'libclang_rt.builtins-x86_64.a' -print -quit)
+builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit 2>/dev/null || true)
+if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
+    builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
 
 if [ -z "$builtins" ]; then
     echo "openssl: clang compiler builtins not found below $resource_dir" >&2
@@ -28,7 +47,7 @@ fi
 cc=$WORK/astia-cc
 cat >"$cc" <<EOF
 #!/bin/sh
-base="--target=$target -U__linux__ -ffreestanding -fno-builtin -fno-stack-protector -fno-asynchronous-unwind-tables -ftls-model=initial-exec -mno-red-zone -nostdinc -isystem $resource_dir/include -isystem $PREFIX/lib/include"
+base="--target=$target -U__linux__ -ffreestanding -fno-builtin -fno-stack-protector -fno-asynchronous-unwind-tables -ftls-model=initial-exec $arch_flags -nostdinc -isystem $resource_dir/include -isystem $PREFIX/lib/include"
 pre=""
 libs=""
 case " \$* " in
