@@ -52,7 +52,7 @@ chmod +x "$build/astia-cc"
 cd "$source"
 make -j"$jobs" -f unix/Makefile zip \
     CC="$build/astia-cc" LD="$build/astia-cc" \
-    CFLAGS="-O2 -DSYSV -DMODERN" \
+    CFLAGS="-O2 -I. -DUNIX -DSYSV -DMODERN" \
     LFLAGS1="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start \
 -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib" \
     LFLAGS2="$crt0 $sysroot/lib/libc.so $builtins -Wl,--no-as-needed -s"
