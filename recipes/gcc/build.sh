@@ -169,6 +169,23 @@ make -j"$jobs" all-gcc
 make -j"$jobs" all-target-libgcc CFLAGS_FOR_TARGET="-fPIC"
 make -j"$jobs" configure-target-libstdc++-v3
 fix_libtool_names
+
+# The bare-metal libtool configuration drops the compiler's dependency
+# libraries, so the shared C++ runtime would link with undefined libc and
+# unwinder symbols.  Link them explicitly.
+libstdcxx_src_makefile=$s1_build/$target/libstdc++-v3/src/Makefile
+libgcc_shared=$(find "$s1_build/$target" -name 'libgcc_s.so.1' -print -quit)
+if [ -z "$libgcc_shared" ]; then
+    echo "gcc: shared libgcc was not built" >&2
+    exit 1
+fi
+if ! grep -q '^libstdc___la_LIBADD = ' "$libstdcxx_src_makefile"; then
+    echo "gcc: libstdc++ LIBADD variable not found" >&2
+    exit 1
+fi
+sed -i "s|^libstdc___la_LIBADD = |libstdc___la_LIBADD = $libgcc_shared -lc |" \
+    "$libstdcxx_src_makefile"
+
 make -j"$jobs" all-target-libstdc++-v3 CFLAGS_FOR_TARGET="-fPIC" CXXFLAGS_FOR_TARGET="-fPIC"
 make install-gcc install-target-libgcc install-target-libstdc++-v3
 
