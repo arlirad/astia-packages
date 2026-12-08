@@ -15,6 +15,9 @@ set -eu
 
 recipe_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 target=${ASTIA_TARGET:-x86_64-unknown-elf}
+# The compiler version used for the installed paths; the package version
+# may differ after a repack.
+gcc_version=16.2.0
 host_cc=${CC_FOR_BUILD:-cc}
 host_cxx=${CXX_FOR_BUILD:-c++}
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
@@ -187,7 +190,7 @@ make install-gcc install-target-libgcc install-target-libstdc++-v3
 
 # With --enable-shared the unwinder lives in libgcc_eh.a and libgcc.a has no
 # _Unwind_*; fold it back in so static links and the stage-2 host tools work.
-installed_gcc_dir=$s1/lib/gcc/$target/$VERSION
+installed_gcc_dir=$s1/lib/gcc/$target/$gcc_version
 if [ -f "$installed_gcc_dir/libgcc_eh.a" ]; then
     eh_dir=$WORK/libgcc-eh
     rm -rf "$eh_dir"
@@ -203,7 +206,7 @@ s1_gxx=$s1/bin/$target-g++
 # Export only the libstdc++ ABI.  The Astia linker's symbol table has a fixed
 # budget, and an unversioned link exports every internal template; the ABI
 # map keeps the dynamic symbol table at roughly half and stays plain.
-cpp_include=$s1/$target/include/c++/$VERSION
+cpp_include=$s1/$target/include/c++/$gcc_version
 symbols_map=$WORK/libstdc++.map
 grep -vE '^[[:space:]]*#(#| |$)' "$SOURCE/libstdc++-v3/config/abi/pre/gnu.ver" |
     cpp -P -I "$cpp_include/$target" -I "$cpp_include" \
@@ -354,7 +357,7 @@ CC_FOR_BUILD="$host_cc" CXX_FOR_BUILD="$host_cxx" \
     --build="$build_triple" --host="$target" --target="$target" \
     --prefix=/ --with-build-sysroot="$sysroot" \
     --with-native-system-header-dir=/lib/include \
-    --with-gxx-include-dir=/lib/include/c++/$VERSION \
+    --with-gxx-include-dir=/lib/include/c++/$gcc_version \
     --with-build-time-tools="$build_tools" \
     --with-gmp="$deps" --with-mpfr="$deps" --with-mpc="$deps" --without-isl \
     --enable-languages=c,c++ --enable-threads=posix \
@@ -380,23 +383,21 @@ cp -RL "$s2/libexec" "$STAGING/libexec"
 [ -d "$s2/include" ] && cp -RL "$s2/include" "$STAGING/lib/"
 [ -d "$s2/share" ] && cp -RL "$s2/share" "$STAGING/share"
 
-gcc_version_dir=$STAGING/lib/gcc/$target/$VERSION
+gcc_version_dir=$STAGING/lib/gcc/$target/$gcc_version
 mkdir -p "$gcc_version_dir" "$STAGING/$target/lib" "$STAGING/lib/include"
 
-cp "$s1/lib/gcc/$target/$VERSION/libgcc.a" "$gcc_version_dir/libgcc.a"
+cp "$s1/lib/gcc/$target/$gcc_version/libgcc.a" "$gcc_version_dir/libgcc.a"
 for extra in libgcc_eh.a libgcov.a; do
-    if [ -f "$s1/lib/gcc/$target/$VERSION/$extra" ]; then
-        cp "$s1/lib/gcc/$target/$VERSION/$extra" "$gcc_version_dir/$extra"
+    if [ -f "$s1/lib/gcc/$target/$gcc_version/$extra" ]; then
+        cp "$s1/lib/gcc/$target/$gcc_version/$extra" "$gcc_version_dir/$extra"
     fi
 done
 cp "$s1/$target/lib/libstdc++.a" "$STAGING/$target/lib/libstdc++.a"
 
-# Shared C++ runtime.  The driver links -lstdc++ dynamically when the DSO is
-# present; the interpreter resolves the SONAME from /lib at run time.  The
-# shared unwinder is a runtime dependency of both the DSO and executables.
-cp "$shared_stdcpp" "$STAGING/lib/libstdc++.so.6"
+# Link-time names only.  The runtime copies in /lib belong to the libstdc++
+# package (this package depends on it), so installing gcc and libstdc++
+# together never collides on the same files.
 cp "$shared_stdcpp" "$STAGING/$target/lib/libstdc++.so"
-cp "$libgcc_shared" "$STAGING/lib/libgcc_s.so.1"
 cp "$libgcc_shared" "$STAGING/$target/lib/libgcc_s.so"
 
 # The Astia ld rejects an archive whose BFD symbol table grows past roughly
@@ -468,23 +469,23 @@ if [ -d "$s1_build/$target/libgcc" ]; then
         -o "$gcc_version_dir/crtbegin.o"
     "$s1_gcc" $picflags -c "$SOURCE/libgcc/crtstuff.c" -DCRT_END \
         -o "$gcc_version_dir/crtend.o"
-elif [ -f "$s1/lib/gcc/$target/$VERSION/crtbegin.o" ]; then
-    cp "$s1/lib/gcc/$target/$VERSION/crtbegin.o" "$gcc_version_dir/crtbegin.o"
-    cp "$s1/lib/gcc/$target/$VERSION/crtend.o" "$gcc_version_dir/crtend.o"
+elif [ -f "$s1/lib/gcc/$target/$gcc_version/crtbegin.o" ]; then
+    cp "$s1/lib/gcc/$target/$gcc_version/crtbegin.o" "$gcc_version_dir/crtbegin.o"
+    cp "$s1/lib/gcc/$target/$gcc_version/crtend.o" "$gcc_version_dir/crtend.o"
 fi
 
 # Astia defaults: position-independent executables with the Astia interpreter.
 cp "$recipe_dir/specs" "$gcc_version_dir/specs"
-cp "$recipe_dir/specs" "$STAGING/libexec/gcc/$target/$VERSION/specs"
+cp "$recipe_dir/specs" "$STAGING/libexec/gcc/$target/$gcc_version/specs"
 
 # LTO is outside the supported package surface, and the LTO binaries and the
 # duplicated driver names would push the payload over the repository's
 # decompressed-stream limit.  The compiler and its C/C++ front ends stay.
 rm -f "$STAGING/bin/lto-dump" "$STAGING/bin/c++" \
-      "$STAGING/bin/$target-c++" "$STAGING/bin/$target-gcc-$VERSION" \
-      "$STAGING/libexec/gcc/$target/$VERSION/lto1" \
-      "$STAGING/libexec/gcc/$target/$VERSION/lto-wrapper"
-rm -rf "$STAGING/lib/gcc/$target/$VERSION/plugin"
+      "$STAGING/bin/$target-c++" "$STAGING/bin/$target-gcc-$gcc_version" \
+      "$STAGING/libexec/gcc/$target/$gcc_version/lto1" \
+      "$STAGING/libexec/gcc/$target/$gcc_version/lto-wrapper"
+rm -rf "$STAGING/lib/gcc/$target/$gcc_version/plugin"
 
 # The host tools are static and self-contained; stripping removes the symbol
 # tables the compiler does not need at run time.
