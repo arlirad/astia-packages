@@ -2,6 +2,7 @@ name: patch
 version: "2.8.1"
 summary: "GNU patch: apply diffs to files"
 license: GPL-3.0-or-later
+architectures: [x86_64, aarch64]
 binary: bin/patch
 upstream:
   kind: listing

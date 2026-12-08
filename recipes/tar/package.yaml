@@ -2,6 +2,7 @@ name: tar
 version: "1.35"
 summary: "GNU tar: archive utility"
 license: GPL-3.0-or-later
+architectures: [x86_64, aarch64]
 binary: bin/tar
 upstream:
   kind: listing

@@ -2,6 +2,7 @@ name: gzip
 version: "1.15"
 summary: "gzip: compression and decompression"
 license: GPL-3.0-or-later
+architectures: [x86_64, aarch64]
 binary: bin/gzip
 upstream:
   kind: listing

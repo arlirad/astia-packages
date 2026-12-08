@@ -8,7 +8,23 @@ source=${SOURCE:?}
 sysroot=${ASTIA_SYSROOT:?}
 crt0=${ASTIA_CRT0:-$sysroot/lib/crt0.o}
 clang=${CLANG:-clang}
-target=${ASTIA_TARGET:-x86_64-unknown-elf}
+arch=${ASTIA_ARCH:-x86_64}
+case "$arch" in
+    x86_64)
+        target=${ASTIA_TARGET:-x86_64-unknown-elf}
+        arch_flags=-mno-red-zone
+        builtins_glob=libclang_rt.builtins-x86_64.a
+        link_flags=
+        ;;
+    aarch64)
+        target=${ASTIA_TARGET:-aarch64-unknown-elf}
+        arch_flags="-mno-outline-atomics -mstrict-align"
+        builtins_glob=libclang_rt.builtins-aarch64.a
+        link_flags=-fuse-ld=lld
+        ;;
+    *) echo "zstd: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
+esac
+
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
 build=${WORK:?}/build
 
@@ -24,7 +40,10 @@ if [ ! -f "$crt0" ]; then
 fi
 
 resource_dir=$("$clang" --target="$target" -print-resource-dir)
-builtins=$(find "$resource_dir" -name "libclang_rt.builtins-x86_64.a" -print -quit)
+builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit 2>/dev/null || true)
+if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
+    builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
 if [ -z "$builtins" ]; then
     echo "zstd: clang compiler builtins not found" >&2
     exit 1
@@ -47,8 +66,8 @@ chmod +x "$build/astia-cc"
 launcher=${TMPDIR:-/tmp}/astia-zstd-cc-$(printf '%s' "$build" | sha256sum | awk '{print $1}')
 ln -sfn "$build/astia-cc" "$launcher"
 
-"$clang" --target="$target" -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin \
-    -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone \
+"$clang" $link_flags --target="$target" -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin \
+    -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags \
     -nostdinc -isystem "$resource_dir/include" -isystem "$overlay" \
     -isystem "$sysroot/lib/include" -isystem "$compat" \
     -c "$compat/shims.c" -o "$build/shims.o"
@@ -56,7 +75,7 @@ ln -sfn "$build/astia-cc" "$launcher"
 make -C "$source/programs" -j "$jobs" zstd \
     CC="$launcher" \
     CFLAGS="-O2" \
-    LDFLAGS="-Wl,-rpath-link,$sysroot/lib" \
+    LDFLAGS="$link_flags -Wl,-rpath-link,$sysroot/lib" \
     HAVE_PTHREAD=0 HAVE_ZLIB=0 HAVE_LZMA=0 HAVE_LZ4=0
 
 if [ ! -f "$source/programs/zstd" ]; then

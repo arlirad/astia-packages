@@ -2,6 +2,7 @@ name: diffutils
 version: "3.12"
 summary: "GNU diffutils: compare files line by line"
 license: GPL-3.0-or-later
+architectures: [x86_64, aarch64]
 binary: bin/diff
 upstream:
   kind: listing

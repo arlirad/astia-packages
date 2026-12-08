@@ -1,6 +1,7 @@
 name: zstd
 summary: "zstd: fast lossless compression"
 license: BSD-3-Clause
+architectures: [x86_64, aarch64]
 binary: bin/zstd
 upstream:
   kind: github-releases

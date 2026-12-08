@@ -2,6 +2,7 @@ name: xz
 version: "5.8.4"
 summary: "XZ Utils: xz compression"
 license: 0BSD
+architectures: [x86_64, aarch64]
 binary: bin/xz
 upstream:
   kind: listing
