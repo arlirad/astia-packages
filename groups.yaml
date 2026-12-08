@@ -10,6 +10,7 @@ groups:
     - daemond
     - ld
     - libc
+    - libstdc++
     - coreutils
     - sysutils
     - netctl
