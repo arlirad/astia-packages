@@ -6,5 +6,6 @@ static: true
 upstream:
   kind: vendored
   path: recipes/libstdc++
+library: lib/libstdc++.so.6
 depends:
   - libc
