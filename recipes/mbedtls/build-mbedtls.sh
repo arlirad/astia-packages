@@ -22,7 +22,22 @@ sysroot=${ASTIA_SYSROOT:-$build/sysroot}
 install=${MBEDTLS_INSTALL:-$sysroot}
 cache=${ASTIA_USERSPACE_CACHE:-$root/build/userspace/cache}
 clang=${CLANG:-clang}
-target=${ASTIA_TARGET:-x86_64-unknown-elf}
+arch=${ASTIA_ARCH:-x86_64}
+case "$arch" in
+    x86_64)
+        target=${ASTIA_TARGET:-x86_64-unknown-elf}
+        arch_flags=-mno-red-zone
+        builtins_glob=libclang_rt.builtins-x86_64.a
+        link_flags=
+        ;;
+    aarch64)
+        target=${ASTIA_TARGET:-aarch64-unknown-elf}
+        arch_flags="-mno-outline-atomics -mstrict-align"
+        builtins_glob=libclang_rt.builtins-aarch64.a
+        link_flags=-fuse-ld=lld
+        ;;
+    *) echo "mbedtls: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
+esac
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
 tarball=$cache/mbedtls-$version.tar.bz2
 
@@ -122,11 +137,18 @@ awk '
 mv -f "$build/mbedtls_config.h" "$source/include/mbedtls/mbedtls_config.h"
 
 resource_dir=$("$clang" --target="$target" -print-resource-dir)
-builtins=$resource_dir/lib/linux/libclang_rt.builtins-x86_64.a
+builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit 2>/dev/null || true)
+if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
+    builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ]; then
+    echo "mbedtls: compiler builtins not found" >&2
+    exit 1
+fi
 cat > "$build/cc" <<EOF
 #!/bin/sh
-exec $clang --target=$target -ffreestanding -fno-builtin -fno-stack-protector \\
-    -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc \\
+exec $clang $link_flags --target=$target -ffreestanding -fno-builtin -fno-stack-protector \\
+    -fno-asynchronous-unwind-tables $arch_flags -nostdinc \\
     -isystem "$resource_dir/include" -isystem "$root/../common/overlay" -isystem "$sysroot/lib/include" "\$@"
 EOF
 chmod +x "$build/cc"
