@@ -31,12 +31,21 @@ build=$WORK/build
 rm -rf "$build"
 mkdir -p "$build"
 
+# The Astia libc has no timezone global; Info-ZIP only uses it to adjust
+# DOS timestamps, and the system zone is UTC, so provide a zero-valued one.
+cat >"$build/unzip-prelude.h" <<'PRELUDE'
+#include <time.h>
+static time_t astia_timezone;
+#define timezone astia_timezone
+PRELUDE
+
 cat >"$build/astia-cc" <<WRAP
 #!/bin/sh
 exec $clang --target=$target -D_POSIX_C_SOURCE=200809L -ffreestanding \
 -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables \
--mno-red-zone -nostdinc -isystem "$resource_dir/include" \
--isystem "$sysroot/lib/include" -L"$sysroot/lib" "\$@"
+-mno-red-zone -nostdinc -include "$build/unzip-prelude.h" \
+-isystem "$resource_dir/include" -isystem "$sysroot/lib/include" \
+-L"$sysroot/lib" "\$@"
 WRAP
 chmod +x "$build/astia-cc"
 
