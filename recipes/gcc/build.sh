@@ -185,6 +185,18 @@ fi
 make -j"$jobs" all-target-libstdc++-v3 CFLAGS_FOR_TARGET="-fPIC" CXXFLAGS_FOR_TARGET="-fPIC"
 make install-gcc install-target-libgcc install-target-libstdc++-v3
 
+# With --enable-shared the unwinder lives in libgcc_eh.a and libgcc.a has no
+# _Unwind_*; fold it back in so static links and the stage-2 host tools work.
+installed_gcc_dir=$s1/lib/gcc/$target/$VERSION
+if [ -f "$installed_gcc_dir/libgcc_eh.a" ]; then
+    eh_dir=$WORK/libgcc-eh
+    rm -rf "$eh_dir"
+    mkdir -p "$eh_dir"
+    (cd "$eh_dir" && ar x "$installed_gcc_dir/libgcc_eh.a")
+    ar rs "$installed_gcc_dir/libgcc.a" "$eh_dir"/*.o
+    ranlib "$installed_gcc_dir/libgcc.a"
+fi
+
 s1_gcc=$s1/bin/$target-gcc
 s1_gxx=$s1/bin/$target-g++
 
