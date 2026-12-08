@@ -227,6 +227,12 @@ if ! nm -D "$libgcc_shared" | grep -q '_Unwind_RaiseException'; then
     exit 1
 fi
 
+# install-target-libgcc installed the driver-built library, whose version
+# script dropped the unwinder exports.  Replace it so the stage-2 host tools
+# link against the working one.
+cp "$libgcc_shared" "$s1/$target/lib/libgcc_s.so.1"
+cp "$libgcc_shared" "$s1/$target/lib/libgcc_s.so"
+
 shared_stdcpp=$WORK/libstdc++.so.6
 shared_extra=
 [ -f "$sysroot/lib/libm.so" ] && shared_extra="$sysroot/lib/libm.so"
