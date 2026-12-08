@@ -1,6 +1,7 @@
 name: init
 summary: "Astia PID 1"
 license: MIT
+architectures: [x86_64, aarch64]
 static: true
 binary: sbin/init
 upstream:

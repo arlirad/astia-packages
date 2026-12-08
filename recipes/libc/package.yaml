@@ -1,6 +1,7 @@
 name: libc
 summary: Astia C library with headers, shared and static library and startup object
 license: MIT
+architectures: [x86_64, aarch64]
 library: lib/libc.so
 upstream:
   git: https://github.com/arlirad/astialibc.git

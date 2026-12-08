@@ -151,6 +151,7 @@ def load_recipe(name):
 
     recipe = expand(yaml.safe_load(path.read_text()), os.environ)
     recipe["directory"] = path.parent
+    recipe.setdefault("architectures", ["x86_64"])
 
     return recipe
 
@@ -381,6 +382,11 @@ def build(name, config, force=False):
     recipe = load_recipe(name)
     repo = ROOT
     arch = config["arch"]
+
+    if arch not in recipe["architectures"]:
+        print(f"repo: {name} does not support {arch}; skipping")
+        return None
+
     index = load_index_repo(repo, arch)
     upstream, version, present = newest(recipe, index, config)
 
@@ -423,6 +429,7 @@ def build(name, config, force=False):
             "ASTIA_ROOT": config["astia"]["root"],
             "ASTIA_SYSROOT": config["astia"]["sysroot"],
             "ASTIA_CRT0": config["astia"]["crt0"],
+            "ASTIA_ARCH": arch,
             "CLANG": os.environ.get("CLANG", "clang"),
         })
 
@@ -615,6 +622,8 @@ def main():
     parser.add_argument("--verify", metavar="NAME")
     parser.add_argument("--publish", metavar="NAME")
     parser.add_argument("--force", action="store_true")
+    parser.add_argument("--arch", metavar="ARCH",
+                        help="target architecture (overrides upstreams.yaml)")
     parser.add_argument("--prune", action="store_true",
                         help="keep only the newest --keep versions per package")
     parser.add_argument("--keep", type=int, default=8)
@@ -622,6 +631,9 @@ def main():
     arguments = parser.parse_args()
 
     config = load_config()
+
+    if arguments.arch:
+        config["arch"] = arguments.arch
 
     if arguments.plan:
         plan(config)

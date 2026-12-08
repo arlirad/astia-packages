@@ -1,6 +1,7 @@
 name: kernel
 summary: "Astia kernel image"
 license: MIT
+architectures: [x86_64, aarch64]
 binary: boot/astiakrn
 static: true
 upstream:

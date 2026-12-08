@@ -11,6 +11,7 @@ jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
 
 sysroot=$WORK/sysroot
 
-ASTIA_CROSS_BUILD=$WORK/cross ASTIA_SYSROOT=$sysroot CLANG="$clang" JOBS="$jobs" \
+ASTIA_ARCH=${ASTIA_ARCH:-x86_64} ASTIA_CROSS_BUILD=$WORK/cross \
+    ASTIA_SYSROOT=$sysroot CLANG="$clang" JOBS="$jobs" \
     sh "$SOURCE/build.sh"
 
