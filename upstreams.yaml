@@ -35,6 +35,7 @@ recipes:
   - mbedtls
   - nano
   - htop
+  - jq
   - patch
   - pkg
   - sed
