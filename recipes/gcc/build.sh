@@ -140,7 +140,8 @@ old = ('x86_64-*-elf* | x86_64-*-rtems*)\n'
        '\ttmake_file="$tmake_file i386/t-crtstuff t-crtstuff-pic t-libgcc-pic"\n')
 new = ('x86_64-*-elf* | x86_64-*-rtems*)\n'
        '\ttmake_file="$tmake_file i386/t-crtstuff t-crtstuff-pic t-libgcc-pic '
-       't-slibgcc t-slibgcc-gld t-slibgcc-elf-ver"\n')
+       't-slibgcc t-slibgcc-gld t-slibgcc-elf-ver"\n'
+       '\textra_parts="crtbegin.o crtend.o crtbeginS.o crtendS.o"\n')
 if old not in text:
     raise SystemExit("libgcc config.host: x86_64 elf case not found")
 path.write_text(text.replace(old, new, 1))
@@ -196,18 +197,34 @@ grep -vE '^[[:space:]]*#(#| |$)' "$SOURCE/libstdc++-v3/config/abi/pre/gnu.ver" |
     cpp -P -I "$cpp_include/$target" -I "$cpp_include" \
         -include "$cpp_include/$target/bits/c++config.h" - > "$symbols_map"
 
-libgcc_shared=$(find "$s1_build/$target/libgcc" -maxdepth 1 \
-    -name 'libgcc_s.so.1' -print -quit)
-[ -n "$libgcc_shared" ] ||
-    libgcc_shared=$(find "$s1_build" -name 'libgcc_s.so.1' -print -quit)
+libgcc_dir=$s1_build/$target/libgcc
 crtbegin_s=$(find "$s1_build" -name 'crtbeginS.o' -print -quit)
 crtend_s=$(find "$s1_build" -name 'crtendS.o' -print -quit)
-for file in "$libgcc_shared" "$crtbegin_s" "$crtend_s"; do
+for file in "$crtbegin_s" "$crtend_s"; do
     if [ ! -f "$file" ]; then
         echo "gcc: missing $file for the shared C++ runtime" >&2
         exit 1
     fi
 done
+
+# The libgcc driver adds the LTO plugin and a few flags that make the
+# version script drop every exported symbol on this target, so link
+# libgcc_s.so.1 directly from the same objects and map.
+libgcc_shared=$WORK/libgcc_s.so.1
+libgcc_objects=$(make -s -C "$libgcc_dir" \
+    --eval='print-objs: ; @echo $(libgcc-s-objects)' print-objs |
+    tr ' ' '\n' | awk '!seen[$0]++' | tr '\n' ' ')
+[ -n "$libgcc_objects" ] || {
+    echo "gcc: no shared libgcc objects" >&2
+    exit 1
+}
+(cd "$libgcc_dir" && sh -c "\"$ld_tool\" -shared -soname libgcc_s.so.1 \
+    -o \"$libgcc_shared\" --version-script=libgcc.map \
+    $libgcc_objects libgcc.a -lc --sysroot=\"$sysroot\" -L\"$sysroot/lib\"")
+if ! nm -D "$libgcc_shared" | grep -q '_Unwind_RaiseException'; then
+    echo "gcc: shared libgcc does not export the unwinder" >&2
+    exit 1
+fi
 
 shared_stdcpp=$WORK/libstdc++.so.6
 shared_extra=
