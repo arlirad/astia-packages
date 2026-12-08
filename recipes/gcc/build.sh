@@ -141,6 +141,23 @@ log "configuring stage 1"
     --disable-libvtv --disable-libsanitizer --disable-libstdcxx-pch \
     --without-zstd --disable-werror --enable-shared --disable-fixincludes
 fi
+
+# libtool's host_os case does not recognise a bare-metal ELF target, so it
+# leaves the SONAME and library name patterns empty even with --enable-shared
+# and a working dynamic linker.  Fill in the Linux conventions in the
+# generated script; the target has a real interpreter and libc.so.
+stage1_libtool=$s1_build/$target/libstdc++-v3/libtool
+if [ -f "$stage1_libtool" ]; then
+    sed -i \
+        -e 's|^version_type=.*|version_type=linux|' \
+        -e 's|^need_lib_prefix=.*|need_lib_prefix=no|' \
+        -e 's|^need_version=.*|need_version=no|' \
+        -e 's|^soname_spec=.*|soname_spec='"'"'${libname}${release}${shared_ext}$major'"'"'|' \
+        -e 's|^library_names_spec=.*|library_names_spec='"'"'${libname}${release}${shared_ext}$versuffix ${libname}${release}${shared_ext}$major $libname${shared_ext}'"'"'|' \
+        -e 's|^shlibpath_var=.*|shlibpath_var=LD_LIBRARY_PATH|' \
+        "$stage1_libtool"
+fi
+
 log "building stage 1"
 make -j"$jobs" all-gcc
 make -j"$jobs" all-target-libgcc CFLAGS_FOR_TARGET="-fPIC"
