@@ -1,0 +1,10 @@
+name: libstdc++
+summary: Shared C++ runtime (libstdc++.so.6 and libgcc_s.so.1)
+license: GPL-3.0-or-later WITH GCC-exception-3.1
+version: "16.2.0"
+static: true
+upstream:
+  kind: vendored
+  path: recipes/libstdc++
+depends:
+  - libc
