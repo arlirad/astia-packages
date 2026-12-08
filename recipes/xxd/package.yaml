@@ -2,6 +2,7 @@ name: xxd
 version: "9.1.1000"
 summary: "xxd: hex dump and reverse"
 license: Vim
+architectures: [x86_64, aarch64]
 binary: bin/xxd
 upstream:
   asset: 'https://github.com/vim/vim/archive/refs/tags/v{version}.tar.gz'
