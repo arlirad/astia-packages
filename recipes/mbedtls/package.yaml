@@ -2,6 +2,7 @@ name: mbedtls
 version: "3.6.4"
 summary: "Mbed TLS: TLS/PSA crypto library for Astia (shared and static)"
 license: Apache-2.0
+architectures: [x86_64, aarch64]
 library: lib/libmbedtls.so
 upstream:
   git: https://github.com/Mbed-TLS/mbedtls.git
