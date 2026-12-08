@@ -615,6 +615,9 @@ def main():
     parser.add_argument("--verify", metavar="NAME")
     parser.add_argument("--publish", metavar="NAME")
     parser.add_argument("--force", action="store_true")
+    parser.add_argument("--prune", action="store_true",
+                        help="keep only the newest --keep versions per package")
+    parser.add_argument("--keep", type=int, default=8)
     parser.add_argument("--dry-run", action="store_true")
     arguments = parser.parse_args()
 
@@ -630,6 +633,15 @@ def main():
 
     if arguments.publish:
         publish(arguments.publish, config, arguments.dry_run)
+        return
+
+    if arguments.prune:
+        command = [sys.executable, str(ROOT / "tools" / "prune.py"),
+                   "--repo", str(ROOT), "--arch", config["arch"],
+                   "--keep", str(arguments.keep), "--orphans"]
+        if not arguments.dry_run:
+            command.append("--apply")
+        run(command)
         return
 
     names = [arguments.build] if arguments.build else config["recipes"] if arguments.all else []

@@ -85,6 +85,7 @@ that names an unknown package.
 ```sh
 tools/prune.py --repo . --arch x86_64 --keep 8           # dry run
 tools/prune.py --repo . --arch x86_64 --keep 8 --apply   # delete + rebuild index
+tools/repo.py --prune --keep 8 --dry-run                  # same via the repo tool
 ```
 
 Only the newest N archives of each package stay in the working tree; the
