@@ -1,6 +1,7 @@
 name: sysutils
 summary: "Astia system utilities: dhcpcd, netctl, mount/umount and module tools"
 license: MIT
+architectures: [x86_64, aarch64]
 binary: bin/netctl
 upstream:
   git: https://github.com/arlirad/sysutils.git
