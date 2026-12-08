@@ -145,6 +145,16 @@ if [ -z "$libgcc_archive" ]; then
     exit 1
 fi
 
+# Export only the libstdc++ ABI.  The Astia linker's symbol table has a fixed
+# budget, and an unversioned link exports every internal template; the ABI
+# map keeps the dynamic symbol table at roughly half and stays plain (no
+# symbol versions, which the interpreter handles but unnecessary here).
+cpp_include=$s1/lib/include/c++/$VERSION
+symbols_map=$WORK/libstdc++.map
+grep -vE '^[[:space:]]*#(#| |$)' "$SOURCE/libstdc++-v3/config/abi/pre/gnu.ver" |
+    cpp -P -I "$cpp_include/$target" -I "$cpp_include" \
+        -include "$cpp_include/$target/bits/c++config.h" - > "$symbols_map"
+
 shared_stdcpp=$WORK/libstdc++.so.6
 shared_extra=
 [ -f "$sysroot/lib/libm.so" ] && shared_extra="$sysroot/lib/libm.so"
@@ -152,7 +162,8 @@ shared_extra=
     "$WORK/dso_handle.o" \
     --whole-archive "$s1/$target/lib/libstdc++.a" --no-whole-archive \
     "$libgcc_archive" \
-    "$sysroot/lib/libc.so" $shared_extra
+    "$sysroot/lib/libc.so" $shared_extra \
+    -Wl,--version-script="$symbols_map"
 
 PATH=$s1/bin:$PATH
 export PATH
