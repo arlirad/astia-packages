@@ -24,6 +24,7 @@ groups:
     - ncurses
     - curl
     - wget
+    - which
     - make
     - binutils
     - bc
@@ -36,9 +37,11 @@ groups:
     - patch
     - sed
     - tar
+    - tree
     - unzip
     - xxd
     - xz
+    - zip
     - zstd
 
   # Compiler and headers on top of the base system.
