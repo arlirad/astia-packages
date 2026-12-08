@@ -116,7 +116,7 @@ log "configuring stage 1"
     --disable-bootstrap --disable-multilib --disable-libssp \
     --disable-libquadmath --disable-libatomic --disable-libgomp \
     --disable-libvtv --disable-libsanitizer --disable-libstdcxx-pch \
-    --without-zstd --disable-werror --disable-shared --disable-fixincludes
+    --without-zstd --disable-werror --enable-shared --disable-fixincludes
 fi
 log "building stage 1"
 make -j"$jobs" all-gcc
@@ -231,7 +231,7 @@ CC_FOR_BUILD="$host_cc" CXX_FOR_BUILD="$host_cxx" \
     --disable-bootstrap --disable-multilib --disable-libssp \
     --disable-libquadmath --disable-libatomic --disable-libgomp \
     --disable-libvtv --disable-libsanitizer --disable-libstdcxx-pch \
-    --without-zstd --disable-werror --disable-shared --disable-fixincludes
+    --without-zstd --disable-werror --enable-shared --disable-fixincludes
 fi
 log "building stage 2 host tools"
 make -j"$jobs" all-gcc \
@@ -260,6 +260,22 @@ for extra in libgcc_eh.a libgcov.a; do
     fi
 done
 cp "$s1/$target/lib/libstdc++.a" "$STAGING/$target/lib/libstdc++.a"
+
+# Shared C++ runtime.  The driver links -lstdc++ dynamically when the DSO is
+# present; the interpreter resolves the SONAME from /lib at run time.
+shared_stdcpp=$(find "$s1/$target/lib" -maxdepth 1 -name 'libstdc++.so.6.*' -print -quit)
+if [ -z "$shared_stdcpp" ]; then
+    echo "gcc: shared libstdc++ was not built" >&2
+    exit 1
+fi
+cp -L "$shared_stdcpp" "$STAGING/lib/libstdc++.so.6"
+cp -L "$s1/$target/lib/libstdc++.so" "$STAGING/$target/lib/libstdc++.so"
+
+shared_libgcc=$(find "$s1" -name 'libgcc_s.so.1' -print -quit)
+if [ -n "$shared_libgcc" ]; then
+    cp -L "$shared_libgcc" "$STAGING/lib/libgcc_s.so.1"
+    cp -L "$(dirname "$shared_libgcc")/libgcc_s.so" "$STAGING/$target/lib/libgcc_s.so"
+fi
 
 # The Astia ld rejects an archive whose BFD symbol table grows past roughly
 # half a megabyte in this configuration.  Split libstdc++ into parts whose
