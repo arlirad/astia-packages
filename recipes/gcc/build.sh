@@ -174,16 +174,15 @@ fix_libtool_names
 # libraries, so the shared C++ runtime would link with undefined libc and
 # unwinder symbols.  Link them explicitly.
 libstdcxx_src_makefile=$s1_build/$target/libstdc++-v3/src/Makefile
-libgcc_shared=$(find "$s1_build/$target" -name 'libgcc_s.so.1' -print -quit)
-if [ -z "$libgcc_shared" ]; then
-    echo "gcc: shared libgcc was not built" >&2
-    exit 1
+libgcc_link=$(find "$s1_build/$target" -name 'libgcc_s.so.1' -print -quit)
+if [ -z "$libgcc_link" ]; then
+    libgcc_link=$s1_build/gcc/libgcc.a
 fi
 if ! grep -q '^libstdc___la_LIBADD = ' "$libstdcxx_src_makefile"; then
     echo "gcc: libstdc++ LIBADD variable not found" >&2
     exit 1
 fi
-sed -i "s|^libstdc___la_LIBADD = |libstdc___la_LIBADD = $libgcc_shared -lc |" \
+sed -i "s|^libstdc___la_LIBADD = |libstdc___la_LIBADD = $libgcc_link -lc |" \
     "$libstdcxx_src_makefile"
 
 make -j"$jobs" all-target-libstdc++-v3 CFLAGS_FOR_TARGET="-fPIC" CXXFLAGS_FOR_TARGET="-fPIC"
