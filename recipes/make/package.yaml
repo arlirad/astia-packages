@@ -1,6 +1,7 @@
 name: make
 summary: "GNU Make: build automation tool"
 license: GPL-3.0-or-later
+architectures: [x86_64, aarch64]
 binary: bin/make
 upstream:
   git: https://git.savannah.gnu.org/git/make.git

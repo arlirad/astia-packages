@@ -462,8 +462,12 @@ def build(name, config, force=False):
 
         entry = json.loads(run(command, text=True, stdout=subprocess.PIPE).stdout)
 
-        run([sys.executable, str(ROOT / "tools/make-index.py"),
-             "--repo", str(repo), "--arch", arch, "--name", "astia"])
+        index_command = [sys.executable, str(ROOT / "tools/make-index.py"),
+                         "--repo", str(repo), "--arch", arch, "--name", "astia"]
+        if arch != "x86_64":
+            # A bring-up architecture may publish only part of a group.
+            index_command.append("--allow-missing-groups")
+        run(index_command)
 
         print(f"repo: built {name} {version} ({entry['size']} bytes, {entry['sha256'][:12]}…)")
 

@@ -1,6 +1,7 @@
 name: grep
 summary: "grep: print lines matching a pattern"
 license: GPL-3.0-or-later
+architectures: [x86_64, aarch64]
 binary: bin/grep
 upstream:
   kind: listing

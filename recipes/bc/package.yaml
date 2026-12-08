@@ -2,6 +2,7 @@ name: bc
 version: "1.07.1"
 summary: "GNU bc: arbitrary precision calculator"
 license: GPL-3.0-or-later
+architectures: [x86_64, aarch64]
 binary: bin/bc
 upstream:
   kind: listing
