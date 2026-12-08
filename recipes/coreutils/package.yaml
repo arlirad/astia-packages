@@ -1,6 +1,7 @@
 name: coreutils
 summary: "The Astia core utilities"
 license: MIT
+architectures: [x86_64, aarch64]
 binary: bin/ls
 upstream:
   git: https://github.com/arlirad/coreutils.git
