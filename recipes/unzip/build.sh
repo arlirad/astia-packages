@@ -35,8 +35,10 @@ mkdir -p "$build"
 # DOS timestamps, and the system zone is UTC, so provide a zero-valued one.
 cat >"$build/unzip-prelude.h" <<'PRELUDE'
 #include <time.h>
+#include <utime.h>
 static time_t astia_timezone;
 #define timezone astia_timezone
+#define utime(path, buf) utime(path, (const struct utimbuf *)(buf))
 PRELUDE
 
 cat >"$build/astia-cc" <<WRAP
@@ -52,7 +54,7 @@ chmod +x "$build/astia-cc"
 cd "$source"
 make -j"$jobs" -f unix/Makefile unzip \
     CC="$build/astia-cc" LD="$build/astia-cc" \
-    CFLAGS="-O2 -DSYSV -DMODERN" \
+    CFLAGS="-O2 -DSYSV -DMODERN -DNO_LCHMOD" \
     LFLAGS1="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start \
 -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib" \
     LF2="$crt0 $sysroot/lib/libc.so $builtins -Wl,--no-as-needed -s"
