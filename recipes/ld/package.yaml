@@ -1,6 +1,7 @@
 name: ld
 summary: "Astia userspace ELF interpreter (ld.astia.so)"
 license: MIT
+architectures: [x86_64, aarch64]
 library: lib/ld.astia.so
 upstream:
   git: https://github.com/arlirad/astiadl.git
