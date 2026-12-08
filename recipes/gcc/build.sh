@@ -149,7 +149,7 @@ fi
 # budget, and an unversioned link exports every internal template; the ABI
 # map keeps the dynamic symbol table at roughly half and stays plain (no
 # symbol versions, which the interpreter handles but unnecessary here).
-cpp_include=$s1/lib/include/c++/$VERSION
+cpp_include=$s1/$target/include/c++/$VERSION
 symbols_map=$WORK/libstdc++.map
 grep -vE '^[[:space:]]*#(#| |$)' "$SOURCE/libstdc++-v3/config/abi/pre/gnu.ver" |
     cpp -P -I "$cpp_include/$target" -I "$cpp_include" \
