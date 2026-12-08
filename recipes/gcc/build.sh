@@ -122,6 +122,28 @@ path.write_text(text)
 PY
 
 # ---------------------------------------------------------------------------
+# libgcc treats a bare-metal ELF target as static-only.  Astia has a real
+# dynamic linker, so add the shared libgcc fragments.  That builds
+# libgcc_s.so.1 with the version script that exports _Unwind_*, which the C++
+# runtime and executables share for unwinding.
+# ---------------------------------------------------------------------------
+python3 - "$SOURCE/libgcc/config.host" <<'PY'
+import pathlib
+import sys
+
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+old = ('x86_64-*-elf* | x86_64-*-rtems*)\n'
+       '\ttmake_file="$tmake_file i386/t-crtstuff t-crtstuff-pic t-libgcc-pic"\n')
+new = ('x86_64-*-elf* | x86_64-*-rtems*)\n'
+       '\ttmake_file="$tmake_file i386/t-crtstuff t-crtstuff-pic t-libgcc-pic '
+       't-slibgcc t-slibgcc-gld t-slibgcc-elf-ver"\n')
+if old not in text:
+    raise SystemExit("libgcc config.host: x86_64 elf case not found")
+path.write_text(text.replace(old, new, 1))
+PY
+
+# ---------------------------------------------------------------------------
 # Stage 1: Linux-hosted cross GCC with C, C++ and libstdc++.
 # ---------------------------------------------------------------------------
 s1=$WORK/stage1
@@ -174,9 +196,13 @@ fix_libtool_names
 # libraries, so the shared C++ runtime would link with undefined libc and
 # unwinder symbols.  Link them explicitly.
 libstdcxx_src_makefile=$s1_build/$target/libstdc++-v3/src/Makefile
-libgcc_link=$(find "$s1_build/$target" -name 'libgcc_s.so.1' -print -quit)
+libgcc_link=$(find "$s1_build" -name 'libgcc_s.so.1' -print -quit)
 if [ -z "$libgcc_link" ]; then
-    libgcc_link=$s1_build/gcc/libgcc.a
+    libgcc_link=$(find "$s1_build" -name 'libgcc.a' -print -quit)
+fi
+if [ -z "$libgcc_link" ]; then
+    echo "gcc: no libgcc to link into the C++ runtime" >&2
+    exit 1
 fi
 if ! grep -q '^libstdc___la_LIBADD = ' "$libstdcxx_src_makefile"; then
     echo "gcc: libstdc++ LIBADD variable not found" >&2
@@ -184,8 +210,10 @@ if ! grep -q '^libstdc___la_LIBADD = ' "$libstdcxx_src_makefile"; then
 fi
 sed -i "s|^libstdc___la_LIBADD = |libstdc___la_LIBADD = $libgcc_link -lc |" \
     "$libstdcxx_src_makefile"
+grep '^libstdc___la_LIBADD' "$libstdcxx_src_makefile" | head -1
 
-make -j"$jobs" all-target-libstdc++-v3 CFLAGS_FOR_TARGET="-fPIC" CXXFLAGS_FOR_TARGET="-fPIC"
+make -j"$jobs" all-target-libstdc++-v3 CFLAGS_FOR_TARGET="-fPIC" CXXFLAGS_FOR_TARGET="-fPIC" \
+    2>&1 | tee "${TMPDIR:-/tmp}/gcc-libstdcxx-link.log"
 make install-gcc install-target-libgcc install-target-libstdc++-v3
 
 s1_gcc=$s1/bin/$target-gcc
