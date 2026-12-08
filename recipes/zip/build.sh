@@ -1,0 +1,64 @@
+#!/bin/sh
+# Cross-build Info-ZIP zip for Astia against the libc package.
+set -eu
+
+: "${SOURCE:?}" "${WORK:?}" "${PREFIX:?}"
+
+source=$(CDPATH= cd -- "$SOURCE" && pwd)
+sysroot=${PREFIX:?}
+crt0=$sysroot/lib/crt0.o
+target=${ASTIA_TARGET:-x86_64-unknown-elf}
+clang=${CLANG:-clang}
+jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
+
+[ -f "$source/unix/Makefile" ] || {
+    echo "zip: unix/Makefile missing" >&2
+    exit 1
+}
+[ -f "$crt0" ] || {
+    echo "zip: Astia startup object missing: $crt0" >&2
+    exit 1
+}
+
+resource_dir=$("$clang" --target="$target" -print-resource-dir)
+builtins=$(find "$resource_dir" -name "libclang_rt.builtins-x86_64.a" -print -quit)
+[ -n "$builtins" ] || {
+    echo "zip: clang compiler builtins not found" >&2
+    exit 1
+}
+
+build=$WORK/build
+rm -rf "$build"
+mkdir -p "$build"
+
+# The Astia libc has no timezone global; zip uses it for DOS timestamps and
+# the system zone is UTC, so a zero-valued definition is correct here.
+cat >"$build/zip-prelude.h" <<'PRELUDE'
+#include <time.h>
+static time_t astia_timezone;
+#define timezone astia_timezone
+PRELUDE
+
+cat >"$build/astia-cc" <<WRAP
+#!/bin/sh
+exec $clang --target=$target -D_POSIX_C_SOURCE=200809L -ffreestanding \
+-fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables \
+-mno-red-zone -nostdinc -include "$build/zip-prelude.h" \
+-isystem "$resource_dir/include" -isystem "$sysroot/lib/include" \
+-L"$sysroot/lib" "\$@"
+WRAP
+chmod +x "$build/astia-cc"
+
+cd "$source"
+make -j"$jobs" -f unix/Makefile zip \
+    CC="$build/astia-cc" LD="$build/astia-cc" \
+    CFLAGS="-O2 -DSYSV -DMODERN" \
+    LFLAGS1="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start \
+-Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib" \
+    LFLAGS2="$crt0 $sysroot/lib/libc.so $builtins -Wl,--no-as-needed -s"
+
+test -x "$source/zip" || {
+    echo "zip: build did not produce zip" >&2
+    exit 1
+}
+cp "$source/zip" "$WORK/zip"

@@ -1,0 +1,18 @@
+name: which
+summary: "which: locate a command in PATH"
+license: GPL-3.0-or-later
+version: "2.21"
+binary: bin/which
+upstream:
+  kind: release
+  asset: https://ftp.gnu.org/gnu/which/which-2.21.tar.gz
+build_requires:
+  - libc
+depends:
+  - libc
+install:
+  - from: which
+    to: bin/which
+    mode: "0755"
+verify:
+  - bin/which

@@ -5,40 +5,54 @@ set -eu
 : "${SOURCE:?}" "${WORK:?}" "${PREFIX:?}"
 
 source=$(CDPATH= cd -- "$SOURCE" && pwd)
-build=$WORK/build
-out=$build/out
-sysroot=$PREFIX
-clang=${CLANG:-clang}
+sysroot=${PREFIX:?}
+crt0=$sysroot/lib/crt0.o
 target=${ASTIA_TARGET:-x86_64-unknown-elf}
+clang=${CLANG:-clang}
+jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
 
-log() { echo "tree: $*"; }
+[ -f "$source/Makefile" ] || {
+    echo "tree: Makefile missing" >&2
+    exit 1
+}
+[ -f "$crt0" ] || {
+    echo "tree: Astia startup object missing: $crt0" >&2
+    exit 1
+}
 
 resource_dir=$("$clang" --target="$target" -print-resource-dir)
 builtins=$(find "$resource_dir" -name "libclang_rt.builtins-x86_64.a" -print -quit)
-[ -n "$builtins" ] || { echo "clang builtins archive missing" >&2; exit 1; }
+[ -n "$builtins" ] || {
+    echo "tree: clang compiler builtins not found" >&2
+    exit 1
+}
 
+build=$WORK/build
 rm -rf "$build"
-mkdir -p "$build/out/bin"
+mkdir -p "$build"
 
 cat >"$build/astia-cc" <<WRAP
 #!/bin/sh
-exec $clang --target=$target -ffreestanding -fno-builtin -fPIE \
--fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone \
--nostdinc -isystem "$resource_dir/include" -isystem "$sysroot/lib/include" \
--L"$sysroot/lib" "\$@"
+exec $clang --target=$target -D_POSIX_C_SOURCE=200809L -ffreestanding \
+-fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables \
+-mno-red-zone -nostdinc -isystem "$resource_dir/include" \
+-isystem "$sysroot/lib/include" -L"$sysroot/lib" "\$@"
 WRAP
 chmod +x "$build/astia-cc"
 
-mkdir -p "$build/obj"
-for file in "$source"/*.c; do
-    object=$build/obj/$(basename "$file" .c).o
-    "$build/astia-cc" -O2 -D_LARGEFILE64_SOURCE -I"$source" -c "$file" -o "$object"
-done
+cd "$source"
+# The link rule puts LDFLAGS before the objects; move them after so the
+# startup object and libc resolve the objects' references.
+sed -i 's|^	\$(CC) \$(LDFLAGS) -o \$(TREE_DEST) \$(OBJS)$|	$(CC) -o $(TREE_DEST) $(OBJS) $(LDFLAGS)|' Makefile
 
-"$build/astia-cc" -O2 -nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start \
-    -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,"$sysroot/lib" \
-    -o "$out/bin/tree" "$build/obj"/*.o \
-    "$sysroot/lib/crt0.o" "$sysroot/lib/libc.so" "$builtins"
+make -j"$jobs" tree CC="$build/astia-cc" \
+    CFLAGS="-O2" \
+    LDFLAGS="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start \
+-Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib \
+$crt0 $sysroot/lib/libc.so $builtins -Wl,--no-as-needed -s"
 
-test -x "$out/bin/tree" || { echo "tree binary missing" >&2; exit 1; }
-log "built $(du -h "$out/bin/tree" | cut -f1) tree"
+test -x "$source/tree" || {
+    echo "tree: build did not produce tree" >&2
+    exit 1
+}
+cp "$source/tree" "$WORK/tree"
