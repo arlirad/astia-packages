@@ -71,13 +71,20 @@ CONFIG_SITE="$build/config.site" \
     --with-oniguruma=builtin \
     CC="$CC" CFLAGS="$CFLAGS" LDFLAGS="$LDFLAGS" LIBS="$LIBS"
 
-# The oniguruma sub-configure is run by AC_CONFIG_SUBDIRS and does not always
-# inherit --disable-shared; keep it static as well.
-for libtool in modules/oniguruma/libtool; do
-    if [ -f "$libtool" ]; then
-        sed -i 's/^build_libtool_libs=yes/build_libtool_libs=no/' "$libtool"
-    fi
+# libtool rejects the Astia startup object in a library link, and the
+# oniguruma sub-configure inherits the runtime LIBS only for its own probes.
+# Keep the libraries static and give the startup objects to the jq program.
+oniguruma=$build/vendor/oniguruma
+[ -d "$oniguruma" ] || oniguruma=$build/modules/oniguruma
+if [ -f "$oniguruma/libtool" ]; then
+    sed -i 's/^build_libtool_libs=yes/build_libtool_libs=no/' "$oniguruma/libtool"
+fi
+for makefile in "$oniguruma/Makefile" "$oniguruma/src/Makefile"; do
+    [ -f "$makefile" ] || continue
+    sed -i 's|^LIBS = .*|LIBS = |' "$makefile"
 done
+sed -i 's|^LIBS = .*|LIBS = |' Makefile
+sed -i "s|^jq_LDADD = .*|jq_LDADD = libjq.la -lm $crt0 $builtins -Wl,--no-as-needed $sysroot/lib/libc.so|" Makefile
 
 make -j"$jobs"
 
