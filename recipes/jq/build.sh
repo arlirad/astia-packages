@@ -37,7 +37,7 @@ mkdir -p "$build"
 
 cat >"$build/astia-cc" <<EOF
 #!/bin/sh
-exec $clang --target=$target -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin \
+exec $clang --target=$target -D_POSIX_C_SOURCE=200809L -Disnormal=__builtin_isnormal -ffreestanding -fno-builtin \
 -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone \
 -nostdinc -isystem "$resource_dir/include" -isystem "$sysroot/lib/include" \
 -L"$sysroot/lib" "\$@"
