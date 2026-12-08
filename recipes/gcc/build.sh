@@ -196,10 +196,12 @@ grep -vE '^[[:space:]]*#(#| |$)' "$SOURCE/libstdc++-v3/config/abi/pre/gnu.ver" |
     cpp -P -I "$cpp_include/$target" -I "$cpp_include" \
         -include "$cpp_include/$target/bits/c++config.h" - > "$symbols_map"
 
-libgcc_dir=$s1_build/$target/libgcc
-libgcc_shared=$(find "$libgcc_dir" -maxdepth 2 -name 'libgcc_s.so.1' -print -quit)
-crtbegin_s=$libgcc_dir/crtbeginS.o
-crtend_s=$libgcc_dir/crtendS.o
+libgcc_shared=$(find "$s1_build/$target/libgcc" -maxdepth 1 \
+    -name 'libgcc_s.so.1' -print -quit)
+[ -n "$libgcc_shared" ] ||
+    libgcc_shared=$(find "$s1_build" -name 'libgcc_s.so.1' -print -quit)
+crtbegin_s=$(find "$s1_build" -name 'crtbeginS.o' -print -quit)
+crtend_s=$(find "$s1_build" -name 'crtendS.o' -print -quit)
 for file in "$libgcc_shared" "$crtbegin_s" "$crtend_s"; do
     if [ ! -f "$file" ]; then
         echo "gcc: missing $file for the shared C++ runtime" >&2
