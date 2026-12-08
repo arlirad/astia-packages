@@ -163,7 +163,7 @@ shared_extra=
     --whole-archive "$s1/$target/lib/libstdc++.a" --no-whole-archive \
     "$libgcc_archive" \
     "$sysroot/lib/libc.so" $shared_extra \
-    -Wl,--version-script="$symbols_map"
+    --version-script="$symbols_map"
 
 PATH=$s1/bin:$PATH
 export PATH
