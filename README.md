@@ -78,6 +78,19 @@ do.  Members must be packages published in this repository and a group may not
 share its name with one.  `make-index.py` fails instead of publishing a group
 that names an unknown package.
 
+## Pruning old versions
+
+`tools/prune.py` keeps a rolling window of versions per package:
+
+```sh
+tools/prune.py --repo . --arch x86_64 --keep 8           # dry run
+tools/prune.py --repo . --arch x86_64 --keep 8 --apply   # delete + rebuild index
+```
+
+Only the newest N archives of each package stay in the working tree; the
+index is regenerated from what remains.  `--orphans` also drops archives
+that no index entry references.  Run it after publishing (or from cron).
+
 ## Consuming it
 
 `/etc/pkg.yaml` on the machine:
