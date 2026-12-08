@@ -1,0 +1,18 @@
+name: unzip
+summary: "unzip: Info-ZIP extraction utility"
+license: Info-ZIP
+version: "6.0"
+binary: bin/unzip
+upstream:
+  kind: release
+  asset: https://downloads.sourceforge.net/infozip/unzip60.tar.gz
+build_requires:
+  - libc
+depends:
+  - libc
+install:
+  - from: unzip
+    to: bin/unzip
+    mode: "0755"
+verify:
+  - bin/unzip

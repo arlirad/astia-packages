@@ -1,0 +1,55 @@
+#!/bin/sh
+# Cross-build Info-ZIP unzip for Astia against the libc package.
+set -eu
+
+: "${SOURCE:?}" "${WORK:?}" "${PREFIX:?}"
+
+source=$(CDPATH= cd -- "$SOURCE" && pwd)
+sysroot=${PREFIX:?}
+crt0=$sysroot/lib/crt0.o
+target=${ASTIA_TARGET:-x86_64-unknown-elf}
+clang=${CLANG:-clang}
+jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
+
+[ -x "$source/unix/Makefile" ] || [ -f "$source/unix/Makefile" ] || {
+    echo "unzip: unix/Makefile missing" >&2
+    exit 1
+}
+[ -f "$crt0" ] || {
+    echo "unzip: Astia startup object missing: $crt0" >&2
+    exit 1
+}
+
+resource_dir=$("$clang" --target="$target" -print-resource-dir)
+builtins=$(find "$resource_dir" -name "libclang_rt.builtins-x86_64.a" -print -quit)
+[ -n "$builtins" ] || {
+    echo "unzip: clang compiler builtins not found" >&2
+    exit 1
+}
+
+build=$WORK/build
+rm -rf "$build"
+mkdir -p "$build"
+
+cat >"$build/astia-cc" <<WRAP
+#!/bin/sh
+exec $clang --target=$target -D_POSIX_C_SOURCE=200809L -ffreestanding \
+-fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables \
+-mno-red-zone -nostdinc -isystem "$resource_dir/include" \
+-isystem "$sysroot/lib/include" -L"$sysroot/lib" "\$@"
+WRAP
+chmod +x "$build/astia-cc"
+
+cd "$source"
+make -j"$jobs" -f unix/Makefile unzip \
+    CC="$build/astia-cc" LD="$build/astia-cc" \
+    CFLAGS="-O2" \
+    LFLAGS1="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start \
+-Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib" \
+    LF2="$crt0 $sysroot/lib/libc.so $builtins -Wl,--no-as-needed -s"
+
+test -x "$source/unzip" || {
+    echo "unzip: build did not produce unzip" >&2
+    exit 1
+}
+cp "$source/unzip" "$WORK/unzip"
