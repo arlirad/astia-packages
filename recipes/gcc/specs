@@ -1,2 +1,2 @@
 *self_spec:
-%{!ffreestanding:%{!fno-pie:%{!fno-PIE:-fPIE}}} -Wa,--noexecstack %{!c:%{!S:%{!E:-Wl,--allow-shlib-undefined %{!static:-shared-libgcc %{!static-pie:%{!r:%{!shared:%{!ffreestanding:-pie -Wl,--dynamic-linker=/lib/ld.astia.so}}}}}}}}
+%{!ffreestanding:%{!fno-pie:%{!fno-PIE:-fPIE}}} -Wa,--noexecstack %{!c:%{!S:%{!E:-Wl,--allow-shlib-undefined -Wl,--no-as-needed -lgcc_s %{!static:%{!static-pie:%{!r:%{!shared:%{!ffreestanding:-pie -Wl,--dynamic-linker=/lib/ld.astia.so}}}}}}}}

@@ -219,8 +219,9 @@ libgcc_objects=$(make -s -C "$libgcc_dir" \
     exit 1
 }
 (cd "$libgcc_dir" && sh -c "\"$ld_tool\" -shared -soname libgcc_s.so.1 \
-    -o \"$libgcc_shared\" --version-script=libgcc.map \
-    $libgcc_objects libgcc.a -lc --sysroot=\"$sysroot\" -L\"$sysroot/lib\"")
+    -o \"$libgcc_shared\" \"$crtbegin_s\" --version-script=libgcc.map \
+    $libgcc_objects libgcc.a -lc --sysroot=\"$sysroot\" \
+    -L\"$sysroot/lib\" \"$crtend_s\"")
 if ! nm -D "$libgcc_shared" | grep -q '_Unwind_RaiseException'; then
     echo "gcc: shared libgcc does not export the unwinder" >&2
     exit 1
