@@ -30,8 +30,12 @@ def read_manifest(path):
         return json.loads(tar.extractfile(member).read())
 
 
-def read_groups(repo, package_names):
-    """Load groups.yaml, failing when a member is not in this repository."""
+def read_groups(repo, package_names, allow_missing=False):
+    """Load groups.yaml, failing when a member is not in this repository.
+
+    A bring-up architecture may only have a subset of the packages published;
+    with allow_missing those members are skipped so the partial index still
+    carries every group that can be satisfied by this architecture."""
     path = os.path.join(repo, "groups.yaml")
     if not os.path.isfile(path):
         return {}
@@ -55,10 +59,13 @@ def read_groups(repo, package_names):
         for member in members:
             member = str(member)
             if member not in package_names:
+                if allow_missing:
+                    continue
                 fail(f"group {name} names unknown package {member}")
             if member not in seen:
                 seen.append(member)
-        groups[name] = sorted(seen)
+        if seen:
+            groups[name] = sorted(seen)
     return groups
 
 
@@ -68,6 +75,8 @@ def main():
     parser.add_argument("--arch", required=True)
     parser.add_argument("--name", default="astia")
     parser.add_argument("--channel", default="stable")
+    parser.add_argument("--allow-missing-groups", action="store_true",
+                        help="skip group members not published for this arch")
     args = parser.parse_args()
 
     directory = os.path.join(args.repo, args.arch)
@@ -95,7 +104,7 @@ def main():
         }
 
     stamp = int(os.environ.get("SOURCE_DATE_EPOCH", str(int(time.time()))))
-    groups = read_groups(args.repo, set(packages))
+    groups = read_groups(args.repo, set(packages), args.allow_missing_groups)
 
     index = {
         "schema": 2,

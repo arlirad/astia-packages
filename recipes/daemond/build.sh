@@ -13,4 +13,5 @@ ln -sfn "$PREFIX/lib/include" "$sysroot/include"
 ln -sfn "$PREFIX/lib/libc.so" "$sysroot/lib/libc.so"
 ln -sfn "$PREFIX/lib/libastia_libc.a" "$sysroot/lib/libastia_libc.a"
 
-ASTIA_SYSROOT=$sysroot ASTIA_CRT0=$PREFIX/lib/crt0.o sh "$SOURCE/build.sh"
+ASTIA_ARCH=${ASTIA_ARCH:-x86_64} ASTIA_SYSROOT=$sysroot \
+    ASTIA_CRT0=$PREFIX/lib/crt0.o sh "$SOURCE/build.sh"
