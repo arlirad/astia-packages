@@ -2,6 +2,7 @@ name: dash
 version: "0.5.12"
 summary: "dash: small POSIX-compliant shell"
 license: BSD-3-Clause
+architectures: [x86_64, aarch64]
 binary: bin/sh
 upstream:
   asset: 'http://gondor.apana.org.au/~herbert/dash/files/dash-{version}.tar.gz'

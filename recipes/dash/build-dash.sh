@@ -9,7 +9,25 @@ source=${SOURCE:?}
 sysroot=${ASTIA_SYSROOT:?}
 crt0=${ASTIA_CRT0:-$sysroot/lib/crt0.o}
 clang=${CLANG:-clang}
-target=${ASTIA_TARGET:-x86_64-unknown-elf}
+arch=${ASTIA_ARCH:-x86_64}
+case "$arch" in
+    x86_64)
+        target=${ASTIA_TARGET:-x86_64-unknown-elf}
+        arch_flags=-mno-red-zone
+        builtins_name=libclang_rt.builtins-x86_64.a
+        link_flags=
+        ;;
+    aarch64)
+        target=${ASTIA_TARGET:-aarch64-unknown-elf}
+        arch_flags="-mno-outline-atomics -mstrict-align"
+        builtins_name=libclang_rt.builtins-aarch64.a
+        link_flags=-fuse-ld=lld
+        ;;
+    *)
+        echo "dash: unknown ASTIA_ARCH '$arch'" >&2
+        exit 1
+        ;;
+esac
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
 
 source=$(CDPATH= cd -- "$source" && pwd)
@@ -24,7 +42,10 @@ if [ ! -f "$crt0" ]; then
 fi
 
 resource_dir=$("$clang" --target="$target" -print-resource-dir)
-builtins=$(find "$resource_dir" -name "libclang_rt.builtins-x86_64.a" -print -quit)
+builtins=$(find "$resource_dir" -name "$builtins_name" -print -quit 2>/dev/null || true)
+if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
+    builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
 if [ -z "$builtins" ]; then
     echo "dash: clang compiler builtins not found" >&2
     exit 1
@@ -34,12 +55,12 @@ mkdir -p "$build"
 
 # The libc has getopt() but neither <getopt.h> nor the BSD optreset flag.
 $clang --target="$target" -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin \
-    -fno-pie -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone \
+    -fno-pie -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags \
     -nostdinc -isystem "$resource_dir/include" -isystem "$root/../common/overlay" -isystem "$sysroot/lib/include" \
     -isystem "$root/compat" -c "$root/compat/optreset.c" \
     -o "$build/optreset.o"
 $clang --target="$target" -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin \
-    -fno-pie -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone \
+    -fno-pie -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags \
     -nostdinc -isystem "$resource_dir/include" -isystem "$root/../common/overlay" -isystem "$sysroot/lib/include" \
     -isystem "$root/compat" -c "$root/compat/dash_compat.c" \
     -o "$build/dash_compat.o"
@@ -62,7 +83,7 @@ case " \$* " in
   *" -E "*) prelude="" ;;
   *) prelude="-include $root/compat/prelude.h -include $config_compat_dir/sysroot/lib/include/limits.h" ;;
 esac
-exec $clang --target=$target -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem "$resource_dir/include" -isystem "$config_compat_dir/sysroot/lib/include" -isystem "$root/compat" \$prelude -L"$sysroot/lib" "\$@"
+exec $clang $link_flags --target=$target -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags -nostdinc -isystem "$resource_dir/include" -isystem "$config_compat_dir/sysroot/lib/include" -isystem "$root/compat" \$prelude -L"$sysroot/lib" "\$@"
 EOF
 chmod +x "$build/astia-cc"
 compiler_launcher=${TMPDIR:-/tmp}/astia-dash-cc-$(printf '%s' "$build" |
@@ -106,7 +127,7 @@ CONFIG_SITE="$build/config.site" \
     --bindir=/usr/bin \
     CC="$compiler_launcher" \
     CFLAGS='-O2' \
-    LDFLAGS="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib" \
+    LDFLAGS="$link_flags -nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib" \
     LIBS="$build/optreset.o $build/dash_compat.o $config_compat_dir/crt0.o $config_compat_dir/libclang_rt.builtins.a $sysroot/lib/libc.so"
 
 make -C "$build" -j "$jobs"
