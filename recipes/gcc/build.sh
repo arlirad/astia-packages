@@ -100,6 +100,53 @@ path.write_text(text)
 PY
 
 # ---------------------------------------------------------------------------
+# The generic ELF target still uses the legacy .ctors/.dtors tables, which
+# Astia's runtime never walks.  Use .init_array/.fini_array instead: crtbegin
+# then registers the executable's .eh_frame before main, which C++ exception
+# unwinding needs.
+# ---------------------------------------------------------------------------
+python3 - "$SOURCE/gcc/config/elfos.h" <<'PY'
+import pathlib
+import sys
+
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+marker = '#define FINI_SECTION_ASM_OP\t"\\t.section\\t.fini"\n'
+addition = marker + '''
+/* Astia runs .init_array/.fini_array from its crt0.  */
+#define HAVE_INITFINI_ARRAY_SUPPORT 1
+#include "initfini-array.h"
+'''
+if 'HAVE_INITFINI_ARRAY_SUPPORT 1' not in text:
+    if marker not in text:
+        raise SystemExit("elfos.h: FINI_SECTION_ASM_OP marker not found")
+    text = text.replace(marker, addition, 1)
+    path.write_text(text)
+PY
+
+# ---------------------------------------------------------------------------
+# libgcc treats a bare-metal ELF target as static-only.  Astia has a real
+# dynamic linker, so add the shared libgcc fragments: libgcc_s.so.1 with the
+# version script that exports _Unwind_*, shared by the C++ runtime and every
+# executable, so both see one unwinder and one FDE registry.
+# ---------------------------------------------------------------------------
+python3 - "$SOURCE/libgcc/config.host" <<'PY'
+import pathlib
+import sys
+
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+old = ('x86_64-*-elf* | x86_64-*-rtems*)\n'
+       '\ttmake_file="$tmake_file i386/t-crtstuff t-crtstuff-pic t-libgcc-pic"\n')
+new = ('x86_64-*-elf* | x86_64-*-rtems*)\n'
+       '\ttmake_file="$tmake_file i386/t-crtstuff t-crtstuff-pic t-libgcc-pic '
+       't-slibgcc t-slibgcc-gld t-slibgcc-elf-ver"\n')
+if old not in text:
+    raise SystemExit("libgcc config.host: x86_64 elf case not found")
+path.write_text(text.replace(old, new, 1))
+PY
+
+# ---------------------------------------------------------------------------
 # Stage 1: Linux-hosted cross GCC with C, C++ and libstdc++.
 # ---------------------------------------------------------------------------
 s1=$WORK/stage1
@@ -117,53 +164,59 @@ log "configuring stage 1"
     --disable-bootstrap --disable-multilib --disable-libssp \
     --disable-libquadmath --disable-libatomic --disable-libgomp \
     --disable-libvtv --disable-libsanitizer --disable-libstdcxx-pch \
-    --without-zstd --disable-werror --disable-shared --disable-fixincludes
+    --without-zstd --disable-werror --enable-shared --disable-fixincludes
 fi
 
 log "building stage 1"
 make -j"$jobs" all-gcc
 make -j"$jobs" all-target-libgcc CFLAGS_FOR_TARGET="-fPIC"
+
+# libstdc++'s libtool refuses to link a shared library for this target.  Keep
+# its build static (the archive is enough) and link the DSO ourselves below
+# with crtbeginS/crtendS and the shared unwinder.
+make -j"$jobs" configure-target-libstdc++-v3
+stage1_libtool=$s1_build/$target/libstdc++-v3/libtool
+sed -i 's/^build_libtool_libs=yes/build_libtool_libs=no/' "$stage1_libtool"
+if ! grep -q '^build_libtool_libs=no' "$stage1_libtool"; then
+    echo "gcc: could not force the static libstdc++ build" >&2
+    exit 1
+fi
 make -j"$jobs" all-target-libstdc++-v3 CFLAGS_FOR_TARGET="-fPIC" CXXFLAGS_FOR_TARGET="-fPIC"
 make install-gcc install-target-libgcc install-target-libstdc++-v3
 
 s1_gcc=$s1/bin/$target-gcc
 s1_gxx=$s1/bin/$target-g++
 
-# libstdc++ only builds a static archive for a bare-metal ELF target.  Astia
-# has a real dynamic linker and libc.so, so link the shared C++ runtime from
-# the static objects: PIC, self-contained, with libc as a NEEDED dependency.
-# __dso_handle normally comes from crtbeginS.o, which this target does not
-# build; the DSO only needs one for its own __cxa_atexit registrations.
-cat >"$WORK/dso_handle.c" <<'DSO_HANDLE'
-void* __dso_handle = &__dso_handle;
-DSO_HANDLE
-"$s1_gcc" -fPIC -c "$WORK/dso_handle.c" -o "$WORK/dso_handle.o"
-
-libgcc_archive=$(find "$s1" -name 'libgcc.a' -print -quit)
-if [ -z "$libgcc_archive" ]; then
-    echo "gcc: no libgcc archive for the shared C++ runtime" >&2
-    exit 1
-fi
-
 # Export only the libstdc++ ABI.  The Astia linker's symbol table has a fixed
 # budget, and an unversioned link exports every internal template; the ABI
-# map keeps the dynamic symbol table at roughly half and stays plain (no
-# symbol versions, which the interpreter handles but unnecessary here).
+# map keeps the dynamic symbol table at roughly half and stays plain.
 cpp_include=$s1/$target/include/c++/$VERSION
 symbols_map=$WORK/libstdc++.map
 grep -vE '^[[:space:]]*#(#| |$)' "$SOURCE/libstdc++-v3/config/abi/pre/gnu.ver" |
     cpp -P -I "$cpp_include/$target" -I "$cpp_include" \
         -include "$cpp_include/$target/bits/c++config.h" - > "$symbols_map"
 
+libgcc_dir=$s1_build/$target/libgcc
+libgcc_shared=$(find "$libgcc_dir" -maxdepth 2 -name 'libgcc_s.so.1' -print -quit)
+crtbegin_s=$libgcc_dir/crtbeginS.o
+crtend_s=$libgcc_dir/crtendS.o
+for file in "$libgcc_shared" "$crtbegin_s" "$crtend_s"; do
+    if [ ! -f "$file" ]; then
+        echo "gcc: missing $file for the shared C++ runtime" >&2
+        exit 1
+    fi
+done
+
 shared_stdcpp=$WORK/libstdc++.so.6
 shared_extra=
 [ -f "$sysroot/lib/libm.so" ] && shared_extra="$sysroot/lib/libm.so"
 "$ld_tool" -shared -soname libstdc++.so.6 -o "$shared_stdcpp" \
-    "$WORK/dso_handle.o" \
+    "$crtbegin_s" \
     --whole-archive "$s1/$target/lib/libstdc++.a" --no-whole-archive \
-    "$libgcc_archive" \
+    "$libgcc_shared" \
     "$sysroot/lib/libc.so" $shared_extra \
-    --version-script="$symbols_map"
+    --version-script="$symbols_map" \
+    "$crtend_s"
 
 PATH=$s1/bin:$PATH
 export PATH
@@ -270,7 +323,7 @@ CC_FOR_BUILD="$host_cc" CXX_FOR_BUILD="$host_cxx" \
     --disable-bootstrap --disable-multilib --disable-libssp \
     --disable-libquadmath --disable-libatomic --disable-libgomp \
     --disable-libvtv --disable-libsanitizer --disable-libstdcxx-pch \
-    --without-zstd --disable-werror --disable-shared --disable-fixincludes
+    --without-zstd --disable-werror --enable-shared --disable-fixincludes
 fi
 log "building stage 2 host tools"
 make -j"$jobs" all-gcc \
@@ -301,9 +354,12 @@ done
 cp "$s1/$target/lib/libstdc++.a" "$STAGING/$target/lib/libstdc++.a"
 
 # Shared C++ runtime.  The driver links -lstdc++ dynamically when the DSO is
-# present; the interpreter resolves the SONAME from /lib at run time.
+# present; the interpreter resolves the SONAME from /lib at run time.  The
+# shared unwinder is a runtime dependency of both the DSO and executables.
 cp "$shared_stdcpp" "$STAGING/lib/libstdc++.so.6"
 cp "$shared_stdcpp" "$STAGING/$target/lib/libstdc++.so"
+cp "$libgcc_shared" "$STAGING/lib/libgcc_s.so.1"
+cp "$libgcc_shared" "$STAGING/$target/lib/libgcc_s.so"
 
 # The Astia ld rejects an archive whose BFD symbol table grows past roughly
 # half a megabyte in this configuration.  Split libstdc++ into parts whose
