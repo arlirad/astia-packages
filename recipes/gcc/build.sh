@@ -96,51 +96,7 @@ if "*-*-elf*)" not in text:
     if anchor not in text:
         raise SystemExit("libstdc++ configure: target case anchor not found")
     text = text.replace(anchor, insertion, 1)
-
-# libtool treats a bare-metal ELF target as having no dynamic linker, which
-# switches libstdc++ to static-only.  Astia has a real interpreter and
-# libc.so, so give the target the Linux shared-library conventions.
-text = text.replace('test "$ld_shlibs" = no && can_build_shared=no',
-                    'test "$ld_shlibs" = no && test "$host_os" != elf && '
-                    'can_build_shared=no', 1)
-anchor = "*)\n  dynamic_linker=no\n  ;;\nesac"
-shared = ("elf*)\n"
-          "  version_type=linux\n"
-          "  need_lib_prefix=no\n"
-          "  need_version=no\n"
-          "  library_names_spec='${libname}${release}${shared_ext}$versuffix "
-          "${libname}${release}${shared_ext}$major $libname${shared_ext}'\n"
-          "  soname_spec='${libname}${release}${shared_ext}$major'\n"
-          "  shlibpath_var=LD_LIBRARY_PATH\n"
-          "  dynamic_linker=yes\n"
-          "  ;;\n"
-          "*)\n  dynamic_linker=no\n  ;;\nesac")
-if anchor not in text:
-    raise SystemExit("libstdc++ configure: libtool host_os anchor not found")
-text = text.replace(anchor, shared, 1)
 path.write_text(text)
-PY
-
-# ---------------------------------------------------------------------------
-# libgcc treats a bare-metal ELF target as static-only.  Astia has a real
-# dynamic linker, so add the shared libgcc fragments.  That builds
-# libgcc_s.so.1 with the version script that exports _Unwind_*, which the C++
-# runtime and executables share for unwinding.
-# ---------------------------------------------------------------------------
-python3 - "$SOURCE/libgcc/config.host" <<'PY'
-import pathlib
-import sys
-
-path = pathlib.Path(sys.argv[1])
-text = path.read_text()
-old = ('x86_64-*-elf* | x86_64-*-rtems*)\n'
-       '\ttmake_file="$tmake_file i386/t-crtstuff t-crtstuff-pic t-libgcc-pic"\n')
-new = ('x86_64-*-elf* | x86_64-*-rtems*)\n'
-       '\ttmake_file="$tmake_file i386/t-crtstuff t-crtstuff-pic t-libgcc-pic '
-       't-slibgcc t-slibgcc-gld t-slibgcc-elf-ver"\n')
-if old not in text:
-    raise SystemExit("libgcc config.host: x86_64 elf case not found")
-path.write_text(text.replace(old, new, 1))
 PY
 
 # ---------------------------------------------------------------------------
@@ -161,63 +117,43 @@ log "configuring stage 1"
     --disable-bootstrap --disable-multilib --disable-libssp \
     --disable-libquadmath --disable-libatomic --disable-libgomp \
     --disable-libvtv --disable-libsanitizer --disable-libstdcxx-pch \
-    --without-zstd --disable-werror --enable-shared --disable-fixincludes
+    --without-zstd --disable-werror --disable-shared --disable-fixincludes
 fi
-
-# libtool's host_os case does not recognise a bare-metal ELF target, so it
-# leaves the SONAME and library name patterns empty even with --enable-shared
-# and a working dynamic linker.  The target has a real interpreter and
-# libc.so, so fill in the Linux conventions in the generated script.  The
-# target library is configured during make, not by the top-level configure.
-stage1_libtool=$s1_build/$target/libstdc++-v3/libtool
-fix_libtool_names() {
-    test -f "$stage1_libtool" || return 0
-    sed -i \
-        -e 's|^version_type=.*|version_type=linux|' \
-        -e 's|^need_lib_prefix=.*|need_lib_prefix=no|' \
-        -e 's|^need_version=.*|need_version=no|' \
-        -e 's|^soname_spec=.*|soname_spec='"'"'${libname}${release}${shared_ext}$major'"'"'|' \
-        -e 's|^library_names_spec=.*|library_names_spec='"'"'${libname}${release}${shared_ext}$versuffix ${libname}${release}${shared_ext}$major $libname${shared_ext}'"'"'|' \
-        -e 's|^shlibpath_var=.*|shlibpath_var=LD_LIBRARY_PATH|' \
-        "$stage1_libtool"
-    if ! grep -q "^soname_spec='\${libname}" "$stage1_libtool"; then
-        echo "gcc: libtool SONAME pattern was not applied" >&2
-        exit 1
-    fi
-}
 
 log "building stage 1"
 make -j"$jobs" all-gcc
 make -j"$jobs" all-target-libgcc CFLAGS_FOR_TARGET="-fPIC"
-make -j"$jobs" configure-target-libstdc++-v3
-fix_libtool_names
-
-# The bare-metal libtool configuration drops the compiler's dependency
-# libraries, so the shared C++ runtime would link with undefined libc and
-# unwinder symbols.  Link them explicitly.
-libstdcxx_src_makefile=$s1_build/$target/libstdc++-v3/src/Makefile
-libgcc_link=$(find "$s1_build" -name 'libgcc_s.so.1' -print -quit)
-if [ -z "$libgcc_link" ]; then
-    libgcc_link=$(find "$s1_build" -name 'libgcc.a' -print -quit)
-fi
-if [ -z "$libgcc_link" ]; then
-    echo "gcc: no libgcc to link into the C++ runtime" >&2
-    exit 1
-fi
-if ! grep -q '^libstdc___la_LIBADD = ' "$libstdcxx_src_makefile"; then
-    echo "gcc: libstdc++ LIBADD variable not found" >&2
-    exit 1
-fi
-sed -i "s|^libstdc___la_LIBADD = |libstdc___la_LIBADD = $libgcc_link -lc |" \
-    "$libstdcxx_src_makefile"
-grep '^libstdc___la_LIBADD' "$libstdcxx_src_makefile" | head -1
-
-make -j"$jobs" all-target-libstdc++-v3 CFLAGS_FOR_TARGET="-fPIC" CXXFLAGS_FOR_TARGET="-fPIC" \
-    2>&1 | tee "${TMPDIR:-/tmp}/gcc-libstdcxx-link.log"
+make -j"$jobs" all-target-libstdc++-v3 CFLAGS_FOR_TARGET="-fPIC" CXXFLAGS_FOR_TARGET="-fPIC"
 make install-gcc install-target-libgcc install-target-libstdc++-v3
 
 s1_gcc=$s1/bin/$target-gcc
 s1_gxx=$s1/bin/$target-g++
+
+# libstdc++ only builds a static archive for a bare-metal ELF target.  Astia
+# has a real dynamic linker and libc.so, so link the shared C++ runtime from
+# the static objects: PIC, self-contained, with libc as a NEEDED dependency.
+# __dso_handle normally comes from crtbeginS.o, which this target does not
+# build; the DSO only needs one for its own __cxa_atexit registrations.
+cat >"$WORK/dso_handle.c" <<'DSO_HANDLE'
+void* __dso_handle = &__dso_handle;
+DSO_HANDLE
+"$s1_gcc" -fPIC -c "$WORK/dso_handle.c" -o "$WORK/dso_handle.o"
+
+libgcc_archive=$(find "$s1" -name 'libgcc.a' -print -quit)
+if [ -z "$libgcc_archive" ]; then
+    echo "gcc: no libgcc archive for the shared C++ runtime" >&2
+    exit 1
+fi
+
+shared_stdcpp=$WORK/libstdc++.so.6
+shared_extra=
+[ -f "$sysroot/lib/libm.so" ] && shared_extra="$sysroot/lib/libm.so"
+"$ld_tool" -shared -soname libstdc++.so.6 -o "$shared_stdcpp" \
+    "$WORK/dso_handle.o" \
+    --whole-archive "$s1/$target/lib/libstdc++.a" --no-whole-archive \
+    "$libgcc_archive" \
+    "$sysroot/lib/libc.so" $shared_extra
+
 PATH=$s1/bin:$PATH
 export PATH
 
@@ -323,7 +259,7 @@ CC_FOR_BUILD="$host_cc" CXX_FOR_BUILD="$host_cxx" \
     --disable-bootstrap --disable-multilib --disable-libssp \
     --disable-libquadmath --disable-libatomic --disable-libgomp \
     --disable-libvtv --disable-libsanitizer --disable-libstdcxx-pch \
-    --without-zstd --disable-werror --enable-shared --disable-fixincludes
+    --without-zstd --disable-werror --disable-shared --disable-fixincludes
 fi
 log "building stage 2 host tools"
 make -j"$jobs" all-gcc \
@@ -355,19 +291,8 @@ cp "$s1/$target/lib/libstdc++.a" "$STAGING/$target/lib/libstdc++.a"
 
 # Shared C++ runtime.  The driver links -lstdc++ dynamically when the DSO is
 # present; the interpreter resolves the SONAME from /lib at run time.
-shared_stdcpp=$(find "$s1/$target/lib" -maxdepth 1 -name 'libstdc++.so.6.*' -print -quit)
-if [ -z "$shared_stdcpp" ]; then
-    echo "gcc: shared libstdc++ was not built" >&2
-    exit 1
-fi
-cp -L "$shared_stdcpp" "$STAGING/lib/libstdc++.so.6"
-cp -L "$s1/$target/lib/libstdc++.so" "$STAGING/$target/lib/libstdc++.so"
-
-shared_libgcc=$(find "$s1" -name 'libgcc_s.so.1' -print -quit)
-if [ -n "$shared_libgcc" ]; then
-    cp -L "$shared_libgcc" "$STAGING/lib/libgcc_s.so.1"
-    cp -L "$(dirname "$shared_libgcc")/libgcc_s.so" "$STAGING/$target/lib/libgcc_s.so"
-fi
+cp "$shared_stdcpp" "$STAGING/lib/libstdc++.so.6"
+cp "$shared_stdcpp" "$STAGING/$target/lib/libstdc++.so"
 
 # The Astia ld rejects an archive whose BFD symbol table grows past roughly
 # half a megabyte in this configuration.  Split libstdc++ into parts whose
