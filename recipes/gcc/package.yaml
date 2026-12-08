@@ -1,7 +1,7 @@
 name: gcc
 summary: GNU Compiler Collection (C and C++ for Astia)
 license: GPL-3.0-or-later
-version: "16.2.1"
+version: "16.2.2"
 static: true
 upstream:
   kind: release

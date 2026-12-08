@@ -163,6 +163,7 @@ log "configuring stage 1"
     --target="$target" --prefix="$s1" \
     --with-sysroot="$sysroot" --with-build-sysroot="$sysroot" \
     --with-native-system-header-dir=/lib/include \
+    --libexecdir="$s1/lib" \
     --with-as="$as_tool" --with-ld="$ld_tool" \
     --enable-languages=c,c++ --enable-threads=posix \
     --disable-bootstrap --disable-multilib --disable-libssp \
@@ -355,7 +356,7 @@ CC="$s1_gcc" CXX="$s1_gxx" \
 CC_FOR_BUILD="$host_cc" CXX_FOR_BUILD="$host_cxx" \
 "$SOURCE/configure" \
     --build="$build_triple" --host="$target" --target="$target" \
-    --prefix=/ --with-build-sysroot="$sysroot" \
+    --prefix=/ --libexecdir=/lib --with-build-sysroot="$sysroot" \
     --with-native-system-header-dir=/lib/include \
     --with-gxx-include-dir=/lib/include/c++/$gcc_version \
     --with-build-time-tools="$build_tools" \
@@ -379,12 +380,12 @@ rm -rf "$STAGING"
 mkdir -p "$STAGING"
 cp -RL "$s2/bin" "$STAGING/bin"
 cp -RL "$s2/lib" "$STAGING/lib"
-cp -RL "$s2/libexec" "$STAGING/libexec"
+[ -d "$s2/libexec" ] && cp -RL "$s2/libexec" "$STAGING/libexec"
 [ -d "$s2/include" ] && cp -RL "$s2/include" "$STAGING/lib/"
 [ -d "$s2/share" ] && cp -RL "$s2/share" "$STAGING/share"
 
 gcc_version_dir=$STAGING/lib/gcc/$target/$gcc_version
-mkdir -p "$gcc_version_dir" "$STAGING/$target/lib" "$STAGING/lib/include"
+mkdir -p "$gcc_version_dir" "$STAGING/lib/include"
 
 cp "$s1/lib/gcc/$target/$gcc_version/libgcc.a" "$gcc_version_dir/libgcc.a"
 for extra in libgcc_eh.a libgcov.a; do
@@ -392,18 +393,21 @@ for extra in libgcc_eh.a libgcov.a; do
         cp "$s1/lib/gcc/$target/$gcc_version/$extra" "$gcc_version_dir/$extra"
     fi
 done
-cp "$s1/$target/lib/libstdc++.a" "$STAGING/$target/lib/libstdc++.a"
+
+# The target libraries live beside the compiler instead of a top-level
+# /x86_64-unknown-elf tree; the driver already searches this directory.
+cp "$s1/$target/lib/libstdc++.a" "$gcc_version_dir/libstdc++.a"
 
 # Link-time names only.  The runtime copies in /lib belong to the libstdc++
 # package (this package depends on it), so installing gcc and libstdc++
 # together never collides on the same files.
-cp "$shared_stdcpp" "$STAGING/$target/lib/libstdc++.so"
-cp "$libgcc_shared" "$STAGING/$target/lib/libgcc_s.so"
+cp "$shared_stdcpp" "$gcc_version_dir/libstdc++.so"
+cp "$libgcc_shared" "$gcc_version_dir/libgcc_s.so"
 
 # The Astia ld rejects an archive whose BFD symbol table grows past roughly
 # half a megabyte in this configuration.  Split libstdc++ into parts whose
 # tables stay well below that and name the aggregate with a GROUP script.
-python3 - "$STAGING/$target/lib/libstdc++.a" "$STAGING/$target/lib" "$target" <<'PYSPLIT'
+python3 - "$gcc_version_dir/libstdc++.a" "$gcc_version_dir" "$target" <<'PYSPLIT'
 import pathlib
 import subprocess
 import sys
@@ -476,19 +480,18 @@ fi
 
 # Astia defaults: position-independent executables with the Astia interpreter.
 cp "$recipe_dir/specs" "$gcc_version_dir/specs"
-cp "$recipe_dir/specs" "$STAGING/libexec/gcc/$target/$gcc_version/specs"
 
 # LTO is outside the supported package surface, and the LTO binaries and the
 # duplicated driver names would push the payload over the repository's
 # decompressed-stream limit.  The compiler and its C/C++ front ends stay.
 rm -f "$STAGING/bin/lto-dump" "$STAGING/bin/c++" \
       "$STAGING/bin/$target-c++" "$STAGING/bin/$target-gcc-$gcc_version" \
-      "$STAGING/libexec/gcc/$target/$gcc_version/lto1" \
-      "$STAGING/libexec/gcc/$target/$gcc_version/lto-wrapper"
+      "$STAGING/lib/gcc/$target/$gcc_version/lto1" \
+      "$STAGING/lib/gcc/$target/$gcc_version/lto-wrapper"
 rm -rf "$STAGING/lib/gcc/$target/$gcc_version/plugin"
 
 # The host tools are static and self-contained; stripping removes the symbol
 # tables the compiler does not need at run time.
-find "$STAGING/bin" "$STAGING/libexec" -type f -perm -u+x -exec strip --strip-unneeded {} + 2>/dev/null || true
+find "$STAGING/bin" "$STAGING/lib/gcc" -type f -perm -u+x -exec strip --strip-unneeded {} + 2>/dev/null || true
 
 log "staged $(du -sh "$STAGING" | cut -f1)"

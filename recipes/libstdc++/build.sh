@@ -16,15 +16,16 @@ tar xzf "$archive" -C "$WORK/gcc"
 
 # Older gcc packages carry the runtime under lib/, newer ones only keep the
 # link names in the target library directory.
-for pair in \
-    "libstdc++.so.6:x86_64-unknown-elf/lib/libstdc++.so" \
-    "libgcc_s.so.1:x86_64-unknown-elf/lib/libgcc_s.so"; do
+for pair in "libstdc++.so.6:libstdc++.so" "libgcc_s.so.1:libgcc_s.so"; do
     destination=${pair%%:*}
-    source=${pair#*:}
+    link=${pair#*:}
     if [ -f "$WORK/gcc/lib/$destination" ]; then
         cp "$WORK/gcc/lib/$destination" "$STAGING/lib/$destination"
-    elif [ -f "$WORK/gcc/$source" ]; then
-        cp "$WORK/gcc/$source" "$STAGING/lib/$destination"
+        continue
+    fi
+    source=$(find "$WORK/gcc" -name "$link" -print -quit)
+    if [ -n "$source" ]; then
+        cp "$source" "$STAGING/lib/$destination"
     else
         echo "libstdc++: $destination missing from the gcc package" >&2
         exit 1
