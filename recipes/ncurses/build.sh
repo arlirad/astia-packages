@@ -1,6 +1,6 @@
 #!/bin/sh
-# Build ncurses for Astia: wide-character library, separate terminfo
-# library, the terminal database and the standard tools.
+# Build ncurses for Astia: wide-character library, separate terminfo library,
+# the terminal database and the standard tools.
 set -eu
 
 ASTIA_SYSROOT=$PREFIX
@@ -53,30 +53,64 @@ mkdir -p "$obj"
 tic_path=$(command -v tic)
 infocmp_path=$(command -v infocmp)
 
+# Wide-character curses stores cells as cchar_t structs, which cannot be
+# compared with !=; the scroll-hints code does so anyway.  Use the helper the
+# rest of the file already uses.
+sed -i 's/pline->text\[j\] != nline->text\[j\]/!CharEq(pline->text[j], nline->text[j])/; s/pline->text\[k\] != nline->text\[k\]/!CharEq(pline->text[k], nline->text[k])/' \
+    "$SOURCE/ncurses/base/lib_pad.c"
+
 (
     cd "$obj"
     TIC="$tic_path" INFOCMP="$infocmp_path" "$SOURCE/configure" \
         --host="$target" --build=x86_64-pc-linux-gnu --prefix=/lib \
         --libdir=/lib --includedir=/lib/include --bindir=/bin \
-        --with-shared --without-debug --without-ada \
-        --without-cxx --without-cxx-binding --without-tests \
+        --without-shared --with-normal --without-debug --without-ada \
+        --without-cxx --without-cxx-binding --without-tests --without-manpages \
         --enable-widec --with-termlib --enable-pc-files \
         --with-pkg-config-libdir=/lib/pkgconfig \
         --with-terminfo-dirs=/lib/terminfo \
         --with-fallbacks=vt220,xterm,xterm-256color,screen,screen-256color,tmux-256color,linux,ansi,dumb \
         --without-dlsym --without-gpm \
         --disable-home-terminfo --disable-root-environ \
+        --disable-ext-colors \
         --with-tic-path="$tic_path" --with-infocmp-path="$infocmp_path" \
         CC="$cc" CFLAGS='-O2 -fPIC -ftls-model=initial-exec' \
-        LDFLAGS="-nostdlib $link_flags -Wl,-rpath-link,$ASTIA_SYSROOT/lib" \
-        LIBS="$ASTIA_CRT0 $ASTIA_SYSROOT/lib/libc.so $builtins -Wl,--no-as-needed"
+        LDFLAGS="-nostdlib -static -Wl,-no-pie" \
+        LIBS="$ASTIA_CRT0 $ASTIA_SYSROOT/lib/libastia_libc.a $builtins"
 )
 
 make -C "$obj" -j "$jobs"
 make -C "$obj" install DESTDIR="$STAGING"
 
+# The shared libraries are linked by hand: the ncurses build system only knows
+# how to do that for the system names it recognizes, and this target is bare
+# elf.  The wide library depends on the terminfo library.
+$clang $link_flags --target="$target" -nostdlib -Wl,-shared -Wl,-soname,libtinfo.so.6 \
+    -o "$STAGING/lib/libtinfo.so.6" \
+    -Wl,--whole-archive "$obj/lib/libtinfow.a" -Wl,--no-whole-archive \
+    -Wl,-Bdynamic "$ASTIA_SYSROOT/lib/libc.so" "$builtins"
+$clang $link_flags --target="$target" -nostdlib -Wl,-shared -Wl,-soname,libncursesw.so.6 \
+    -o "$STAGING/lib/libncursesw.so.6" \
+    -Wl,--whole-archive "$obj/lib/libncursesw.a" -Wl,--no-whole-archive \
+    -Wl,-Bdynamic -L"$STAGING/lib" -ltinfo \
+    "$ASTIA_SYSROOT/lib/libc.so" "$builtins"
+
 # Programs already built against the old narrow library (and new ones using
 # plain -lncurses) are served by the wide library, which exports the narrow
 # ABI as a superset.
-ln -sf libncursesw.so.6 "$STAGING/lib/libncurses.so"
 ln -sf libtinfo.so.6 "$STAGING/lib/libtinfo.so"
+ln -sf libncursesw.so.6 "$STAGING/lib/libncursesw.so"
+ln -sf libncursesw.so.6 "$STAGING/lib/libncurses.so"
+
+# clear belongs to coreutils, and the remaining programs are aliases or
+# developer helpers we do not ship.
+rm -f "$STAGING/bin/clear" "$STAGING/bin/reset" "$STAGING/bin/tabs" \
+    "$STAGING/bin/tset" "$STAGING/bin/captoinfo" "$STAGING/bin/infotocap" \
+    "$STAGING/bin/ncursesw6-config"
+
+# make install puts the database under the default share directory; the
+# library searches /lib/terminfo.
+if [ -d "$STAGING/lib/share/terminfo" ]; then
+    mv "$STAGING/lib/share/terminfo" "$STAGING/lib/terminfo"
+    rmdir "$STAGING/lib/share/tabset" "$STAGING/lib/share" 2>/dev/null || true
+fi
