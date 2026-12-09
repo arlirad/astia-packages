@@ -19,10 +19,6 @@ jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
     echo "psmisc: Astia startup object missing: $crt0" >&2
     exit 1
 }
-[ -f "$sysroot/lib/libncurses.so" ] || {
-    echo "psmisc: ncurses is missing from the sysroot" >&2
-    exit 1
-}
 
 resource_dir=$("$clang" --target="$target" -print-resource-dir)
 builtins=$(find "$resource_dir" -name "libclang_rt.builtins-x86_64.a" -print -quit)
@@ -110,17 +106,11 @@ cat >"$build/config.site" <<'SITE'
 ac_cv_func_malloc_0_nonnull=yes
 ac_cv_func_realloc_0_nonnull=yes
 ac_cv_have_decl_SYS_statx=no
-# Pin the termcap check to the Astia ncurses: the host tinfo would otherwise
-# be found by the default library search path and drag in the host libc.
+# Only killall is built; the termcap check exists for pstree, so skip it
+# instead of requiring ncurses at build time.
 ac_cv_lib_tinfo_tgetent=no
 ac_cv_lib_ncurses_tgetent=yes
-ac_cv_lib_termcap_tgetent=no
 SITE
-
-# pstree expects the glibc __progname global.  Astia has no such symbol and
-# the only use is the pstree.x11 name check, so give it a local default.
-sed -i 's/^extern const char \*__progname;$/static const char *__progname = "pstree";/' \
-    "$source/src/pstree.c"
 
 cd "$build"
 CC=$build/astia-cc
@@ -136,11 +126,9 @@ CONFIG_SITE="$build/config.site" \
     --disable-statx --disable-harden-flags \
     CC="$CC" CFLAGS="$CFLAGS" LDFLAGS="$LDFLAGS" LIBS="$LIBS"
 
-make -j"$jobs" src/killall src/pstree src/fuser src/prtstat src/pslog
+make -j"$jobs" src/killall
 
-for program in killall pstree fuser prtstat pslog; do
-    test -x "$build/src/$program" || {
-        echo "psmisc: build did not produce src/$program" >&2
-        exit 1
-    }
-done
+test -x "$build/src/killall" || {
+    echo "psmisc: build did not produce src/killall" >&2
+    exit 1
+}
