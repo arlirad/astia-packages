@@ -11,7 +11,7 @@ build_requires:
 depends:
   - libc
 install:
-  - from: build/src/pv
+  - from: build/pv
     to: bin/pv
     mode: "0755"
 verify:

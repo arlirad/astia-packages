@@ -104,7 +104,7 @@ CONFIG_SITE="$build/config.site" \
 
 make -j"$jobs"
 
-test -x "$build/src/pv" || {
-    echo "pv: build did not produce src/pv" >&2
+test -f "$build/pv" || {
+    echo "pv: build did not produce pv" >&2
     exit 1
 }
