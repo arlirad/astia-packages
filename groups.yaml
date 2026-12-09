@@ -16,6 +16,7 @@ groups:
     - netctl
     - dhcpcd
     - pkg
+    - pv
     - libcurl
     - mbedtls
     - dash
