@@ -126,3 +126,18 @@ if [ -d "$STAGING/lib/share/terminfo" ]; then
     mv "$STAGING/lib/share/terminfo" "$STAGING/lib/terminfo"
     rm -rf "$STAGING/lib/share"
 fi
+
+# The kernel's tmpfs node budget is small, so ship the database entries the
+# system actually sees instead of the whole several-thousand-file tree.  The
+# fallbacks compiled into the library cover the same terminals when an entry
+# is missing.
+keep=" xterm xterm-256color xterm-16color xterm-color screen screen-256color
+screen.xterm-256color tmux tmux-256color linux vt100 vt220 ansi dumb rxvt
+rxvt-unicode rxvt-unicode-256color cygwin putty putty-256color "
+find "$STAGING/lib/terminfo" -type f | while read -r entry; do
+    case "$keep" in
+        *" $(basename "$entry") "*) ;;
+        *) rm -f "$entry" ;;
+    esac
+done
+find "$STAGING/lib/terminfo" -type d -empty -delete
