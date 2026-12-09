@@ -31,12 +31,56 @@ build=$WORK/build
 rm -rf "$build"
 mkdir -p "$build"
 
+# The Astia libc has no getline() yet, and no nextafterl(); pv only uses the
+# latter to compare a rate limit against the smallest positive long double.
+cat >"$build/pv-prelude.h" <<'PRELUDE'
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <sys/types.h>
+
+static ssize_t astia_getline(char **lineptr, size_t *n, FILE *stream) {
+    size_t length = 0;
+    int character = EOF;
+
+    if (*lineptr == NULL || *n == 0) {
+        *n = 128;
+        *lineptr = malloc(*n);
+        if (*lineptr == NULL)
+            return -1;
+    }
+    while ((character = fgetc(stream)) != EOF) {
+        if (length + 1 >= *n) {
+            size_t capacity = *n * 2;
+            char *grown = realloc(*lineptr, capacity);
+            if (grown == NULL)
+                return -1;
+            *lineptr = grown;
+            *n = capacity;
+        }
+        (*lineptr)[length++] = (char) character;
+        if (character == '\n')
+            break;
+    }
+    if (length == 0 && character == EOF)
+        return -1;
+    (*lineptr)[length] = '\0';
+    return (ssize_t) length;
+}
+#define getline astia_getline
+static long double astia_nextafterl(long double from, long double to) {
+    return (long double) nextafter((double) from, (double) to);
+}
+#define nextafterl astia_nextafterl
+PRELUDE
+
 cat >"$build/astia-cc" <<WRAP
 #!/bin/sh
 exec $clang --target=$target -D_POSIX_C_SOURCE=200809L -ffreestanding \
 -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables \
--mno-red-zone -nostdinc -isystem "$resource_dir/include" \
--isystem "$sysroot/lib/include" -L"$sysroot/lib" "\$@"
+-mno-red-zone -nostdinc -include "$build/pv-prelude.h" \
+-isystem "$resource_dir/include" -isystem "$sysroot/lib/include" \
+-L"$sysroot/lib" "\$@"
 WRAP
 chmod +x "$build/astia-cc"
 
