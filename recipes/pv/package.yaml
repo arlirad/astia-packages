@@ -1,7 +1,7 @@
 name: pv
 summary: "pv: monitor the progress of data through a pipe"
 license: GPL-3.0-or-later
-version: "1.12.8"
+version: "1.12.9"
 binary: bin/pv
 upstream:
   kind: release
@@ -10,8 +10,10 @@ upstream:
   asset: https://www.ivarch.com/programs/sources/pv-1.12.7.tar.gz
 build_requires:
   - libc
+  - ncurses
 depends:
   - libc
+  - ncurses
 install:
   - from: build/pv
     to: bin/pv
