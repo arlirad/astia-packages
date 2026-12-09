@@ -40,13 +40,22 @@ cat >"$build/astia-cc" <<WRAP
 exec $clang --target=$target -D_POSIX_C_SOURCE=200809L -ffreestanding \
 -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables \
 -mno-red-zone -nostdinc -isystem "$resource_dir/include" \
--isystem "$sysroot/lib/include" -L"$sysroot/lib" "\$@"
+-isystem "$build/shim" -isystem "$sysroot/lib/include" -L"$sysroot/lib" "\$@"
 WRAP
 chmod +x "$build/astia-cc"
+
+# The Astia libc has no <sys/syscall.h>.  killall only uses it for the
+# pidfd path (guarded by __NR_pidfd_send_signal) and fuser only for statx,
+# which is disabled below, so an empty shim keeps both on their fallbacks.
+mkdir -p "$build/shim/sys"
+cat >"$build/shim/sys/syscall.h" <<'SHIM'
+#pragma once
+SHIM
 
 cat >"$build/config.site" <<'SITE'
 ac_cv_func_malloc_0_nonnull=yes
 ac_cv_func_realloc_0_nonnull=yes
+ac_cv_have_decl_SYS_statx=no
 SITE
 
 cd "$build"
