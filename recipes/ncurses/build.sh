@@ -66,7 +66,7 @@ sed -i 's/pline->text\[j\] != nline->text\[j\]/!CharEq(pline->text[j], nline->te
         --libdir=/lib --includedir=/lib/include --bindir=/bin \
         --without-shared --with-normal --without-debug --without-ada \
         --without-cxx --without-cxx-binding --without-tests --without-manpages \
-        --enable-widec --with-termlib --enable-pc-files \
+        --enable-widec --with-termlib --enable-pc-files --enable-overwrite \
         --with-pkg-config-libdir=/lib/pkgconfig \
         --with-terminfo-dirs=/lib/terminfo \
         --with-fallbacks=vt220,xterm,xterm-256color,screen,screen-256color,tmux-256color,linux,ansi,dumb \
@@ -113,8 +113,12 @@ rm -f "$STAGING/bin/clear" "$STAGING/bin/reset" "$STAGING/bin/tabs" \
 # alias and the ncurses.h spelling of curses.h); payloads cannot, so drop the
 # alias directory and materialize the header.
 rm -rf "$STAGING/lib/lib"
-rm -f "$STAGING/lib/include/ncursesw/ncurses.h"
-cp "$STAGING/lib/include/ncursesw/curses.h" "$STAGING/lib/include/ncursesw/ncurses.h"
+for directory in "$STAGING/lib/include" "$STAGING/lib/include/ncursesw"; do
+    if [ -L "$directory/ncurses.h" ]; then
+        rm -f "$directory/ncurses.h"
+        cp "$directory/curses.h" "$directory/ncurses.h"
+    fi
+done
 
 # make install puts the database under the default share directory; the
 # library searches /lib/terminfo.
