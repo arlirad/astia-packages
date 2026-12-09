@@ -1,0 +1,10 @@
+name: cacerts
+summary: "cacerts: Mozilla CA certificate bundle for TLS clients"
+license: MPL-2.0
+version: "2026.11.5"
+upstream:
+  kind: release
+  # Pinned to the bundle date: bump the version together with the URL and the
+  # checksum in build.sh.
+  asset: https://curl.se/ca/cacert-2026-11-05.pem
+file: etc/ssl/certs/ca-certificates.crt

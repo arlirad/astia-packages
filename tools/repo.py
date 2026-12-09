@@ -328,6 +328,10 @@ def unpack(archive, work):
 
     if archive.suffix in (".xz", ".bz2", ".gz"):
         command = ["tar", "-xf", str(archive), "-C", str(destination), "--strip-components=1"]
+    elif archive.suffix == ".pem":
+        # Data packages (the CA bundle) fetch a single file, not an archive.
+        shutil.copyfile(archive, destination / archive.name)
+        return destination
     else:
         die(f"unsupported archive: {archive.name}")
 
