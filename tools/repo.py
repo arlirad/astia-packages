@@ -344,8 +344,9 @@ def stage(recipe, work, source, staging):
     """Copy the recipe's declared artifacts into the package root.
 
     Each entry names a glob under `work` (or `source`), the destination in the
-    package, and optionally a file mode.  A destination without a suffix is a
-    directory; one with a suffix is the file's exact path.
+    package, and optionally a file mode.  An entry marked `optional: true` is
+    skipped when its pattern matches nothing.  A destination without a suffix
+    is a directory; one with a suffix is the file's exact path.
     """
     for entry in recipe.get("install", []):
         if entry.get("base") == "source":
@@ -357,6 +358,9 @@ def stage(recipe, work, source, staging):
         matches = sorted(base.glob(entry["from"]))
 
         if not matches:
+            if entry.get("optional"):
+                continue
+
             die(f"install pattern matched nothing: {entry['from']}")
 
         target = staging / entry["to"]

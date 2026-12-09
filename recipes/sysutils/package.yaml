@@ -1,16 +1,23 @@
 name: sysutils
-summary: "Astia system utilities: dhcpcd, netctl, mount/umount and module tools"
+summary: "Astia system utilities: mount/umount, module tools and ukify"
 license: MIT
 architectures: [x86_64, aarch64]
-binary: bin/netctl
+binary: bin/ukify
 upstream:
   git: https://github.com/arlirad/sysutils.git
   tag: '^v(?P<version>[0-9]+\.[0-9]+\.[0-9]+)$'
   asset: 'https://github.com/arlirad/sysutils/archive/refs/tags/v{version}.tar.gz'
 build_requires:
   - libc
+  - kernel
 install:
   - from: build/bin
     to: bin
     mode: "0755"
     base: source
+  # The stub is x86_64-only, so a cross build stages nothing here.
+  - from: build/lib/astia
+    to: lib/astia
+    mode: "0644"
+    base: source
+    optional: true

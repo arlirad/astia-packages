@@ -20,6 +20,7 @@ fi
 cmake -S "$SOURCE" -B "$build" -G Ninja \
     -DARCH="$arch" -DPLATFORM=virt -DBOOT=virt $generic $toolchain \
     -DASTIA_BUILD_TESTS=OFF \
+    -DASTIA_BUILD_UKI=ON \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_C_COMPILER="$clang" \
     -DCMAKE_CXX_COMPILER="${CXX:-clang++}" \
