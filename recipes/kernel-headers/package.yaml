@@ -15,3 +15,5 @@ install:
     to: lib/include/astia/version.h
   - from: version/include/astia/version.hpp
     to: lib/include/astia/version.hpp
+  - from: arch/include/astia
+    to: lib/include/astia
