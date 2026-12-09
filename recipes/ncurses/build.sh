@@ -109,6 +109,13 @@ rm -f "$STAGING/bin/clear" "$STAGING/bin/reset" "$STAGING/bin/tabs" \
     "$STAGING/bin/tset" "$STAGING/bin/captoinfo" "$STAGING/bin/infotocap" \
     "$STAGING/bin/ncursesw6-config"
 
+# The install tree carries a couple of symlinks (a terminfo search-path
+# alias and the ncurses.h spelling of curses.h); payloads cannot, so drop the
+# alias directory and materialize the header.
+rm -rf "$STAGING/lib/lib"
+rm -f "$STAGING/lib/include/ncursesw/ncurses.h"
+cp "$STAGING/lib/include/ncursesw/curses.h" "$STAGING/lib/include/ncursesw/ncurses.h"
+
 # make install puts the database under the default share directory; the
 # library searches /lib/terminfo.
 if [ -d "$STAGING/lib/share/terminfo" ]; then
