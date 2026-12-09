@@ -110,6 +110,11 @@ cat >"$build/config.site" <<'SITE'
 ac_cv_func_malloc_0_nonnull=yes
 ac_cv_func_realloc_0_nonnull=yes
 ac_cv_have_decl_SYS_statx=no
+# Pin the termcap check to the Astia ncurses: the host tinfo would otherwise
+# be found by the default library search path and drag in the host libc.
+ac_cv_lib_tinfo_tgetent=no
+ac_cv_lib_ncurses_tgetent=yes
+ac_cv_lib_termcap_tgetent=no
 SITE
 
 cd "$build"
