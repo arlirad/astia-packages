@@ -2,10 +2,12 @@ name: git
 summary: "git: distributed version control"
 license: GPL-2.0-only
 binary: bin/git
+version: "2.56.2"
 upstream:
-  kind: listing
-  url: https://www.kernel.org/pub/software/scm/git/
-  pattern: 'git-(?P<version>[0-9]+\.[0-9]+\.[0-9]+)\.tar\.xz'
+  kind: release
+  # The package version is bumped for Astia payload changes, so the upstream
+  # tarball is pinned explicitly instead of following {version}.
+  asset: https://www.kernel.org/pub/software/scm/git/git-2.56.1.tar.xz
 build_requires:
   - libc
   - zlib
