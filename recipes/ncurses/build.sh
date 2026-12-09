@@ -103,6 +103,27 @@ cp "$STAGING/lib/libtinfo.so.6" "$STAGING/lib/libtinfo.so"
 cp "$STAGING/lib/libncursesw.so.6" "$STAGING/lib/libncursesw.so"
 cp "$STAGING/lib/libncursesw.so.6" "$STAGING/lib/libncurses.so"
 
+# The programs built during `make` are linked statically against ncurses and
+# the static libc, which crashes on Astia.  Relink the ones we ship against
+# the shared libraries instead, exactly like any other consumer.
+relink() {
+    program=$1
+    shift
+    $clang $link_flags --target="$target" -nostdlib -Wl,-Bdynamic -Wl,-pie \
+        -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so \
+        -Wl,-rpath-link,"$ASTIA_SYSROOT/lib" -o "$STAGING/bin/$program" "$@" \
+        "$ASTIA_CRT0" "$builtins" \
+        "$STAGING/lib/libncursesw.so.6" "$STAGING/lib/libtinfo.so.6" \
+        "$ASTIA_SYSROOT/lib/libc.so"
+}
+objects=$obj/objects
+relink tput "$objects"/tput.o "$objects"/clear_cmd.o "$objects"/reset_cmd.o \
+    "$objects"/tparm_type.o "$objects"/transform.o "$objects"/tty_settings.o
+relink infocmp "$objects"/infocmp.o "$objects"/dump_entry.o
+relink tic "$objects"/tic.o "$objects"/dump_entry.o "$objects"/tparm_type.o \
+    "$objects"/transform.o
+relink toe "$objects"/toe.o
+
 # termcap.h belongs to libc; clear belongs to coreutils; the remaining
 # programs are aliases or developer helpers we do not ship.
 rm -f "$STAGING/lib/include/termcap.h"
