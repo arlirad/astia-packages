@@ -1,7 +1,7 @@
 name: ncurses
 summary: "ncurses: terminal handling library (wide-character, terminfo and tools)"
 license: X11
-version: "6.6.4"
+version: "6.6.5"
 build_requires:
   - libc
 upstream:

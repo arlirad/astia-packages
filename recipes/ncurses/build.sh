@@ -103,8 +103,9 @@ cp "$STAGING/lib/libtinfo.so.6" "$STAGING/lib/libtinfo.so"
 cp "$STAGING/lib/libncursesw.so.6" "$STAGING/lib/libncursesw.so"
 cp "$STAGING/lib/libncursesw.so.6" "$STAGING/lib/libncurses.so"
 
-# clear belongs to coreutils, and the remaining programs are aliases or
-# developer helpers we do not ship.
+# termcap.h belongs to libc; clear belongs to coreutils; the remaining
+# programs are aliases or developer helpers we do not ship.
+rm -f "$STAGING/lib/include/termcap.h"
 rm -f "$STAGING/bin/clear" "$STAGING/bin/reset" "$STAGING/bin/tabs" \
     "$STAGING/bin/tset" "$STAGING/bin/captoinfo" "$STAGING/bin/infotocap" \
     "$STAGING/bin/ncursesw6-config"
