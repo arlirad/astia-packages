@@ -1,6 +1,7 @@
 name: netctl
 summary: "Astia netctl"
 license: MIT
+architectures: [x86_64, aarch64]
 static: true
 binary: bin/netctl
 upstream:
