@@ -59,6 +59,8 @@ SHIM
 cat >"$build/psmisc-prelude.h" <<'PRELUDE'
 #include <stdio.h>
 #include <stdlib.h>
+#include <limits.h>
+#include <netinet/in.h>
 #include <sys/types.h>
 
 #ifndef AT_NO_AUTOMOUNT
@@ -67,6 +69,11 @@ cat >"$build/psmisc-prelude.h" <<'PRELUDE'
 #ifndef AT_STATX_DONT_SYNC
 #define AT_STATX_DONT_SYNC 0x4000
 #endif
+#ifndef SYMLINK_MAX
+#define SYMLINK_MAX PATH_MAX
+#endif
+static const struct in6_addr astia_in6addr_any = IN6ADDR_ANY_INIT;
+#define in6addr_any astia_in6addr_any
 
 static ssize_t astia_getline(char **lineptr, size_t *n, FILE *stream) {
     size_t length = 0;
