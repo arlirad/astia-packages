@@ -10,10 +10,12 @@ build_requires:
   - libc
   - zlib
   - expat
+  - libcurl
 depends:
   - libc >=0.1.2
   - zlib >=1.4.0
   - expat >=2.11.0
+  - libcurl
 install:
   - from: build/out/bin
     to: bin

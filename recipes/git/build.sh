@@ -61,7 +61,7 @@ CONFIG_SITE="$build/config.site" \
     --build=x86_64-pc-linux-gnu \
     --prefix=/ \
     --without-iconv \
-    --without-curl \
+    --with-curl="$sysroot/lib" \
     --without-openssl \
     --without-tcltk \
     --without-python \
@@ -78,7 +78,7 @@ make -C "$source" -j "$jobs" \
     FSMONITOR_OS_SETTINGS=
 
 make -C "$source" install \
-    prefix="$build/out" \
+    DESTDIR="$build/out" \
     NO_PERL=YesPlease \
     NO_PYTHON=YesPlease \
     NO_TCLTK=YesPlease \
@@ -92,7 +92,8 @@ make -C "$source" install \
 # cannot go through it, plus the shell setup scripts, need their own copy.
 keep_libexec="git git-upload-pack git-receive-pack git-upload-archive
     git-http-backend git-daemon git-shell git-sh-setup git-sh-i18n
-    git-submodule git-instaweb git-merge-one-file git-request-pull"
+    git-submodule git-instaweb git-merge-one-file git-request-pull
+    git-remote-http git-remote-https"
 for file in "$build/out/libexec/git-core"/*; do
     [ -f "$file" ] || continue
     base=${file##*/}
@@ -105,6 +106,17 @@ for file in "$build/out/bin"/*; do
     [ -f "$file" ] || continue
     base=${file##*/}
     [ "$base" = git ] || rm -f "$file"
+done
+
+# The http helper's aliases are symlinks when hard links are disabled; the
+# package payload cannot carry links, so materialize every one as a copy.
+for directory in "$build/out/bin" "$build/out/libexec/git-core"; do
+    for link in "$directory"/*; do
+        [ -L "$link" ] || continue
+        target=$(readlink "$link")
+        rm -f "$link"
+        cp "$directory/$target" "$link"
+    done
 done
 
 # Keep code rather than debug sections in what remains.
