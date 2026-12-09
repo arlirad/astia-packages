@@ -1,0 +1,34 @@
+name: psmisc
+summary: "psmisc: process utilities (killall, pstree, fuser, prtstat, pslog)"
+license: GPL-2.0-or-later
+version: "23.7"
+binary: bin/killall
+upstream:
+  kind: release
+  asset: https://downloads.sourceforge.net/psmisc/psmisc-{version}.tar.xz
+build_requires:
+  - libc
+  - ncurses
+depends:
+  - libc
+  - ncurses
+install:
+  - from: build/src/killall
+    to: bin/killall
+    mode: "0755"
+  - from: build/src/pstree
+    to: bin/pstree
+    mode: "0755"
+  - from: build/src/fuser
+    to: bin/fuser
+    mode: "0755"
+  - from: build/src/prtstat
+    to: bin/prtstat
+    mode: "0755"
+  - from: build/src/pslog
+    to: bin/pslog
+    mode: "0755"
+verify:
+  - bin/killall
+  - bin/pstree
+  - bin/fuser
