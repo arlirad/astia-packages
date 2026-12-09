@@ -39,7 +39,7 @@ cat >"$build/astia-cc" <<WRAP
 #!/bin/sh
 exec $clang --target=$target -D_POSIX_C_SOURCE=200809L -ffreestanding \
 -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables \
--mno-red-zone -nostdinc -isystem "$resource_dir/include" \
+-mno-red-zone -nostdinc -include "$build/psmisc-prelude.h" -isystem "$resource_dir/include" \
 -isystem "$build/shim" -isystem "$sysroot/lib/include" -L"$sysroot/lib" "\$@"
 WRAP
 chmod +x "$build/astia-cc"
@@ -51,6 +51,53 @@ mkdir -p "$build/shim/sys"
 cat >"$build/shim/sys/syscall.h" <<'SHIM'
 #pragma once
 SHIM
+
+# The Astia libc has no getline() and no AT_STATX_* constants yet.  getline()
+# is only used by killall's /proc parser, and the statx flags are unused when
+# statx support is disabled, so provide local fallbacks instead of patching
+# the upstream sources.
+cat >"$build/psmisc-prelude.h" <<'PRELUDE'
+#include <stdio.h>
+#include <stdlib.h>
+#include <sys/types.h>
+
+#ifndef AT_NO_AUTOMOUNT
+#define AT_NO_AUTOMOUNT 0x800
+#endif
+#ifndef AT_STATX_DONT_SYNC
+#define AT_STATX_DONT_SYNC 0x4000
+#endif
+
+static ssize_t astia_getline(char **lineptr, size_t *n, FILE *stream) {
+    size_t length = 0;
+    int character = EOF;
+
+    if (*lineptr == NULL || *n == 0) {
+        *n = 128;
+        *lineptr = malloc(*n);
+        if (*lineptr == NULL)
+            return -1;
+    }
+    while ((character = fgetc(stream)) != EOF) {
+        if (length + 1 >= *n) {
+            size_t capacity = *n * 2;
+            char *grown = realloc(*lineptr, capacity);
+            if (grown == NULL)
+                return -1;
+            *lineptr = grown;
+            *n = capacity;
+        }
+        (*lineptr)[length++] = (char) character;
+        if (character == '\n')
+            break;
+    }
+    if (length == 0 && character == EOF)
+        return -1;
+    (*lineptr)[length] = '\0';
+    return (ssize_t) length;
+}
+#define getline astia_getline
+PRELUDE
 
 cat >"$build/config.site" <<'SITE'
 ac_cv_func_malloc_0_nonnull=yes
