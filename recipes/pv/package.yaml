@@ -1,7 +1,7 @@
 name: pv
 summary: "pv: monitor the progress of data through a pipe"
 license: GPL-3.0-or-later
-version: "1.12.9"
+version: "1.12.10"
 binary: bin/pv
 upstream:
   kind: release
@@ -13,7 +13,8 @@ build_requires:
   - ncurses
 depends:
   - libc
-  - ncurses
+  # libtinfo.so.6 first ships in ncurses 6.6.6.
+  - ncurses >=6.6.6
 install:
   - from: build/pv
     to: bin/pv
