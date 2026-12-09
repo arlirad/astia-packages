@@ -117,6 +117,11 @@ ac_cv_lib_ncurses_tgetent=yes
 ac_cv_lib_termcap_tgetent=no
 SITE
 
+# pstree expects the glibc __progname global.  Astia has no such symbol and
+# the only use is the pstree.x11 name check, so give it a local default.
+sed -i 's/^extern const char \*__progname;$/static const char *__progname = "pstree";/' \
+    "$source/src/pstree.c"
+
 cd "$build"
 CC=$build/astia-cc
 CFLAGS=-O2
