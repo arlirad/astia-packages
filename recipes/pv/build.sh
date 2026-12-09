@@ -99,7 +99,7 @@ export CC CFLAGS LDFLAGS LIBS
 CONFIG_SITE="$build/config.site" \
     "$source/configure" \
     --host="$target" --build=x86_64-pc-linux-gnu --prefix=/usr \
-    --disable-nls \
+    --disable-nls --without-ncurses \
     CC="$CC" CFLAGS="$CFLAGS" LDFLAGS="$LDFLAGS" LIBS="$LIBS"
 
 make -j"$jobs"

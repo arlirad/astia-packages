@@ -1,11 +1,13 @@
 name: pv
 summary: "pv: monitor the progress of data through a pipe"
 license: GPL-3.0-or-later
-version: "1.12.7"
+version: "1.12.8"
 binary: bin/pv
 upstream:
   kind: release
-  asset: https://www.ivarch.com/programs/sources/pv-{version}.tar.gz
+  # The package version is bumped for Astia payload changes, so the upstream
+  # tarball is pinned explicitly instead of following {version}.
+  asset: https://www.ivarch.com/programs/sources/pv-1.12.7.tar.gz
 build_requires:
   - libc
 depends:
