@@ -1,9 +1,16 @@
 name: ncurses
-summary: Terminal handling library (the Astia port, built as a shared library)
+summary: "ncurses: terminal handling library (wide-character, terminfo and tools)"
 license: X11
-version: "6.6.0"
+version: "6.6.1"
 build_requires:
   - libc
 upstream:
-  kind: vendored
-  path: ${ASTIA_ROOT}/user/ncurses
+  kind: release
+  # The package version is bumped for Astia payload changes, so the upstream
+  # tarball is pinned explicitly instead of following {version}.
+  asset: https://ftp.gnu.org/gnu/ncurses/ncurses-6.6.tar.gz
+verify:
+  - lib/libncursesw.so.6
+  - lib/libtinfo.so.6
+  - lib/libncurses.so
+  - bin/tput

@@ -1,5 +1,6 @@
 #!/bin/sh
-# Build the Astia ncurses port as a shared library.
+# Build ncurses for Astia: wide-character library, separate terminfo
+# library, the terminal database and the standard tools.
 set -eu
 
 ASTIA_SYSROOT=$PREFIX
@@ -52,34 +53,30 @@ mkdir -p "$obj"
 tic_path=$(command -v tic)
 infocmp_path=$(command -v infocmp)
 
-# No terminfo database is shipped: the shells export TERM=xterm (and
-# xterm-16color), the pty smoke uses vt220, and tmux wants screen and
-# screen-256color, so compile those in too.
 (
     cd "$obj"
     TIC="$tic_path" INFOCMP="$infocmp_path" "$SOURCE/configure" \
         --host="$target" --build=x86_64-pc-linux-gnu --prefix=/lib \
-        --libdir=/lib --includedir=/lib/include \
-        --without-shared --with-normal --without-debug --without-ada \
-        --without-cxx --without-cxx-binding --without-progs --without-tests \
-        --without-manpages --disable-db-install --disable-database \
-        --with-fallbacks=vt220,xterm,xterm-16color,screen,screen-256color,tmux-256color --without-dlsym --without-gpm \
-        --disable-home-terminfo --disable-root-environ --disable-widec \
-        --disable-ext-colors --enable-termcap \
+        --libdir=/lib --includedir=/lib/include --bindir=/bin \
+        --with-shared --without-debug --without-ada \
+        --without-cxx --without-cxx-binding --without-tests \
+        --enable-widec --with-termlib --enable-pc-files \
+        --with-pkg-config-libdir=/lib/pkgconfig \
+        --with-terminfo-dirs=/lib/terminfo \
+        --with-fallbacks=vt220,xterm,xterm-256color,screen,screen-256color,tmux-256color,linux,ansi,dumb \
+        --without-dlsym --without-gpm \
+        --disable-home-terminfo --disable-root-environ \
+        --with-tic-path="$tic_path" --with-infocmp-path="$infocmp_path" \
         CC="$cc" CFLAGS='-O2 -fPIC -ftls-model=initial-exec' \
-        LDFLAGS="-nostdlib -static -Wl,-no-pie" \
-        LIBS="$ASTIA_CRT0 $ASTIA_SYSROOT/lib/libastia_libc.a $builtins"
+        LDFLAGS="-nostdlib $link_flags -Wl,-rpath-link,$ASTIA_SYSROOT/lib" \
+        LIBS="$ASTIA_CRT0 $ASTIA_SYSROOT/lib/libc.so $builtins -Wl,--no-as-needed"
 )
 
 make -C "$obj" -j "$jobs"
+make -C "$obj" install DESTDIR="$STAGING"
 
-mkdir -p "$STAGING/lib"
-$clang $link_flags --target="$target" -nostdlib -Wl,-shared -Wl,-soname,libncurses.so \
-    -o "$STAGING/lib/libncurses.so" \
-    -Wl,--whole-archive "$obj/lib/libncurses.a" -Wl,--no-whole-archive \
-    -Wl,-Bdynamic "$ASTIA_SYSROOT/lib/libc.so" "$builtins"
-
-mkdir -p "$STAGING/lib/include"
-cp "$obj/include/curses.h" "$obj/include/ncurses.h" "$obj/include/unctrl.h" \
-   "$obj/include/term.h" "$obj/include/term_entry.h" "$obj/include/ncurses_dll.h" \
-   "$STAGING/lib/include/" 2>/dev/null || true
+# Programs already built against the old narrow library (and new ones using
+# plain -lncurses) are served by the wide library, which exports the narrow
+# ABI as a superset.
+ln -sf libncursesw.so.6 "$STAGING/lib/libncurses.so"
+ln -sf libtinfo.so.6 "$STAGING/lib/libtinfo.so"
