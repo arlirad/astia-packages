@@ -35,6 +35,7 @@ groups:
     - less
     - jq
     - patch
+    - psmisc
     - sed
     - tar
     - tree
