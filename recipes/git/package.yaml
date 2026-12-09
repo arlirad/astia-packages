@@ -2,7 +2,7 @@ name: git
 summary: "git: distributed version control"
 license: GPL-2.0-only
 binary: bin/git
-version: "2.56.2"
+version: "2.56.3"
 upstream:
   kind: release
   # The package version is bumped for Astia payload changes, so the upstream
