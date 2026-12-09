@@ -98,9 +98,10 @@ $clang $link_flags --target="$target" -nostdlib -Wl,-shared -Wl,-soname,libncurs
 # Programs already built against the old narrow library (and new ones using
 # plain -lncurses) are served by the wide library, which exports the narrow
 # ABI as a superset.
-ln -sf libtinfo.so.6 "$STAGING/lib/libtinfo.so"
-ln -sf libncursesw.so.6 "$STAGING/lib/libncursesw.so"
-ln -sf libncursesw.so.6 "$STAGING/lib/libncurses.so"
+# Package payloads cannot carry symlinks, so the link names are copies.
+cp "$STAGING/lib/libtinfo.so.6" "$STAGING/lib/libtinfo.so"
+cp "$STAGING/lib/libncursesw.so.6" "$STAGING/lib/libncursesw.so"
+cp "$STAGING/lib/libncursesw.so.6" "$STAGING/lib/libncurses.so"
 
 # clear belongs to coreutils, and the remaining programs are aliases or
 # developer helpers we do not ship.
@@ -112,5 +113,5 @@ rm -f "$STAGING/bin/clear" "$STAGING/bin/reset" "$STAGING/bin/tabs" \
 # library searches /lib/terminfo.
 if [ -d "$STAGING/lib/share/terminfo" ]; then
     mv "$STAGING/lib/share/terminfo" "$STAGING/lib/terminfo"
-    rmdir "$STAGING/lib/share/tabset" "$STAGING/lib/share" 2>/dev/null || true
+    rm -rf "$STAGING/lib/share"
 fi
