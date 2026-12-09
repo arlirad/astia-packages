@@ -92,7 +92,7 @@ $clang $link_flags --target="$target" -nostdlib -Wl,-shared -Wl,-soname,libtinfo
 $clang $link_flags --target="$target" -nostdlib -Wl,-shared -Wl,-soname,libncursesw.so.6 \
     -o "$STAGING/lib/libncursesw.so.6" \
     -Wl,--whole-archive "$obj/lib/libncursesw.a" -Wl,--no-whole-archive \
-    -Wl,-Bdynamic -L"$STAGING/lib" -ltinfo \
+    -Wl,-Bdynamic "$STAGING/lib/libtinfo.so.6" \
     "$ASTIA_SYSROOT/lib/libc.so" "$builtins"
 
 # Programs already built against the old narrow library (and new ones using
