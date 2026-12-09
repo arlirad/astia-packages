@@ -29,6 +29,7 @@ groups:
     - diffutils
     - file
     - gawk
+    - cpio
     - gzip
     - less
     - patch
