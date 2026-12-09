@@ -116,6 +116,7 @@ CONFIG_SITE="$build/config.site" \
     "$source/configure" \
     --host="$target" --build=x86_64-pc-linux-gnu --prefix=/usr \
     --disable-nls --disable-selinux --disable-apparmor \
+    --disable-statx --disable-harden-flags \
     CC="$CC" CFLAGS="$CFLAGS" LDFLAGS="$LDFLAGS" LIBS="$LIBS"
 
 make -j"$jobs" src/killall src/pstree src/fuser src/prtstat src/pslog
