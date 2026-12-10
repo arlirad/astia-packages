@@ -12,3 +12,8 @@ install:
   - from: build/src/astiakrn
     to: boot/astiakrn
     mode: "0755"
+  # The EFI stub exists only where the kernel builds one (x86_64 today).
+  - from: build/src/efi/uki/astia-uki-base.efi
+    to: usr/lib/astia/kernel/uki-stub.efi
+    mode: "0644"
+    optional: true
