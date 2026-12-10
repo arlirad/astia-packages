@@ -11,6 +11,7 @@ groups:
     - mountd
     - ld
     - libc
+    - astiautils
     - libstdc++
     - coreutils
     - sysutils
