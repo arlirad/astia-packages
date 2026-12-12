@@ -19,6 +19,12 @@ else
     stub=
 fi
 
+# The astiautils package installs the versioned library; the build links it
+# by its unversioned name.
+if [ -f "$PREFIX/lib/libastiautils.so.1" ] && [ ! -e "$PREFIX/lib/libastiautils.so" ]; then
+    ln -s libastiautils.so.1 "$PREFIX/lib/libastiautils.so"
+fi
+
 ASTIA_ARCH=$arch ASTIA_SYSROOT=$PREFIX \
     ASTIA_CRT0=$PREFIX/lib/crt0.o ASTIA_UKI_STUB=$stub \
     sh "$SOURCE/build.sh"
