@@ -16,6 +16,7 @@ groups:
     - coreutils
     - sysutils
     - netctl
+    - netutils
     - dhcpcd
     - pkg
     - cacerts
