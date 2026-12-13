@@ -10,6 +10,8 @@ upstream:
   asset: 'https://github.com/arlirad/astiainit/archive/refs/tags/v{version}.tar.gz'
 build_requires:
   - libc
+depends:
+  - dbusd >=0.1.5
 install:
   - from: build/bin/init
     to: sbin/init
