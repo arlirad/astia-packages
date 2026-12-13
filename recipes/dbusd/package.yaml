@@ -2,7 +2,7 @@ name: dbusd
 summary: "Astia D-Bus message bus"
 license: MIT
 architectures: [x86_64, aarch64]
-binary: bin/dbusd
+binary: sbin/dbusd
 upstream:
   git: https://github.com/arlirad/dbusd.git
   tag: '^v(?P<version>[0-9]+\.[0-9]+\.[0-9]+)$'
@@ -15,7 +15,7 @@ depends:
   - astiautils >=0.2.0
 install:
   - from: build/bin
-    to: bin
+    to: sbin
     mode: "0755"
     base: source
   - from: config/etc/dbusd/bus.yaml
