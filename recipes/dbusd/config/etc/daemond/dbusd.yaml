@@ -1,6 +1,0 @@
-description: D-Bus message bus
-exec: /bin/dbusd
-args:
-  - --config
-  - /etc/dbusd/bus.yaml
-restart: on-failure

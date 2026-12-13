@@ -22,7 +22,3 @@ install:
     to: etc/dbusd/bus.yaml
     base: recipe
     config: true
-  - from: config/etc/daemond/dbusd.yaml
-    to: etc/daemond/dbusd.yaml
-    base: recipe
-    config: true
