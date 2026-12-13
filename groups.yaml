@@ -8,6 +8,7 @@ groups:
     - kernel
     - init
     - daemond
+    - dbusd
     - mountd
     - ld
     - libc
