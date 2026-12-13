@@ -1,0 +1,18 @@
+name: netutils
+summary: "netutils: Astia network utilities (ping, traceroute)"
+license: MIT
+static: true
+architectures: [x86_64, aarch64]
+binary: bin/ping
+upstream:
+  git: https://github.com/arlirad/netutils.git
+  tag: '^v(?P<version>[0-9]+\.[0-9]+\.[0-9]+)$'
+  asset: 'https://github.com/arlirad/netutils/archive/refs/tags/v{version}.tar.gz'
+build_requires:
+  - libc
+depends:
+  - libc >=0.1.2
+install:
+  - from: build/bin
+    to: bin
+    mode: "0755"
