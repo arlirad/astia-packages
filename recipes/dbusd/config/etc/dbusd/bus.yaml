@@ -1,0 +1,6 @@
+# System bus.  With no policy entries the bus is open; add rules to restrict
+# who may send, receive or own names.
+listen: /run/dbus/system_bus_socket
+limits:
+  max_message: 1048576
+  max_connections: 32
