@@ -35,6 +35,7 @@ recipes:
   - mbedtls
   - nano
   - htop
+  - cfdisk
   - jq
   - patch
   - pkg
