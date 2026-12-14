@@ -23,6 +23,11 @@ install:
     to: bin
     mode: "0755"
     base: source
+  - from: build/etc/uki.yaml
+    to: etc/uki.yaml
+    mode: "0644"
+    base: source
+    config: true
   # The stub is x86_64-only, so a cross build stages nothing here.
   - from: build/lib/astia
     to: lib/astia
