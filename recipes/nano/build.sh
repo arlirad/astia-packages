@@ -1,26 +1,96 @@
 #!/bin/sh
-# Cross-build nano for Astia using the port script from the astia checkout.
+# Cross-build GNU nano for Astia against the libc and ncurses packages.
 set -eu
 
-ASTIA_SYSROOT=$PREFIX
-ASTIA_CRT0=$PREFIX/lib/crt0.o
+: "${SOURCE:?}" "${STAGING:?}" "${WORK:?}" "${PREFIX:?}"
 
-: "${SOURCE:?}" "${STAGING:?}" "${WORK:?}" "${VERSION:?}"
-: "${ASTIA_ROOT:?}" "${ASTIA_SYSROOT:?}" "${ASTIA_CRT0:?}" "${PREFIX:?}"
+build=$WORK/nano-build
+sysroot=$PREFIX
+clang=${CLANG:-clang}
+target=${ASTIA_TARGET:-x86_64-unknown-elf}
+crt0=${ASTIA_CRT0:-$sysroot/lib/crt0.o}
+jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
 
-# nano 9.3 bundles a gnulib whose fseterr.c has no branch for this stdio;
-# enable its portable fallback (the one gnulib keeps disabled by default).
+log() { echo "nano: $*"; }
+
+# The release tarball's gnulib has no branch for this stdio; enable its
+# portable fallback (the one gnulib keeps disabled by default).
 sed -i 's/^#elif 0 *\/\* unknown  \*\/$/#elif 1/' "$SOURCE/lib/fseterr.c"
 sed -i '0,/#include <errno.h>/s//#include <errno.h>\n#include <stdlib.h>\n#include <unistd.h>/' \
     "$SOURCE/lib/fseterr.c"
 
-NANO_SOURCE="$SOURCE" \
-NANO_BUILD="$WORK/nano-build" \
-ASTIA_SYSROOT="$ASTIA_SYSROOT" \
-ASTIA_CRT0="$ASTIA_CRT0" \
-CLANG="${CLANG:-clang}" \
-NANO_NCURSES_PREFIX="$PREFIX" \
-    sh "$ASTIA_ROOT/toolchain/build-nano.sh"
+# Astia glue for the bundled gnulib: assert.h for glob.c, a getprogname()
+# declaration for error.c, and time() instead of clock() in tempname.c.
+grep -q '#include <assert.h>' "$SOURCE/lib/glob.c" ||
+    sed -i '0,/#include <glob.h>/s//#include <glob.h>\n#include <assert.h>/' \
+        "$SOURCE/lib/glob.c"
+grep -q 'const char \*getprogname (void);' "$SOURCE/lib/error.c" ||
+    sed -i 's/^# define program_name getprogname ()$/# define program_name getprogname ()\nconst char *getprogname (void);/' \
+        "$SOURCE/lib/error.c"
+grep -q '#include <time.h>' "$SOURCE/lib/tempname.c" ||
+    sed -i '0,/#include <string.h>/s//#include <string.h>\n#include <time.h>/' \
+        "$SOURCE/lib/tempname.c"
+sed -i 's/mix_random_values (v, clock ())/mix_random_values (v, time (NULL))/' \
+    "$SOURCE/lib/tempname.c"
 
-mkdir -p "$STAGING/bin"
-install -m 0755 "$WORK/nano-build/output/nano" "$STAGING/bin/nano"
+rm -rf "$build"
+mkdir -p "$build/stubs"
+
+# Configure probes -ldl/-lm/-lrt/-ltinfo/-lc; keep them inside the sysroot.
+for stub in dl m rt tinfo terminfo curses termcap pthread; do
+    ar rcs "$build/stubs/lib$stub.a"
+done
+
+resource_dir=$("$clang" --target="$target" -print-resource-dir)
+builtins=$(find "$resource_dir" -name "libclang_rt.builtins-x86_64.a" -print -quit)
+
+cat >"$build/astia-cc" <<WRAP
+#!/bin/sh
+case " \$* " in
+  *" -c "*|*" -E "*|*" -S "*) runtime="" ;;
+  *" -shared "*) runtime="-nostdlib -Wl,-shared -Wl,--sysroot=$sysroot" ;;
+  *) runtime="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib -Wl,--sysroot=$sysroot $crt0 $builtins $sysroot/lib/libc.so" ;;
+esac
+exec $clang --target=$target -U__linux__ -Wno-unused-command-line-argument -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem "$resource_dir/include" -isystem "$sysroot/lib/include" \$runtime -L"$sysroot/lib" -L"$build/stubs" "\$@"
+WRAP
+chmod +x "$build/astia-cc"
+
+cat >"$build/config.site" <<'CONFIG'
+ac_cv_header_iconv_h=no
+ac_cv_header_libintl_h=no
+ac_cv_header_magic_h=no
+ac_cv_header_zlib_h=no
+ac_cv_func_iconv=no
+ac_cv_func_dlopen=no
+ac_cv_func_mbsinit=yes
+ac_cv_func_clock=yes
+gl_cv_func_stat_file_slash=yes
+CONFIG
+
+log configuring
+
+cd "$build"
+
+CONFIG_SITE="$build/config.site" PKG_CONFIG=/bin/false NCURSESW_CONFIG=no \
+    "$SOURCE/configure" \
+        --host="$target" --build=x86_64-pc-linux-gnu \
+        --disable-nls --disable-utf8 --disable-color --disable-mouse \
+        --disable-browser --disable-multibuffer --disable-libmagic --enable-tiny \
+        CC="$build/astia-cc" \
+        CPPFLAGS="-DGNULIB_defined_blksize_t=1 -DGNULIB_defined_blkcnt_t=1" \
+        CFLAGS="-O2" \
+        LIBS="-lncurses -ltinfo" \
+        >"$build/configure.log" 2>&1
+
+log building
+
+# Release tarballs ship Makefile.am newer than Makefile.in; without the
+# autotools the generated files must not be regenerated.
+make -C "$build" -j "$jobs" AUTOMAKE=true AUTOCONF=true AUTOHEADER=true \
+    ACLOCAL=true >"$build/make.log" 2>&1
+
+mkdir -p "$build/output" "$STAGING/bin"
+cp "$build/src/nano" "$build/output/nano"
+install -m 0755 "$build/output/nano" "$STAGING/bin/nano"
+
+log "built $(du -h "$STAGING/bin/nano" | cut -f1) nano"
