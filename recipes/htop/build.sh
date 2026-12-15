@@ -33,7 +33,7 @@ cd "$source"
 # Point configure at the package's narrow ncurses instead of letting the
 # host pkg-config pick its own libncursesw.
 CC="$build/astia-cc" PKG_CONFIG=false \
-    CURSES_CFLAGS="-I$sysroot/lib/include" CURSES_LIBS="-L$sysroot/lib -lncurses" \
+    CURSES_CFLAGS="-I$sysroot/lib/include" CURSES_LIBS="-L$sysroot/lib -lncurses -ltinfo" \
     ./configure \
     --host="$target" --build=x86_64-pc-linux-gnu --prefix=/ \
     --disable-unicode --disable-affinity --disable-hwloc \
