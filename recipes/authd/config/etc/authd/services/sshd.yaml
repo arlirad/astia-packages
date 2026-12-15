@@ -5,4 +5,3 @@ executables:
 auth:
   - module: password
     control: required
-account: []
