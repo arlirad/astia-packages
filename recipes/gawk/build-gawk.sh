@@ -13,7 +13,7 @@ arch=${ASTIA_ARCH:-x86_64}
 case "$arch" in
     x86_64)
         target=${ASTIA_TARGET:-x86_64-unknown-elf}
-        arch_flags=$arch_flags
+        arch_flags=-mno-red-zone
         builtins_glob=libclang_rt.builtins-x86_64.a
         link_flags=
         ;;
