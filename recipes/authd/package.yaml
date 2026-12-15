@@ -12,6 +12,7 @@ depends:
 build_requires:
   - libc
   - kernel
+  - sqlite
 install:
   - from: build/bin
     to: bin
