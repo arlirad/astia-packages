@@ -31,7 +31,7 @@ gcc_version=$(find "$sysroot/lib/include/c++" -mindepth 1 -maxdepth 1 -type d -p
     sed 's|.*/||' | sort -V | tail -1)
 gcc_include=$sysroot/lib/include/c++/$gcc_version
 [ -d "$gcc_include" ] || { echo "libstdc++ headers missing under $sysroot" >&2; exit 1; }
-libstdcxx=$sysroot/$target/lib/libstdc++.a
+libstdcxx=$sysroot/lib/gcc/$target/$gcc_version/libstdc++.a
 libgcc=$sysroot/lib/gcc/$target/$gcc_version/libgcc.a
 crt0=$sysroot/lib/crt0.o
 libc=$sysroot/lib/libc.a
