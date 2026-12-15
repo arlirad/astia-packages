@@ -1,0 +1,8 @@
+# The authentication broker serves org.astia.Auth on the system bus, which
+# init starts before daemond.
+description: Authentication broker
+exec: /bin/authd
+args:
+  - --bus
+restart: on-failure
+restart-limit: 3

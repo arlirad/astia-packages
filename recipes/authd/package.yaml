@@ -31,3 +31,7 @@ install:
   - from: include/security
     to: lib/include/security
     base: source
+  - from: config/etc/daemond/authd.yaml
+    to: etc/daemond/authd.yaml
+    base: recipe
+    config: true

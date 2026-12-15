@@ -9,6 +9,7 @@ groups:
     - init
     - daemond
     - dbusd
+    - authd
     - mountd
     - ld
     - libc
