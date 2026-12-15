@@ -10,9 +10,11 @@ upstream:
 depends:
   - libc >=0.1.35
   - astiautils
+  - authd
 build_requires:
   - libc >=0.1.35
   - astiautils
+  - authd
 install:
   - from: build/bin
     to: bin
