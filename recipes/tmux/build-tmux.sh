@@ -102,7 +102,7 @@ CONFIG_SITE="$build/config.site" \
     LIBEVENT_CORE_CFLAGS="-I$sysroot/include" \
     LIBEVENT_CORE_LIBS="-L$sysroot/lib -levent_core" \
     LIBTINFO_CFLAGS="-I$sysroot/lib/include" \
-    LIBTINFO_LIBS="-L$sysroot/lib -lncurses"
+    LIBTINFO_LIBS="-L$sysroot/lib -ltinfo"
 
 make -C "$build" -j "$jobs"
 
