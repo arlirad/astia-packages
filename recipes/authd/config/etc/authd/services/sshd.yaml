@@ -5,5 +5,4 @@ executables:
 auth:
   - module: password
     control: required
-account:
-  - module: faillock
+account: []
