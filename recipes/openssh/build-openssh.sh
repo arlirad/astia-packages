@@ -105,7 +105,6 @@ ac_cv_func_syslog=yes
 ac_cv_func_truncate=yes
 ac_cv_func_utimes=yes
 ac_cv_func_vsnprintf=yes
-ac_cv_header_security_pam_appl_h=no
 ac_cv_header_shadow_h=no
 ac_cv_header_utmpx_h=no
 ac_cv_header_zlib_h=no
@@ -127,7 +126,7 @@ CONFIG_SITE="$build/config.site" \
     --with-privsep-path=/var/empty \
     --without-openssl \
     --without-zlib \
-    --without-pam \
+    --with-pam \
     --without-shadow \
     --without-selinux \
     --without-audit \

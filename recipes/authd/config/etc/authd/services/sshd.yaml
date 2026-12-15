@@ -1,0 +1,9 @@
+# SSH login: a password through authd, then the account lockout check.
+executables:
+  - /sbin/sshd
+  - /libexec/sshd-session
+auth:
+  - module: password
+    control: required
+account:
+  - module: faillock

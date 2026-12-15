@@ -43,3 +43,7 @@ install:
     to: etc/authd/services/login.yaml
     base: recipe
     config: true
+  - from: config/etc/authd/services/sshd.yaml
+    to: etc/authd/services/sshd.yaml
+    base: recipe
+    config: true

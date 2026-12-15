@@ -7,8 +7,10 @@ upstream:
   asset: 'https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-{version}.tar.gz'
 build_requires:
   - libc >=0.1.35
+  - authd
 depends:
   - libc >=0.1.35
+  - authd
 users:
   - name: sshd
     group: sshd
