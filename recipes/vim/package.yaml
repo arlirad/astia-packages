@@ -1,16 +1,16 @@
-name: xxd
+name: vim
 version: "9.1.1000"
-summary: "xxd: hex dump and reverse"
+summary: "Vim: vi improved text editor"
 license: Vim
 architectures: [x86_64, aarch64]
-binary: bin/xxd
+binary: bin/vim
 upstream:
   asset: 'https://github.com/vim/vim/archive/refs/tags/v{version}.tar.gz'
 build_requires:
   - libc >=0.1.35
+  - ncurses
 depends:
   - libc >=0.1.35
-install:
-  - from: build/xxd
-    to: bin/xxd
-    mode: "0755"
+  - ncurses >=6.6.0
+verify:
+  - bin/vim

@@ -1,0 +1,94 @@
+#!/bin/sh
+# Cross-build Vim for Astia against the libc and ncurses packages.
+set -eu
+
+: "${SOURCE:?}" "${WORK:?}" "${PREFIX:?}" "${STAGING:?}"
+
+sysroot=$PREFIX
+clang=${CLANG:-clang}
+arch=${ASTIA_ARCH:-x86_64}
+jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
+crt0=${ASTIA_CRT0:-$sysroot/lib/crt0.o}
+build=$WORK/build
+src=$build/src
+
+case "$arch" in
+    x86_64)
+        target=${ASTIA_TARGET:-x86_64-unknown-elf}
+        arch_flags=-mno-red-zone
+        builtins_glob=libclang_rt.builtins-x86_64.a
+        link_flags=
+        ;;
+    aarch64)
+        target=${ASTIA_TARGET:-aarch64-unknown-elf}
+        arch_flags="-mno-outline-atomics -mstrict-align"
+        builtins_glob=libclang_rt.builtins-aarch64.a
+        link_flags=-fuse-ld=lld
+        ;;
+    *) echo "vim: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
+esac
+
+log() { echo "vim: $*"; }
+
+rm -rf "$build"
+mkdir -p "$build"
+cp -a "$SOURCE"/. "$src"
+
+# setjmp()/sigsetjmp() are macros in Astia's <setjmp.h>: osdef's extern
+# declarations would expand them into nonsense.
+sed -i 's/^extern int[[:space:]]*setjmp(jmp_buf);$/\/\* setjmp is a macro on Astia. \*\//' \
+    "$src/src/osdef1.h.in"
+
+resource_dir=$("$clang" --target="$target" -print-resource-dir)
+builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit 2>/dev/null || true)
+if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
+    builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ]; then
+    echo "vim: clang compiler builtins not found" >&2
+    exit 1
+fi
+
+cat >"$build/astia-cc" <<WRAP
+#!/bin/sh
+case " \$* " in
+  *" -c "*|*" -E "*|*" -S "*) runtime="" ;;
+  *" -shared "*) runtime="-nostdlib -Wl,-shared -Wl,--sysroot=$sysroot" ;;
+  *) runtime="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib -Wl,--sysroot=$sysroot $crt0 $builtins $sysroot/lib/libc.so" ;;
+esac
+exec $clang --target=$target $link_flags -Wno-unused-command-line-argument -D_GNU_SOURCE -D_POSIX_C_SOURCE=200809L -D_DEFAULT_SOURCE -ffreestanding -fno-builtin -fPIC -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags -nostdinc -isystem "$resource_dir/include" -isystem "$sysroot/lib/include" \$runtime -L"$sysroot/lib" "\$@"
+WRAP
+chmod +x "$build/astia-cc"
+
+log configuring
+cd "$src"
+./configure \
+    --host="$target" --build=x86_64-pc-linux-gnu --prefix=/ \
+    --disable-gui --without-x --disable-netbeans \
+    --disable-xsmp --disable-xsmp-interact \
+    --disable-nls --disable-gpm --disable-acl --disable-selinux \
+    --disable-smack --disable-libsodium --disable-canberra \
+    --with-tlib=ncursesw \
+    CC="$build/astia-cc" LIBS="-ltinfo" \
+    ac_cv_func_sigsetjmp=no ac_cv_func_siglongjmp=no \
+    >"$build/configure.log" 2>&1
+
+log building
+make -j "$jobs" >"$build/make.log" 2>&1
+
+log installing
+make install DESTDIR="$STAGING" >"$build/install.log" 2>&1
+
+# Payloads cannot carry symlinks (vi, ex, view, vimdiff, ...).
+find "$STAGING" -type l -delete
+
+if [ -f "$STAGING/bin/vim" ] && command -v strip >/dev/null 2>&1; then
+    strip "$STAGING/bin/vim" || true
+fi
+
+test -x "$STAGING/bin/vim" || {
+    echo "vim: expected binary missing" >&2
+    exit 1
+}
+
+log "built $(du -h "$STAGING/bin/vim" | cut -f1) vim"
