@@ -1,7 +1,7 @@
 # OpenSSH server.  Installed disabled: enabling it needs a host key (the
 # package creates the locked sshd account through its users entry).
 description: OpenSSH daemon
-exec: /usr/sbin/sshd
+exec: /sbin/sshd
 args:
   - -D
   - -e
@@ -11,4 +11,4 @@ restart: on-failure
 restart-limit: 3
 working-directory: /
 environment:
-  PATH: /bin:/usr/bin
+  PATH: /bin
