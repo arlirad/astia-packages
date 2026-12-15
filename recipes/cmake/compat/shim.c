@@ -74,55 +74,6 @@ int lutimes(const char* path, const struct timeval times[2]) {
                      AT_SYMLINK_NOFOLLOW);
 }
 
-int getgrgid_r(gid_t gid, struct group* group, char* buffer, size_t length,
-               struct group** result) {
-    struct group* found = getgrgid(gid);
-
-    if (found == NULL) {
-        *result = NULL;
-
-        return 0;
-    }
-
-    const size_t name_length = strlen(found->gr_name) + 1;
-
-    if (name_length > length)
-        return ERANGE;
-
-    memcpy(buffer, found->gr_name, name_length);
-
-    *group        = *found;
-    group->gr_name = buffer;
-    *result        = group;
-
-    return 0;
-}
-
-
-int getgrnam_r(const char* name, struct group* group, char* buffer, size_t length,
-               struct group** result) {
-    struct group* found = getgrnam(name);
-
-    if (found == NULL) {
-        *result = NULL;
-
-        return 0;
-    }
-
-    const size_t name_length = strlen(found->gr_name) + 1;
-
-    if (name_length > length)
-        return ERANGE;
-
-    memcpy(buffer, found->gr_name, name_length);
-
-    *group         = *found;
-    group->gr_name = buffer;
-    *result         = group;
-
-    return 0;
-}
-
 int mknod(const char* path, mode_t mode, dev_t device) {
     (void) path;
     (void) mode;
