@@ -8,11 +8,11 @@ file: lib/libevent_core.a
 upstream:
   asset: 'https://github.com/libevent/libevent/releases/download/release-{version}-stable/libevent-{version}-stable.tar.gz'
 build_requires:
-  - libc
+  - libc >=0.1.35
 install:
   - from: build/out/lib
     to: lib
   - from: build/out/include
     to: lib/include
 depends:
-  - libc >=0.1.2
+  - libc >=0.1.35

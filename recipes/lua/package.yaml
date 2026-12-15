@@ -7,9 +7,9 @@ upstream:
   url: https://www.lua.org/ftp/
   pattern: 'lua-(?P<version>[0-9]+\.[0-9]+\.[0-9]+)\.tar\.gz'
 build_requires:
-  - libc
+  - libc >=0.1.35
 depends:
-  - libc >=0.1.2
+  - libc >=0.1.35
 install:
   - from: build/out/bin
     to: bin

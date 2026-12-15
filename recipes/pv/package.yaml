@@ -9,10 +9,10 @@ upstream:
   # tarball is pinned explicitly instead of following {version}.
   asset: https://www.ivarch.com/programs/sources/pv-1.12.7.tar.gz
 build_requires:
-  - libc
+  - libc >=0.1.35
   - ncurses
 depends:
-  - libc
+  - libc >=0.1.35
   # libtinfo.so.6 first ships in ncurses 6.6.6.
   - ncurses >=6.6.6
 install:

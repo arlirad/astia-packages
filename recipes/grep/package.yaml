@@ -8,9 +8,9 @@ upstream:
   url: https://ftp.gnu.org/gnu/grep/
   pattern: 'grep-(?P<version>[0-9]+\.[0-9]+(?:\.[0-9]+)?)\.tar\.xz'
 build_requires:
-  - libc
+  - libc >=0.1.35
 depends:
-  - libc >=0.1.2
+  - libc >=0.1.35
 install:
   - from: build/src/grep
     to: bin/grep

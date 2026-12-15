@@ -9,9 +9,9 @@ upstream:
   # tarball is pinned explicitly instead of following {version}.
   asset: https://downloads.sourceforge.net/psmisc/psmisc-23.7.tar.xz
 build_requires:
-  - libc
+  - libc >=0.1.35
 depends:
-  - libc
+  - libc >=0.1.35
 install:
   - from: build/src/killall
     to: bin/killall

@@ -8,9 +8,9 @@ upstream:
   kind: release
   asset: https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.49/pcre2-10.49.tar.gz
 build_requires:
-  - libc
+  - libc >=0.1.35
 depends:
-  - libc
+  - libc >=0.1.35
 install:
   - from: build/out/lib/libpcre2-8.a
     to: lib/libpcre2-8.a

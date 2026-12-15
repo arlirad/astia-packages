@@ -9,6 +9,6 @@ upstream:
   tag: '^openssl-(?P<version>3\.[0-9]+\.[0-9]+)$'
   asset: 'https://github.com/openssl/openssl/releases/download/openssl-{version}/openssl-{version}.tar.gz'
 build_requires:
-  - libc
+  - libc >=0.1.35
 depends:
-  - libc >=0.1.2
+  - libc >=0.1.35

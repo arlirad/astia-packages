@@ -7,11 +7,11 @@ upstream:
   kind: release
   asset: https://ftp.gnu.org/gnu/bash/bash-5.3.tar.gz
 build_requires:
-  - libc
+  - libc >=0.1.35
   - readline
   - ncurses
 depends:
-  - libc
+  - libc >=0.1.35
   - ncurses
 install:
   - from: build/out/bin/bash

@@ -6,10 +6,10 @@ upstream:
   kind: github-releases
   repo: westes/flex
 build_requires:
-  - libc
+  - libc >=0.1.35
   - m4
 depends:
-  - libc >=0.1.2
+  - libc >=0.1.35
   - m4 >=1.4.21
 install:
   - from: build/out/bin

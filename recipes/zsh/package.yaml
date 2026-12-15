@@ -7,7 +7,7 @@ upstream:
   url: https://www.zsh.org/pub/
   pattern: 'href="zsh-(?P<version>[0-9]+\.[0-9]+(?:\.[0-9]+)?)\.tar\.xz"'
 build_requires:
-  - libc
+  - libc >=0.1.35
   - ncurses
 install:
   - from: build/output/zsh

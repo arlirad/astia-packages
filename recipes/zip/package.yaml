@@ -7,9 +7,9 @@ upstream:
   kind: release
   asset: https://downloads.sourceforge.net/infozip/zip30.tar.gz
 build_requires:
-  - libc
+  - libc >=0.1.35
 depends:
-  - libc
+  - libc >=0.1.35
 install:
   - from: zip
     to: bin/zip

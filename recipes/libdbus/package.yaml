@@ -8,9 +8,9 @@ upstream:
   git: https://gitlab.freedesktop.org/dbus/dbus.git
   asset: 'https://dbus.freedesktop.org/releases/dbus/dbus-{version}.tar.xz'
 build_requires:
-  - libc
+  - libc >=0.1.35
 depends:
-  - libc >=0.1.24
+  - libc >=0.1.35
 install:
   - from: build/lib/libdbus-1.so.3
     to: lib/libdbus-1.so.3

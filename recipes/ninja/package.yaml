@@ -12,6 +12,6 @@ install:
     to: bin
     mode: "0755"
 build_requires:
-  - libc
+  - libc >=0.1.35
   - gcc
   - binutils

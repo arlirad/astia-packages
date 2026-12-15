@@ -8,9 +8,9 @@ upstream:
   kind: github-releases
   repo: madler/zlib
 build_requires:
-  - libc
+  - libc >=0.1.35
 depends:
-  - libc >=0.1.2
+  - libc >=0.1.35
 install:
   - from: build/out/lib/libz.a
     to: lib/libz.a

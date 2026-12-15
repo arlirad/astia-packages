@@ -9,9 +9,9 @@ upstream:
   tag: '^v(?P<version>[0-9]+\.[0-9]+\.[0-9]+)$'
   asset: 'https://github.com/arlirad/netutils/archive/refs/tags/v{version}.tar.gz'
 build_requires:
-  - libc
+  - libc >=0.1.35
 depends:
-  - libc >=0.1.2
+  - libc >=0.1.35
 install:
   - from: build/bin
     to: bin

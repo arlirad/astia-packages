@@ -7,10 +7,10 @@ upstream:
   kind: release
   asset: https://download.samba.org/pub/rsync/src/rsync-3.5.2.tar.gz
 build_requires:
-  - libc
+  - libc >=0.1.35
   - zlib
 depends:
-  - libc
+  - libc >=0.1.35
 install:
   - from: build/out/bin/rsync
     to: bin/rsync

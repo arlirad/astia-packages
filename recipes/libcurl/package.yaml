@@ -8,10 +8,10 @@ upstream:
   repo: curl/curl
   prefix: curl-
 build_requires:
-  - libc
+  - libc >=0.1.35
   - mbedtls
 depends:
-  - libc >=0.1.24
+  - libc >=0.1.35
   - mbedtls >=3.6.4
 install:
   - from: result/libcurl.so

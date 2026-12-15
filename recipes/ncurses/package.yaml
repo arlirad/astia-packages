@@ -3,7 +3,7 @@ summary: "ncurses: terminal handling library (wide-character, terminfo and tools
 license: X11
 version: "6.6.6"
 build_requires:
-  - libc
+  - libc >=0.1.35
 upstream:
   kind: release
   # The package version is bumped for Astia payload changes, so the upstream

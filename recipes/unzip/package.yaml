@@ -8,9 +8,9 @@ upstream:
   kind: release
   asset: https://downloads.sourceforge.net/infozip/unzip60.tar.gz
 build_requires:
-  - libc
+  - libc >=0.1.35
 depends:
-  - libc
+  - libc >=0.1.35
 install:
   - from: unzip
     to: bin/unzip

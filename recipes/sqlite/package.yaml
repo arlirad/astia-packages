@@ -7,9 +7,9 @@ binary: bin/sqlite3
 upstream:
   asset: 'https://sqlite.org/2026/sqlite-autoconf-3540100.tar.gz'
 build_requires:
-  - libc
+  - libc >=0.1.35
 depends:
-  - libc >=0.1.22
+  - libc >=0.1.35
 install:
   - from: build/out/bin
     to: bin

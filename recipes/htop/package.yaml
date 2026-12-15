@@ -6,10 +6,10 @@ upstream:
   kind: github-releases
   repo: htop-dev/htop
 build_requires:
-  - libc
+  - libc >=0.1.35
   - ncurses
 depends:
-  - libc >=0.1.23
+  - libc >=0.1.35
   - ncurses >=6.6.0
 install:
   - from: build/out/bin

@@ -6,11 +6,11 @@ upstream:
   kind: github-releases
   repo: tmux/tmux
 build_requires:
-  - libc
+  - libc >=0.1.35
   - libevent
   - ncurses
 depends:
-  - libc >=0.1.14
+  - libc >=0.1.35
   - libevent >=2.1.12
   - ncurses >=6.6.0
 install:

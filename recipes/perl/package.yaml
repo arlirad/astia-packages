@@ -6,9 +6,9 @@ version: "5.44.0"
 upstream:
   asset: 'https://www.cpan.org/src/5.0/perl-{version}.tar.gz'
 build_requires:
-  - libc
+  - libc >=0.1.35
 depends:
-  - libc >=0.1.2
+  - libc >=0.1.35
 install:
   - from: build/out/bin/perl
     to: bin/perl

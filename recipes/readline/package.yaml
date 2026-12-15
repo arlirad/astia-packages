@@ -9,7 +9,7 @@ upstream:
   kind: release
   asset: https://ftp.gnu.org/gnu/readline/readline-8.3.tar.gz
 build_requires:
-  - libc
+  - libc >=0.1.35
   - ncurses
 install:
   - from: build/out/lib/libreadline.a

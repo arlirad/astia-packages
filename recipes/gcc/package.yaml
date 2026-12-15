@@ -7,7 +7,7 @@ upstream:
   kind: release
   asset: https://ftp.gnu.org/gnu/gcc/gcc-16.2.0/gcc-16.2.0.tar.xz
 build_requires:
-  - libc
+  - libc >=0.1.35
   - binutils
   - ld
 depends:

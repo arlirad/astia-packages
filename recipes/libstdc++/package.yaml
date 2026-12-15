@@ -8,4 +8,4 @@ upstream:
   path: recipes/libstdc++
 library: lib/libstdc++.so.6
 depends:
-  - libc
+  - libc >=0.1.35

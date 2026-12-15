@@ -8,11 +8,11 @@ upstream:
   url: https://ftp.gnu.org/gnu/autoconf/
   pattern: 'autoconf-(?P<version>[0-9]+\.[0-9]+(?:\.[0-9]+)?)\.tar\.xz'
 build_requires:
-  - libc
+  - libc >=0.1.35
   - perl
   - m4
 depends:
-  - libc >=0.1.2
+  - libc >=0.1.35
   - perl >=5.44.0
   - m4 >=1.4.21
 install:

@@ -6,9 +6,9 @@ binary: bin/tree
 upstream:
   asset: https://github.com/Old-Man-Programmer/tree/archive/refs/tags/{version}.tar.gz
 build_requires:
-  - libc
+  - libc >=0.1.35
 depends:
-  - libc
+  - libc >=0.1.35
 install:
   - from: tree
     to: bin/tree

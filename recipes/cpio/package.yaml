@@ -7,9 +7,9 @@ upstream:
   kind: release
   asset: https://ftp.gnu.org/gnu/cpio/cpio-2.15.tar.gz
 build_requires:
-  - libc
+  - libc >=0.1.35
 depends:
-  - libc
+  - libc >=0.1.35
 install:
   - from: build/out/bin/cpio
     to: bin/cpio
