@@ -34,7 +34,7 @@
 #define DBUS_SESSION_CONFIG_FILE "/usr/local/share/dbus-1/session.conf"
 #define DBUS_SESSION_SOCKET_DIR "/tmp"
 #define DBUS_DAEMON_NAME "dbus-daemon"
-#define DBUS_SYSTEM_BUS_DEFAULT_ADDRESS  "unix:path=/usr/local/var/run/dbus/system_bus_socket"
+#define DBUS_SYSTEM_BUS_DEFAULT_ADDRESS  "unix:path=/run/dbus/system_bus_socket"
 #define DBUS_SESSION_BUS_CONNECT_ADDRESS  "autolaunch:"
 #define DBUS_MACHINE_UUID_FILE "/usr/local/var/lib/dbus/machine-id"
 #define DBUS_DAEMONDIR "/usr/local/bin"
