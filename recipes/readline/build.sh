@@ -56,20 +56,6 @@ exec $clang $link_flags --target=$target -ffreestanding -fno-builtin -fPIE \
 WRAP
 chmod +x "$build/astia-cc"
 
-# Readline assumes VEOL exists on every termios system; Astia's c_cc array
-# keeps the glibc indexes it implements and has no end-of-line slot.
-python3 - "$source/rltty.c" <<'PATCH'
-import pathlib
-import sys
-
-path = pathlib.Path(sys.argv[1])
-text = path.read_text()
-old = "  _rl_tty_chars.t_eol = tiop->c_cc[VEOL];"
-new = "#ifdef VEOL\n" + old + "\n#endif"
-if old in text:
-    path.write_text(text.replace(old, new, 1))
-PATCH
-
 cd "$build"
 CONFIG_SITE=/dev/null \
 CC="$build/astia-cc" \

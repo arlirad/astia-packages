@@ -32,35 +32,6 @@ def patch(path, old, new):
     open(full, "w").write(text.replace(old, new, 1))
 
 
-# Astia's termios c_cc has the 11 POSIX indexes; skip the Linux extras.
-patch("include/ttyutils.h",
-      """\ttp->c_cc[VEOL]     = _POSIX_VDISABLE;
-\ttp->c_cc[VREPRINT] = CREPRINT;
-\ttp->c_cc[VDISCARD] = CDISCARD;
-\ttp->c_cc[VWERASE]  = CWERASE;
-\ttp->c_cc[VLNEXT]   = CLNEXT;
-\ttp->c_cc[VEOL2]    = _POSIX_VDISABLE;
-""",
-      """#ifdef VEOL
-\ttp->c_cc[VEOL]     = _POSIX_VDISABLE;
-#endif
-#ifdef VREPRINT
-\ttp->c_cc[VREPRINT] = CREPRINT;
-#endif
-#ifdef VDISCARD
-\ttp->c_cc[VDISCARD] = CDISCARD;
-#endif
-#ifdef VWERASE
-\ttp->c_cc[VWERASE]  = CWERASE;
-#endif
-#ifdef VLNEXT
-\ttp->c_cc[VLNEXT]   = CLNEXT;
-#endif
-#ifdef VEOL2
-\ttp->c_cc[VEOL2]    = _POSIX_VDISABLE;
-#endif
-""")
-
 # sys/syscall.h is absent; SYS_openat2 then stays undefined and the
 # fallback path is used.
 patch("lib/fileutils.c",
