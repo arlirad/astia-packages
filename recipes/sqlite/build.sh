@@ -50,7 +50,7 @@ chmod +x "$build/astia-cc"
 cd "$source"
 CC="$build/astia-cc" ./configure \
     --host="$target" --build=x86_64-pc-linux-gnu --prefix=/ \
-    --disable-shared --disable-readline --disable-math \
+    --enable-shared --disable-readline --disable-math \
     >"$build/configure.log" 2>&1
 
 make -j "$jobs" >"$build/make.log" 2>&1

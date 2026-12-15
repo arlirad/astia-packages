@@ -16,6 +16,11 @@ install:
     mode: "0755"
   - from: build/out/lib/libsqlite3.a
     to: lib/libsqlite3.a
+  # The shared library keeps its soname for the runtime and the plain name
+  # for linking; the recipe copies files, so both are real files.
+  - from: build/out/lib/libsqlite3.so*
+    to: lib/
+    mode: "0755"
   - from: build/out/lib/pkgconfig
     to: lib/pkgconfig
   - from: build/out/include
