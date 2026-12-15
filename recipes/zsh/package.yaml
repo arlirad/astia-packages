@@ -9,6 +9,9 @@ upstream:
 build_requires:
   - libc >=0.1.35
   - ncurses
+depends:
+  - libc >=0.1.2
+  - ncurses
 install:
   - from: build/output/zsh
     to: bin/zsh
