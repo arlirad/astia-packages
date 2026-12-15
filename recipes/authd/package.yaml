@@ -1,0 +1,23 @@
+name: authd
+summary: "Astia authentication broker"
+license: MIT
+architectures: [x86_64, aarch64]
+binary: bin/authd
+upstream:
+  git: https://github.com/arlirad/authd.git
+  tag: '^v(?P<version>[0-9]+\.[0-9]+\.[0-9]+)$'
+  asset: 'https://github.com/arlirad/authd/archive/refs/tags/v{version}.tar.gz'
+depends:
+  - libc
+build_requires:
+  - libc
+  - kernel
+install:
+  - from: build/bin
+    to: bin
+    mode: "0755"
+    base: source
+  - from: config/etc/authd/authd.yaml
+    to: etc/authd/authd.yaml
+    base: recipe
+    config: true
