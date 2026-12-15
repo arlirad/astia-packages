@@ -28,7 +28,7 @@ builtins=$(find "$resource_dir" -name "libclang_rt.builtins-x86_64.a" -print -qu
 gcc_version=$(find "$sysroot/lib/include/c++" -mindepth 1 -maxdepth 1 -type d -print 2>/dev/null |
     sed 's|.*/||' | sort -V | tail -1)
 gcc_include=$sysroot/lib/include/c++/$gcc_version
-libstdcxx=$sysroot/$target/lib/libstdc++.a
+libstdcxx=$sysroot/lib/gcc/$target/$gcc_version/libstdc++.a
 libgcc=$sysroot/lib/gcc/$target/$gcc_version/libgcc.a
 crt0=$sysroot/lib/crt0.o
 libc=$sysroot/lib/libc.a
