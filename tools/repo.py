@@ -424,7 +424,10 @@ def build(name, config, force=False):
                  "-s", "--repo", f"file://{ROOT}"])
 
             for requirement in requires:
-                run([config["astia"]["pkg"], "--root", str(prefix), "-i", requirement])
+                # pkg resolves the newest version; the recipe constraint is
+                # metadata for the published manifest, not an operand.
+                run([config["astia"]["pkg"], "--root", str(prefix),
+                     "--arch", arch, "-i", requirement.split()[0]])
 
         environment = os.environ.copy()
         environment.update({
