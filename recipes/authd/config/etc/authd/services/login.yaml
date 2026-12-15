@@ -1,0 +1,8 @@
+# Console login: a password through authd, then the account lockout check.
+executables:
+  - /bin/login
+auth:
+  - module: password
+    control: required
+account:
+  - module: faillock
