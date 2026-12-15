@@ -24,3 +24,10 @@ install:
     to: etc/authd/authd.yaml
     base: recipe
     config: true
+  - from: build/lib
+    to: lib
+    mode: "0755"
+    base: source
+  - from: include/security
+    to: lib/include/security
+    base: source
