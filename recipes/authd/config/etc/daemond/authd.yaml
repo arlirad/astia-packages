@@ -4,5 +4,7 @@ description: Authentication broker
 exec: /bin/authd
 args:
   - --bus
+environment:
+  DBUS_SYSTEM_BUS_ADDRESS: unix:path=/run/dbus/system_bus_socket
 restart: on-failure
 restart-limit: 3
