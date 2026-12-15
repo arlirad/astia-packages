@@ -10,13 +10,3 @@
 #define __builtin_signbitf __builtin_signbit
 #define __builtin_signbitl __builtin_signbit
 
-/* libc 0.1.x does not ship atoll yet; libstdc++'s <cstdlib> exposes it as
- * soon as the C99 stdlib feature macros are enabled, so declare it before
- * any header is processed. */
-#ifdef __cplusplus
-extern "C" {
-#endif
-long long atoll(const char* nptr);
-#ifdef __cplusplus
-}
-#endif

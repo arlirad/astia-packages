@@ -52,12 +52,6 @@ fi
 
 mkdir -p "$build/output"
 
-# The libc has no tmpfile(); make calls it for anonymous temporary files.
-$clang --target="$target" -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin \
-    -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags \
-    -nostdinc -isystem "$resource_dir/include" \
-    -isystem "$root/../common/overlay" -isystem "$sysroot/lib/include" -c "$root/compat/tmpfile_compat.c" \
-    -o "$build/tmpfile_compat.o"
 config_compat_dir=${TMPDIR:-/tmp}/astia-make-config-$(printf '%s' "$build" |
     sha256sum | awk '{print $1}')
 mkdir -p "$config_compat_dir"
@@ -144,7 +138,7 @@ CONFIG_SITE="$build/config.site" \
     CC="$compiler_launcher" \
     CFLAGS='-O2' \
     LDFLAGS="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib -L$config_compat_dir" \
-    LIBS="$build/tmpfile_compat.o $config_compat_dir/crt0.o $config_compat_dir/libclang_rt.builtins.a $sysroot/lib/libc.so"
+    LIBS="$config_compat_dir/crt0.o $config_compat_dir/libclang_rt.builtins.a $sysroot/lib/libc.so"
 
 # The generated makefiles drive the host make; only the compiler is Astia's.
 make -C "$build" -j "$jobs"
