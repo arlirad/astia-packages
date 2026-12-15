@@ -6,7 +6,7 @@ set -eu
 : "${SOURCE:?}" "${WORK:?}" "${PREFIX:?}"
 
 arch=${ASTIA_ARCH:-x86_64}
-stub=$PREFIX/usr/lib/astia/kernel/uki-stub.efi
+stub=$PREFIX/lib/astia/kernel/uki-stub.efi
 
 # The UKI stub is an x86_64 EFI application; other architectures build the
 # tools without one.
