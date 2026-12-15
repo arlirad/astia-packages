@@ -118,10 +118,10 @@ CONFIG_SITE="$build/config.site" \
     "$config_compat_dir/source/configure" \
     --host="$target" \
     --build=x86_64-pc-linux-gnu \
-    --prefix=/usr \
-    --bindir=/usr/bin \
-    --sbindir=/usr/sbin \
-    --libexecdir=/usr/libexec \
+    --prefix=/ \
+    --bindir=/bin \
+    --sbindir=/sbin \
+    --libexecdir=/libexec \
     --sysconfdir=/etc/ssh \
     --with-privsep-user=sshd \
     --with-privsep-path=/var/empty \
