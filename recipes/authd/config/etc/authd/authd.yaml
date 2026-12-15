@@ -1,6 +1,9 @@
 # Global defaults for authd(8): the credential store, the lockout state and
 # the lockout policy.  Service stacks live in /etc/authd/services/*.yaml.
 credential_store: /var/authd/passwd.db
+account_store: /var/authd/accounts.db
+passwd_file: /etc/passwd
+group_file: /etc/group
 lockout_state: /var/authd/faillock
 retry: 3
 deny: 5
