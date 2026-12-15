@@ -48,7 +48,7 @@ groups:
     - tar
     - tree
     - unzip
-    - xxd
+    - vim
     - xz
     - zip
     - zstd

@@ -36,6 +36,7 @@ recipes:
   - nano
   - htop
   - cfdisk
+  - vim
   - jq
   - patch
   - pkg
