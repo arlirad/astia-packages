@@ -9,9 +9,11 @@ upstream:
   asset: 'https://github.com/arlirad/authd/archive/refs/tags/v{version}.tar.gz'
 depends:
   - libc
+  - libdbus
 build_requires:
   - libc
   - kernel
+  - libdbus
   - sqlite
 install:
   - from: build/bin
