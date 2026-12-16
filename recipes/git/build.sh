@@ -10,12 +10,32 @@ source=$SOURCE
 sysroot=$PREFIX
 crt0=${ASTIA_CRT0:-$sysroot/lib/crt0.o}
 clang=${CLANG:-clang}
-target=${ASTIA_TARGET:-x86_64-unknown-elf}
+arch=${ASTIA_ARCH:-x86_64}
+case "$arch" in
+    x86_64)
+        target=${ASTIA_TARGET:-x86_64-unknown-elf}
+        arch_flags=-mno-red-zone
+        builtins_glob=libclang_rt.builtins-x86_64.a
+        cargo_target=
+        ;;
+    aarch64)
+        target=${ASTIA_TARGET:-aarch64-unknown-elf}
+        arch_flags="-mno-outline-atomics -mstrict-align"
+        builtins_glob=libclang_rt.builtins-aarch64.a
+        # The Rust components need an AArch64 target; the C side links the
+        # staticlib into the Astia image.
+        cargo_target=aarch64-unknown-linux-gnu
+        ;;
+    *) echo "git: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
+esac
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
 
 source=$(CDPATH= cd -- "$source" && pwd)
 resource_dir=$("$clang" --target="$target" -print-resource-dir)
-builtins=$(find "$resource_dir" -name "libclang_rt.builtins-x86_64.a" -print -quit)
+builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit)
+if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
+    builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
 if [ -z "$builtins" ]; then
     echo "git: clang compiler builtins not found" >&2
     exit 1
@@ -28,6 +48,14 @@ fi
 
 mkdir -p "$build"
 
+# The build probes -ldl/-lm/-lrt/-lpthread; keep them inside the Astia
+# sysroot instead of silently reaching host libraries (as the native
+# x86_64 link does).
+mkdir -p "$build/stubs"
+for stub in dl m rt pthread util; do
+    ar rcs "$build/stubs/lib$stub.a"
+done
+
 cat >"$build/astia-cc" <<WRAP
 #!/bin/sh
 case " \$* " in
@@ -35,7 +63,7 @@ case " \$* " in
   *" -shared "*) runtime="-nostdlib -Wl,-shared -Wl,--sysroot=$sysroot" ;;
   *) runtime="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib -Wl,--allow-shlib-undefined -Wl,--sysroot=$sysroot $crt0 $builtins $sysroot/lib/libc.so" ;;
 esac
-exec $clang --target=$target -Wno-unused-command-line-argument -D_POSIX_C_SOURCE=200809L -D_GNU_SOURCE -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem "$resource_dir/include" -isystem "$root/../common/overlay" -isystem "$sysroot/lib/include" \$runtime -L"$sysroot/lib" "\$@"
+exec $clang --target=$target -Wno-unused-command-line-argument -D_POSIX_C_SOURCE=200809L -D_GNU_SOURCE -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags -nostdinc -isystem "$resource_dir/include" -isystem "$root/../common/overlay" -isystem "$sysroot/lib/include" \$runtime -L"$sysroot/lib" -L"$build/stubs" "\$@"
 WRAP
 chmod +x "$build/astia-cc"
 launcher=${TMPDIR:-/tmp}/astia-git-cc-$(printf '%s' "$build" | sha256sum | awk '{print $1}')
@@ -68,7 +96,12 @@ CONFIG_SITE="$build/config.site" \
     --with-expat="$sysroot" \
     CC="$launcher"
 
-make -C "$source" -j "$jobs" \
+cargo_arg=
+if [ -n "$cargo_target" ]; then
+    cargo_arg="CARGO_BUILD_TARGET=$cargo_target"
+fi
+
+make -C "$source" -j "$jobs" $cargo_arg \
     NO_PERL=YesPlease \
     NO_PYTHON=YesPlease \
     NO_TCLTK=YesPlease \
@@ -77,7 +110,7 @@ make -C "$source" -j "$jobs" \
     FSMONITOR_DAEMON_BACKEND= \
     FSMONITOR_OS_SETTINGS=
 
-make -C "$source" install \
+make -C "$source" install $cargo_arg \
     DESTDIR="$build/out" \
     NO_PERL=YesPlease \
     NO_PYTHON=YesPlease \
