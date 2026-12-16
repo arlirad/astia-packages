@@ -14,7 +14,25 @@ set -eu
 build=$WORK/build
 sysroot=$PREFIX
 clang=${CLANG:-clang}
-target=${ASTIA_TARGET:-x86_64-unknown-elf}
+arch=${ASTIA_ARCH:-x86_64}
+case "$arch" in
+    x86_64)
+        target=${ASTIA_TARGET:-x86_64-unknown-elf}
+        arch_flags=-mno-red-zone
+        builtins_name=libclang_rt.builtins-x86_64.a
+        link_flags=
+        ;;
+    aarch64)
+        target=${ASTIA_TARGET:-aarch64-unknown-elf}
+        arch_flags="-mno-outline-atomics -mstrict-align"
+        builtins_name=libclang_rt.builtins-aarch64.a
+        link_flags=-fuse-ld=lld
+        ;;
+    *)
+        echo "util-linux: unknown ASTIA_ARCH '$arch'" >&2
+        exit 1
+        ;;
+esac
 crt0=${ASTIA_CRT0:-$sysroot/lib/crt0.o}
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
 
@@ -139,6 +157,14 @@ patch("sys-utils/flock.c",
       "int api = API_FLOCK;",
       "int api = API_FCNTL_OFD;")
 
+# fallocate is gated on the Linux platform name, but what it needs
+# (fallocate/posix_fallocate) is in the Astia libc.
+patch("configure",
+      """    yes:*)
+      as_fn_error $? \"fallocate selected for non-linux system\" \"$LINENO\" 5;;""",
+      """    yes:*)
+      build_fallocate=yes ;;""")
+
 # ifconf/SIOCGIFCONF are absent; libuuid falls back to a random node id.
 patch("libuuid/src/gen_uuid.c",
       "static int get_node_id(unsigned char *node_id)\n{\n#ifdef HAVE_NET_IF_H\n",
@@ -152,13 +178,16 @@ prefix=$sysroot
 target=$target
 clang=$clang
 resource_dir=\$("\$clang" --target="\$target" -print-resource-dir)
-builtins=\$(find "\$resource_dir" -name "libclang_rt.builtins-x86_64.a" -print -quit)
+builtins=\$(find "\$resource_dir" -name "$builtins_name" -print -quit)
+if [ -z "\$builtins" ] && [ "$arch" = aarch64 ]; then
+    builtins=\$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
 case " \$* " in
   *" -c "*|*" -E "*|*" -S "*) runtime="" ;;
   *" -shared "*) runtime="-nostdlib -Wl,-shared -Wl,--sysroot=\$prefix" ;;
   *) runtime="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,\$prefix/lib -Wl,--sysroot=\$prefix $crt0 \$builtins \$prefix/lib/libc.so" ;;
 esac
-exec "\$clang" --target="\$target" -Wno-unused-command-line-argument -D_GNU_SOURCE -D_POSIX_C_SOURCE=200809L -D_DEFAULT_SOURCE -ffreestanding -fno-builtin -fPIC -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem "\$resource_dir/include" -isystem "\$prefix/lib/include" \$runtime -L"\$prefix/lib" "\$@"
+exec "\$clang" --target="\$target" -Wno-unused-command-line-argument -D_GNU_SOURCE -D_POSIX_C_SOURCE=200809L -D_DEFAULT_SOURCE -ffreestanding -fno-builtin -fPIC -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags $link_flags -nostdinc -isystem "\$resource_dir/include" -isystem "\$prefix/lib/include" \$runtime -L"\$prefix/lib" "\$@"
 WRAP
 chmod +x "$build/astia-cc"
 
@@ -173,16 +202,16 @@ CC="$build/astia-cc" PKG_CONFIG=false \
     --disable-shared --enable-static --disable-nls --without-python \
     --disable-all-programs --enable-libuuid --enable-libfdisk \
     --enable-libsmartcols --enable-libblkid --enable-fdisks \
-    --enable-hexdump --enable-whereis --enable-wipefs \
+    --enable-hexdump --enable-whereis --enable-wipefs --enable-fallocate \
     >configure.log 2>&1
 
 # The compat flags go to make, not configure: autoconf's "undeclared
 # builtins" probe misreads a freestanding CFLAGS as a broken compiler.
-make -j "$jobs" cfdisk hexdump column whereis flock setsid wipefs \
+make -j "$jobs" cfdisk hexdump column whereis flock setsid wipefs fallocate \
     CFLAGS="-O2 -g -include sys/time.h -DASTIA_NO_IFCONF" >make.log 2>&1
 
 mkdir -p "$STAGING/bin"
-for program in cfdisk hexdump column whereis flock setsid wipefs; do
+for program in cfdisk hexdump column whereis flock setsid wipefs fallocate; do
     if [ ! -x "$build/$program" ]; then
         echo "$program: expected binary missing" >&2
         exit 1

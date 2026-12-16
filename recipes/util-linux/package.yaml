@@ -4,6 +4,7 @@ name: util-linux
 version: "2.42.4"
 summary: "util-linux: partition editor, text, terminal and system utilities"
 license: GPL-2.0-or-later
+architectures: [x86_64, aarch64]
 binary: bin/cfdisk
 upstream:
   kind: release
@@ -22,3 +23,4 @@ verify:
   - bin/flock
   - bin/setsid
   - bin/wipefs
+  - bin/fallocate
