@@ -18,6 +18,7 @@ groups:
     - libstdc++
     - coreutils
     - sysutils
+    - util-linux
     - netctl
     - netutils
     - dhcpcd
