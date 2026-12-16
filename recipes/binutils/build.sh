@@ -13,13 +13,29 @@ ASTIA_CRT0=$PREFIX/lib/crt0.o
 : "${SOURCE:?}" "${STAGING:?}" "${WORK:?}" "${VERSION:?}"
 : "${ASTIA_SYSROOT:?}" "${ASTIA_CRT0:?}"
 
-target=${ASTIA_TARGET:-x86_64-unknown-elf}
+arch=${ASTIA_ARCH:-x86_64}
+case "$arch" in
+    x86_64)
+        target=${ASTIA_TARGET:-x86_64-unknown-elf}
+        arch_flags=-mno-red-zone
+        builtins_glob=libclang_rt.builtins-x86_64.a
+        ;;
+    aarch64)
+        target=${ASTIA_TARGET:-aarch64-unknown-elf}
+        arch_flags="-mno-outline-atomics -mstrict-align"
+        builtins_glob=libclang_rt.builtins-aarch64.a
+        ;;
+    *) echo "binutils: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
+esac
 clang=${CLANG:-clang}
 host_cc=${CC_FOR_BUILD:-cc}
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
 
 resource_dir=$($clang --target="$target" -print-resource-dir)
-builtins=$(find "$resource_dir" -name 'libclang_rt.builtins-x86_64.a' -print -quit)
+builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit)
+if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
+    builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
 
 if [ -z "$builtins" ]; then
     echo "binutils: clang builtins not found below $resource_dir" >&2
@@ -51,7 +67,7 @@ for arg in "\$@"; do
     esac
 done
 base="$clang --target=$target -U__linux__ -ffreestanding -fno-builtin \\
-    -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -fPIC \\
+    -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags -fPIC \\
     -nostdinc -isystem $resource_dir/include -isystem $ASTIA_SYSROOT/lib/include"
 if [ "\$link" = 0 ]; then exec \$base "\$@"; fi
 if [ "\$reloc" = 1 ]; then exec \$base -nostdlib "\$@"; fi
@@ -201,7 +217,7 @@ CFLAGS="-O2 -g0" \
     --disable-nls --disable-werror \
     --disable-gdb --disable-sim --disable-gprofng --disable-gold \
     --disable-plugins --disable-libdecnumber --disable-readline --disable-libctf \
-    --enable-targets=x86_64-elf \
+    --enable-targets=$arch-elf \
     --without-zlib --without-zstd --without-debuginfod \
     --disable-shared --enable-deterministic-archives
 

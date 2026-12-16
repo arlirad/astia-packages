@@ -440,9 +440,10 @@ def build(name, config, force=False):
             wrapper.write_text(
                 '#!/bin/sh\n'
                 'for arg in "$@"; do\n'
-                '    if [ "$arg" = "-c" ]; then\n'
-                f'        exec {clang} "$@"\n'
-                '    fi\n'
+                '    case "$arg" in\n'
+                '        -c|-E|-S|-M|-MM)\n'
+                f'            exec {clang} "$@" ;;\n'
+                '    esac\n'
                 'done\n'
                 f'exec {clang} -fuse-ld=lld "$@"\n'
             )
