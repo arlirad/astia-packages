@@ -1,0 +1,21 @@
+name: util-linux
+# The package version is bumped for Astia payload changes, so the upstream
+# tarball is pinned explicitly instead of following {version}.
+version: "2.42.4"
+summary: "util-linux: partition editor, terminal and text utilities"
+license: GPL-2.0-or-later
+binary: bin/cfdisk
+upstream:
+  kind: release
+  asset: https://cdn.kernel.org/pub/linux/utils/util-linux/v2.42/util-linux-2.42.4.tar.xz
+build_requires:
+  - libc >=0.1.35
+  - ncurses
+depends:
+  - libc >=0.1.35
+  - ncurses >=6.6.0
+verify:
+  - bin/cfdisk
+  - bin/hexdump
+  - bin/stty
+  - bin/column
