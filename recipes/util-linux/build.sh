@@ -128,6 +128,17 @@ patch("sys-utils/flock.c",
       "#define EX_CANTCREAT 73\n"
       "#endif\n")
 
+# flock(2) is a stub in Astia libc (there is no kernel lock provider for
+# it), but fcntl record locks are implemented; make the tool use those by
+# default instead of the OFD variant the kernel does not know.
+patch("sys-utils/flock.c",
+      "int cmd = (block & LOCK_NB) ? F_OFD_SETLK : F_OFD_SETLKW;",
+      "int cmd = (block & LOCK_NB) ? F_SETLK : F_SETLKW;")
+
+patch("sys-utils/flock.c",
+      "int api = API_FLOCK;",
+      "int api = API_FCNTL_OFD;")
+
 # ifconf/SIOCGIFCONF are absent; libuuid falls back to a random node id.
 patch("libuuid/src/gen_uuid.c",
       "static int get_node_id(unsigned char *node_id)\n{\n#ifdef HAVE_NET_IF_H\n",
