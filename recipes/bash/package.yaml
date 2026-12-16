@@ -1,6 +1,7 @@
 name: bash
 summary: "GNU Bash 5.3: the Bourne Again SHell"
 license: GPL-3.0-or-later
+architectures: [x86_64, aarch64]
 version: "5.3"
 binary: bin/bash
 upstream:

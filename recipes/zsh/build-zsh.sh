@@ -8,10 +8,27 @@ zsh_source=$(CDPATH= cd -- "$zsh_source" && pwd)
 build=${ZSH_BUILD:-${WORK:?}/build}
 sysroot=${ASTIA_SYSROOT:?}
 clang=${CLANG:-clang}
+arch=${ASTIA_ARCH:-x86_64}
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
+case "$arch" in
+    x86_64)
+        target=x86_64-unknown-elf
+        arch_flags=-mno-red-zone
+        builtins_glob=libclang_rt.builtins-x86_64.a
+        ;;
+    aarch64)
+        target=aarch64-unknown-elf
+        arch_flags="-mno-outline-atomics -mstrict-align"
+        builtins_glob=libclang_rt.builtins-aarch64.a
+        ;;
+    *) echo "zsh: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
+esac
 clang_path=$(command -v "$clang")
-resource_dir=$("$clang" --target=x86_64-unknown-elf -print-resource-dir)
-builtins=$(find "$resource_dir" -name "libclang_rt.builtins-x86_64.a" -print -quit)
+resource_dir=$("$clang" --target="$target" -print-resource-dir)
+builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit)
+if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
+    builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
 if [ -z "$builtins" ]; then
     echo "clang compiler builtins not found below $resource_dir" >&2
     exit 1
@@ -72,9 +89,9 @@ for stub in dl m rt tinfo terminfo ncurses ncursesw curses termcap pthread nsl s
 done
 cat > "$build/astia-cc" <<EOF
 #!/bin/sh
-exec $clang --target=x86_64-unknown-elf -ffreestanding -fno-builtin \
+exec $clang --target=$target -ffreestanding -fno-builtin \
 -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables \
--mno-red-zone -nostdinc -isystem "$resource_dir/include" \
+$arch_flags -nostdinc -isystem "$resource_dir/include" \
 -isystem "$config_compat_dir/sysroot/lib/include" -L"$sysroot/lib" -L"$config_compat_dir" "\$@"
 EOF
 chmod +x "$build/astia-cc"
@@ -112,7 +129,7 @@ if [ ! -f "$build/Makefile" ] || [ ! -f "$build/.astia-config-key" ] ||
     mv "$build/config.modules.tmp" "$build/config.modules"
     CONFIG_SITE="$build/config.site" \
         "$config_compat_dir/source/configure" \
-    --host=x86_64-unknown-elf \
+    --host="$target" \
     --build=x86_64-pc-linux-gnu \
     CC="$compiler_launcher" \
     CFLAGS='-O0' \

@@ -1,6 +1,7 @@
 name: cacerts
 summary: "cacerts: Mozilla CA certificate bundle for TLS clients"
 license: MPL-2.0
+architectures: [x86_64, aarch64]
 version: "2026.11.5"
 upstream:
   kind: release
