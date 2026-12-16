@@ -50,6 +50,12 @@ chmod +x "$cc"
 obj=$WORK/build
 mkdir -p "$obj"
 
+# install strips the programs; the host strip cannot read AArch64 objects.
+strip_opt=
+if [ "$arch" = aarch64 ]; then
+    strip_opt="--with-strip-program=aarch64-linux-gnu-strip"
+fi
+
 tic_path=$(command -v tic)
 infocmp_path=$(command -v infocmp)
 
@@ -74,6 +80,7 @@ sed -i 's/pline->text\[j\] != nline->text\[j\]/!CharEq(pline->text[j], nline->te
         --disable-home-terminfo --disable-root-environ \
         --disable-ext-colors \
         --with-tic-path="$tic_path" --with-infocmp-path="$infocmp_path" \
+        $strip_opt \
         CC="$cc" CFLAGS='-O2 -fPIC -ftls-model=initial-exec' \
         LDFLAGS="-nostdlib -static -Wl,-no-pie" \
         LIBS="$ASTIA_CRT0 $ASTIA_SYSROOT/lib/libastia_libc.a $builtins"

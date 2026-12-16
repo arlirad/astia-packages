@@ -18,12 +18,14 @@ case "$arch" in
         arch_flags=-mno-red-zone
         builtins_glob=libclang_rt.builtins-x86_64.a
         link_flags=
+        strip_tool=strip
         ;;
     aarch64)
         target=${ASTIA_TARGET:-aarch64-unknown-elf}
         arch_flags="-mno-outline-atomics -mstrict-align"
         builtins_glob=libclang_rt.builtins-aarch64.a
         link_flags=-fuse-ld=lld
+        strip_tool=aarch64-linux-gnu-strip
         ;;
     *) echo "vim: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
@@ -77,13 +79,13 @@ log building
 make -j "$jobs" >"$build/make.log" 2>&1
 
 log installing
-make install DESTDIR="$STAGING" >"$build/install.log" 2>&1
+make install DESTDIR="$STAGING" STRIP="$strip_tool" >"$build/install.log" 2>&1
 
 # Payloads cannot carry symlinks (vi, ex, view, vimdiff, ...).
 find "$STAGING" -type l -delete
 
-if [ -f "$STAGING/bin/vim" ] && command -v strip >/dev/null 2>&1; then
-    strip "$STAGING/bin/vim" || true
+if [ -f "$STAGING/bin/vim" ] && command -v "$strip_tool" >/dev/null 2>&1; then
+    "$strip_tool" "$STAGING/bin/vim" || true
 fi
 
 test -x "$STAGING/bin/vim" || {

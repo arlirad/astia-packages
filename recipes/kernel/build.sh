@@ -26,6 +26,13 @@ cmake -S "$SOURCE" -B "$build" -G Ninja \
     -DCMAKE_CXX_COMPILER="${CXX:-clang++}" \
     -DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld
 
-cmake --build "$build" --parallel "$jobs"
+# On AArch64 the bring-up self-test image fails to link: arch_aarch64 exports
+# ASTIA_AARCH64_GENERIC to everything that links it, but the bring-up image has
+# no scheduler.  Only the kernel image is packaged, so build just that target.
+if [ "$arch" = aarch64 ]; then
+    cmake --build "$build" --target astiakrn --parallel "$jobs"
+else
+    cmake --build "$build" --parallel "$jobs"
+fi
 
 echo "kernel: built $build/src/astiakrn"

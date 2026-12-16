@@ -429,6 +429,26 @@ def build(name, config, force=False):
                 run([config["astia"]["pkg"], "--root", str(prefix),
                      "--arch", arch, "-i", requirement.split()[0]])
 
+        # The host GNU ld has no emulation for a cross target, and the
+        # component builds invoke "$clang" (quoted), so the linker choice
+        # cannot ride in CLANG as extra words: hand them a wrapper instead.
+        # It only adds the flag on link steps, which some builds run with
+        # -Werror -Wunused-command-line-argument.
+        clang = os.environ.get("CLANG", "clang")
+        if arch != "x86_64":
+            wrapper = work / "clang"
+            wrapper.write_text(
+                '#!/bin/sh\n'
+                'for arg in "$@"; do\n'
+                '    if [ "$arg" = "-c" ]; then\n'
+                f'        exec {clang} "$@"\n'
+                '    fi\n'
+                'done\n'
+                f'exec {clang} -fuse-ld=lld "$@"\n'
+            )
+            wrapper.chmod(0o755)
+            clang = str(wrapper)
+
         environment = os.environ.copy()
         environment.update({
             "PREFIX": str(prefix),
@@ -444,7 +464,7 @@ def build(name, config, force=False):
             "ASTIA_CRT0": config["astia"]["crt0"] if arch == "x86_64"
                           else str(prefix / "lib/crt0.o"),
             "ASTIA_ARCH": arch,
-            "CLANG": os.environ.get("CLANG", "clang"),
+            "CLANG": clang,
         })
 
         run(["sh", str(recipe["directory"] / "build.sh")], env=environment)
