@@ -2,7 +2,7 @@ name: util-linux
 # The package version is bumped for Astia payload changes, so the upstream
 # tarball is pinned explicitly instead of following {version}.
 version: "2.42.4"
-summary: "util-linux: partition editor, terminal and text utilities"
+summary: "util-linux: partition editor, text, terminal and system utilities"
 license: GPL-2.0-or-later
 binary: bin/cfdisk
 upstream:
@@ -17,5 +17,8 @@ depends:
 verify:
   - bin/cfdisk
   - bin/hexdump
-  - bin/stty
   - bin/column
+  - bin/whereis
+  - bin/flock
+  - bin/setsid
+  - bin/wipefs

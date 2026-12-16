@@ -1,6 +1,7 @@
 #!/bin/sh
-# Cross-build cfdisk (util-linux) for Astia.  libfdisk and libsmartcols are
-# linked statically into the binary; ncursesw, libtinfo and libc stay shared.
+# Cross-build the util-linux tools listed below for Astia.  libfdisk,
+# libsmartcols and libblkid are linked statically into the binaries; ncursesw,
+# libtinfo and libc stay shared.
 #
 # util-linux assumes a Linux libc.  The patches below only replace interfaces
 # Astia still does not provide (the terminal's c_cc table is 11 entries, no
@@ -39,6 +40,94 @@ patch("lib/fileutils.c",
       "#if defined(__has_include)\n#if __has_include(<sys/syscall.h>)\n"
       "#include <sys/syscall.h>\n#endif\n#endif")
 
+# column, flock and setsid have no --enable option, and
+# --disable-all-programs forces every such program off; make the generated
+# configure keep them.
+patch("configure",
+      """  if test \"x$ul_default_estate\" != x; then
+  enable_column=$ul_default_estate
+  build_column=yes
+  if test \"x$ul_default_estate\" = xno; then
+    build_column=no
+  fi
+else
+""",
+      """  if test \"x$ul_default_estate\" != x; then
+  enable_column=yes
+  build_column=yes
+else
+""")
+
+patch("configure",
+      """  if test \"x$ul_default_estate\" != x; then
+  enable_flock=$ul_default_estate
+  build_flock=yes
+  if test \"x$ul_default_estate\" = xno; then
+    build_flock=no
+  fi
+else
+""",
+      """  if test \"x$ul_default_estate\" != x; then
+  enable_flock=check
+  build_flock=yes
+else
+""")
+
+patch("configure",
+      """  if test \"x$ul_default_estate\" != x; then
+  enable_setsid=$ul_default_estate
+  build_setsid=yes
+  if test \"x$ul_default_estate\" = xno; then
+    build_setsid=no
+  fi
+else
+""",
+      """  if test \"x$ul_default_estate\" != x; then
+  enable_setsid=yes
+  build_setsid=yes
+else
+""")
+
+# sys/time.h has no BSD timeval macros; flock and monotonic.c use them.
+patch("include/c.h",
+      "#endif /* UTIL_LINUX_C_H */\n",
+      "#ifndef timersub\n"
+      "#define timersub(a, b, result) \\\n"
+      "    do { \\\n"
+      "        (result)->tv_sec = (a)->tv_sec - (b)->tv_sec; \\\n"
+      "        (result)->tv_usec = (a)->tv_usec - (b)->tv_usec; \\\n"
+      "        if ((result)->tv_usec < 0) { \\\n"
+      "            --(result)->tv_sec; \\\n"
+      "            (result)->tv_usec += 1000000; \\\n"
+      "        } \\\n"
+      "    } while (0)\n"
+      "#endif\n"
+      "#ifndef TIMESPEC_TO_TIMEVAL\n"
+      "#define TIMESPEC_TO_TIMEVAL(tv, ts) \\\n"
+      "    do { \\\n"
+      "        (tv)->tv_sec = (ts)->tv_sec; \\\n"
+      "        (tv)->tv_usec = (ts)->tv_nsec / 1000; \\\n"
+      "    } while (0)\n"
+      "#endif\n"
+      "\n"
+      "#endif /* UTIL_LINUX_C_H */\n")
+
+# sysexits.h is absent; flock only needs the EX_* exit codes.
+patch("sys-utils/flock.c",
+      "#include <sysexits.h>\n",
+      "#if defined(__has_include)\n#if __has_include(<sysexits.h>)\n"
+      "#include <sysexits.h>\n#endif\n#endif\n"
+      "#ifndef EX_OK\n"
+      "#define EX_OK 0\n"
+      "#define EX_USAGE 64\n"
+      "#define EX_DATAERR 65\n"
+      "#define EX_NOINPUT 66\n"
+      "#define EX_UNAVAILABLE 69\n"
+      "#define EX_SOFTWARE 70\n"
+      "#define EX_OSERR 71\n"
+      "#define EX_CANTCREAT 73\n"
+      "#endif\n")
+
 # ifconf/SIOCGIFCONF are absent; libuuid falls back to a random node id.
 patch("libuuid/src/gen_uuid.c",
       "static int get_node_id(unsigned char *node_id)\n{\n#ifdef HAVE_NET_IF_H\n",
@@ -72,21 +161,20 @@ CC="$build/astia-cc" PKG_CONFIG=false \
     --host="$target" --build=x86_64-pc-linux-gnu --prefix=/usr \
     --disable-shared --enable-static --disable-nls --without-python \
     --disable-all-programs --enable-libuuid --enable-libfdisk \
-    --enable-libsmartcols --enable-fdisks \
-    --enable-hexdump --enable-stty --enable-column \
+    --enable-libsmartcols --enable-libblkid --enable-fdisks \
+    --enable-hexdump --enable-whereis --enable-wipefs \
     >configure.log 2>&1
 
 # The compat flags go to make, not configure: autoconf's "undeclared
 # builtins" probe misreads a freestanding CFLAGS as a broken compiler.
-make -j "$jobs" cfdisk hexdump stty column \
+make -j "$jobs" cfdisk hexdump column whereis flock setsid wipefs \
     CFLAGS="-O2 -g -include sys/time.h -DASTIA_NO_IFCONF" >make.log 2>&1
 
-if [ ! -x "$build/cfdisk" ]; then
-    echo "cfdisk: expected binary missing" >&2
-    exit 1
-fi
-
 mkdir -p "$STAGING/bin"
-for program in cfdisk hexdump stty column; do
+for program in cfdisk hexdump column whereis flock setsid wipefs; do
+    if [ ! -x "$build/$program" ]; then
+        echo "$program: expected binary missing" >&2
+        exit 1
+    fi
     install -m 0755 "$build/$program" "$STAGING/bin/$program"
 done
