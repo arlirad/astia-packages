@@ -1,0 +1,7 @@
+# Login prompt on virtual terminal 4.  daemond opens the tty, starts the
+# child in a new session and execs login, so login owns the controlling
+# terminal the way it would under a classic getty.
+description: Login on ttv4
+exec: /bin/login
+tty: /dev/ttv4
+restart: always
