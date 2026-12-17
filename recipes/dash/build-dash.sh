@@ -23,6 +23,15 @@ case "$arch" in
         builtins_name=libclang_rt.builtins-aarch64.a
         link_flags=-fuse-ld=lld
         ;;
+    sparc)
+        target=${ASTIA_TARGET:-sparc-linux-gnu}
+        # clang keeps 128-bit long double on SPARC while the sparc-elf libgcc
+        # has no soft-quad helpers; use the hardware quad encoding.
+        arch_flags=-mhard-quad-float
+        builtins_name=libclang_rt.builtins-sparc.a
+        # lld has no SPARC backend; link with the GNU bfd linker.
+        link_flags="-fuse-ld=$(command -v sparc-elf-ld)"
+        ;;
     *)
         echo "dash: unknown ASTIA_ARCH '$arch'" >&2
         exit 1
@@ -45,6 +54,9 @@ resource_dir=$("$clang" --target="$target" -print-resource-dir)
 builtins=$(find "$resource_dir" -name "$builtins_name" -print -quit 2>/dev/null || true)
 if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = sparc ]; then
+    builtins=$(sparc-elf-gcc -print-libgcc-file-name)
 fi
 if [ -z "$builtins" ]; then
     echo "dash: clang compiler builtins not found" >&2
@@ -117,6 +129,12 @@ ac_cv_header_stdint_h=yes
 ac_cv_header_sys_time_h=yes
 ac_cv_type_uid_t=yes
 EOF
+
+# config.site is shared by the ports: override the hardcoded little-endian
+# answer for the big-endian targets.
+if [ "$arch" = sparc ]; then
+    echo ac_cv_c_bigendian=yes >>"$build/config.site"
+fi
 
 cd "$build"
 CONFIG_SITE="$build/config.site" \
