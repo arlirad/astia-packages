@@ -162,6 +162,7 @@ PKG_CONFIG=false CONFIG_SITE="$build/config.site" \
     --build=x86_64-pc-linux-gnu \
     --prefix=/usr \
     --bindir=/usr/bin \
+    --datadir=/share \
     --disable-shared \
     --disable-nls --disable-zlib --disable-bzlib --disable-xzlib \
     --disable-lzlib --disable-libseccomp --disable-zstdlib \
