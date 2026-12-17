@@ -1,0 +1,1 @@
+{"arch":"mips","generated_at":"2026-12-17T05:23:21Z","groups":{"astia":["ld"]},"packages":{"ld":{"versions":{"0.1.2":{"compression":"gzip","dependencies":[],"sha256":"a3a28513811af43fc6269446eb9d9525d34e255f70ec070d8a425b7985b53cd4","size":28180}}}},"repository":{"channel":"stable","name":"astia"},"schema":2}
