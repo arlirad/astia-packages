@@ -10,13 +10,37 @@ mkdir -p "$sysroot/lib"
 ln -sfn "$PREFIX/lib/include" "$sysroot/include"
 ln -sfn "$PREFIX/lib/libc.so" "$sysroot/lib/libc.so"
 
-# SPARC needs its own case: 32-bit target, big-endian, and lld has no SPARC
-# backend, so the link goes through the GNU bfd linker.
-if [ "${ASTIA_ARCH:-x86_64}" = sparc ]; then
-    python3 - "$SOURCE" <<'PY'
+# The upstream build.sh only knows the two 64-bit ports.  Bring-up targets
+# need their own case and sometimes a different linker; patch the fetched
+# release instead of editing it.
+arch=${ASTIA_ARCH:-x86_64}
+case "$arch" in
+    sparc)
+        patch_target=sparc-linux-gnu
+        # clang keeps 128-bit long double; the sparc-elf libgcc has no
+        # soft-quad helpers, so select the hardware quad encoding.
+        patch_flags=-mhard-quad-float
+        # lld has no SPARC backend; link through the GNU bfd linker.
+        sparc_ld=$(command -v sparc-elf-ld) ||
+            { echo "astiautils: sparc-elf-ld not found in PATH" >&2; exit 1; }
+        patch_ld="-fuse-ld=$sparc_ld"
+        ;;
+    armv7)
+        patch_target=armv7-linux-gnueabihf
+        patch_flags="-march=armv7-a -marm -mfloat-abi=soft"
+        # clang defaults to PIE and lld refuses -shared together with -pie.
+        patch_ld="-fuse-ld=lld -no-pie"
+        ;;
+    *)
+        patch_target=
+        ;;
+esac
+
+if [ -n "$patch_target" ]; then
+    python3 - "$SOURCE" "$arch" "$patch_target" "$patch_flags" "$patch_ld" <<'PY'
 import sys
 
-root = sys.argv[1]
+root, arch, target, flags, ld = sys.argv[1:6]
 
 
 def patch(path, old, new):
@@ -32,12 +56,10 @@ patch("build.sh",
         exit 1
         ;;
 esac""",
-      """    sparc)
-        target=${ASTIA_TARGET:-sparc-linux-gnu}
-        # clang keeps 128-bit long double; the sparc-elf libgcc has no
-        # soft-quad helpers, so select the hardware quad encoding.
-        arch_flags=-mhard-quad-float
-        link_flags="-fuse-ld=$(command -v sparc-elf-ld)"
+      f"""    {arch})
+        target=${{ASTIA_TARGET:-{target}}}
+        arch_flags="{flags}"
+        link_flags="{ld}"
         ;;
     *)
         echo "astiautils: unknown ASTIA_ARCH '$arch'" >&2

@@ -32,6 +32,12 @@ case "$arch" in
         # lld has no SPARC backend; link with the GNU bfd linker.
         link_flags="-fuse-ld=$(command -v sparc-elf-ld)"
         ;;
+    armv7)
+        target=${ASTIA_TARGET:-armv7-linux-gnueabihf}
+        arch_flags="-march=armv7-a -marm -mfloat-abi=soft"
+        builtins_name=libclang_rt.builtins-arm.a
+        link_flags=-fuse-ld=lld
+        ;;
     *)
         echo "dash: unknown ASTIA_ARCH '$arch'" >&2
         exit 1
@@ -57,6 +63,9 @@ if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
 fi
 if [ -z "$builtins" ] && [ "$arch" = sparc ]; then
     builtins=$(sparc-elf-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = armv7 ]; then
+    builtins=$(arm-none-eabi-gcc -print-libgcc-file-name)
 fi
 if [ -z "$builtins" ]; then
     echo "dash: clang compiler builtins not found" >&2
