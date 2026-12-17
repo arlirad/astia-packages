@@ -36,6 +36,13 @@ case "$arch" in
         link_flags="-fuse-ld=$(command -v sparc-elf-ld)"
         cc_ld_flags=$link_flags
         ;;
+    armv7)
+        target=armv7-linux-gnueabihf
+        arch_flags="-march=armv7-a -marm -mfloat-abi=soft"
+        builtins_glob=libclang_rt.builtins-arm.a
+        link_flags=-fuse-ld=lld
+        cc_ld_flags=$link_flags
+        ;;
     *) echo "ncurses: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
@@ -47,6 +54,9 @@ if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
 fi
 if [ -z "$builtins" ] && [ "$arch" = sparc ]; then
     builtins=$(sparc-elf-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = armv7 ]; then
+    builtins=$(arm-none-eabi-gcc -print-libgcc-file-name)
 fi
 if [ -z "$builtins" ]; then
     echo "ncurses: compiler builtins not found" >&2
@@ -72,6 +82,9 @@ if [ "$arch" = aarch64 ]; then
 fi
 if [ "$arch" = sparc ]; then
     strip_opt="--with-strip-program=sparc-elf-strip"
+fi
+if [ "$arch" = armv7 ]; then
+    strip_opt="--with-strip-program=arm-none-eabi-strip"
 fi
 
 tic_path=$(command -v tic)
@@ -110,11 +123,11 @@ make -C "$obj" install DESTDIR="$STAGING"
 # The shared libraries are linked by hand: the ncurses build system only knows
 # how to do that for the system names it recognizes, and this target is bare
 # elf.  The wide library depends on the terminfo library.
-$clang $link_flags --target="$target" -nostdlib -Wl,-shared -Wl,-soname,libtinfo.so.6 \
+$clang $link_flags --target="$target" -no-pie -nostdlib -Wl,-shared -Wl,-soname,libtinfo.so.6 \
     -o "$STAGING/lib/libtinfo.so.6" \
     -Wl,--whole-archive "$obj/lib/libtinfow.a" -Wl,--no-whole-archive \
     -Wl,-Bdynamic "$ASTIA_SYSROOT/lib/libc.so" "$builtins"
-$clang $link_flags --target="$target" -nostdlib -Wl,-shared -Wl,-soname,libncursesw.so.6 \
+$clang $link_flags --target="$target" -no-pie -nostdlib -Wl,-shared -Wl,-soname,libncursesw.so.6 \
     -o "$STAGING/lib/libncursesw.so.6" \
     -Wl,--whole-archive "$obj/lib/libncursesw.a" -Wl,--no-whole-archive \
     -Wl,-Bdynamic "$STAGING/lib/libtinfo.so.6" \

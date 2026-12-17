@@ -11,17 +11,18 @@ root=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 sysroot=$PREFIX
 clang=${CLANG:-clang}
 arch=${ASTIA_ARCH:-x86_64}
+extra_libs=
 
 case "$arch" in
     x86_64)
         target=x86_64-unknown-elf
         arch_flags=-mno-red-zone
-        link_flags=-fuse-ld=lld
+        link_flags="-fuse-ld=lld"
         ;;
     aarch64)
         target=aarch64-unknown-elf
         arch_flags="-mno-outline-atomics -mstrict-align"
-        link_flags=-fuse-ld=lld
+        link_flags="-fuse-ld=lld"
         ;;
     sparc)
         target=sparc-linux-gnu
@@ -30,6 +31,14 @@ case "$arch" in
         arch_flags=-mhard-quad-float
         # lld has no SPARC backend; link with the GNU bfd linker.
         link_flags="-fuse-ld=$(command -v sparc-elf-ld)"
+        ;;
+    armv7)
+        target=armv7-linux-gnueabihf
+        arch_flags="-march=armv7-a -marm -mfloat-abi=soft"
+        link_flags="-fuse-ld=lld -no-pie"
+        # 32-bit ARM has no hardware divide in the baseline; pull the
+        # __aeabi_* helpers from the arm-none-eabi libgcc.
+        extra_libs=$(arm-none-eabi-gcc -print-libgcc-file-name)
         ;;
     *)
         echo "libdbus: unknown ASTIA_ARCH '$arch'" >&2
@@ -45,7 +54,7 @@ mkdir -p "$out/obj" "$out/lib"
 # 64-bit integer type; the checked-in copy assumes an LP64 host.  Materialise
 # the right one per architecture and install it from the work directory.
 mkdir -p "$WORK/arch-include/dbus"
-if [ "$arch" = sparc ]; then
+if [ "$arch" = sparc ] || [ "$arch" = armv7 ]; then
     sed -e 's/typedef long dbus_int64_t;/typedef long long dbus_int64_t;/' \
         -e 's/typedef unsigned long dbus_uint64_t;/typedef unsigned long long dbus_uint64_t;/' \
         -e 's/#define DBUS_INT64_MODIFIER "l"/#define DBUS_INT64_MODIFIER "ll"/' \
@@ -79,4 +88,4 @@ done <"$root/sources.txt"
 # shellcheck disable=SC2086
 $clang --target="$target" -nostdlib $link_flags \
     -Wl,-shared -Wl,-Bdynamic -Wl,-soname,libdbus-1.so.3 -Wl,--no-undefined \
-    -o "$out/lib/libdbus-1.so.3" $objects "$sysroot/lib/libc.so"
+    -o "$out/lib/libdbus-1.so.3" $objects "$sysroot/lib/libc.so" $extra_libs

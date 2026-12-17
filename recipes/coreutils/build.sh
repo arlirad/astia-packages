@@ -18,14 +18,41 @@ if [ -f "$PREFIX/lib/libpam.so" ]; then
     ln -sfn "$PREFIX/lib/libpam.so" "$sysroot/lib/libpam.so"
 fi
 
-# SPARC V8 is the first 32-bit port the upstream build.sh and factor.c meet:
-# there is no __int128 and lld has no SPARC backend.  Document every deviation
-# here, next to the build that needs it, instead of editing the fetched release.
-if [ "${ASTIA_ARCH:-x86_64}" = sparc ]; then
-    python3 - "$SOURCE" <<'PY'
+# The upstream build.sh only knows the two 64-bit ports; 32-bit bring-up
+# targets also need their own case, and factor.c needs a no-__int128 path.
+# Document every deviation here instead of editing the fetched release.
+arch=${ASTIA_ARCH:-x86_64}
+case "$arch" in
+    sparc)
+        patch_target=sparc-linux-gnu
+        # clang keeps 128-bit long double; the sparc-elf libgcc has no
+        # soft-quad helpers, so select the hardware quad encoding.
+        patch_flags=-mhard-quad-float
+        patch_builtins_name=libclang_rt.builtins-sparc.a
+        # lld has no SPARC backend; link through the GNU bfd linker.
+        sparc_ld=$(command -v sparc-elf-ld) ||
+            { echo "coreutils: sparc-elf-ld not found in PATH" >&2; exit 1; }
+        patch_ld="-fuse-ld=$sparc_ld"
+        patch_builtins_cc=sparc-elf-gcc
+        ;;
+    armv7)
+        patch_target=armv7-linux-gnueabihf
+        patch_flags="-march=armv7-a -marm -mfloat-abi=soft"
+        patch_builtins_name=libclang_rt.builtins-arm.a
+        patch_ld=-fuse-ld=lld
+        patch_builtins_cc=arm-none-eabi-gcc
+        ;;
+    *)
+        patch_target=
+        ;;
+esac
+
+if [ -n "$patch_target" ]; then
+    python3 - "$SOURCE" "$arch" "$patch_target" "$patch_flags" \
+        "$patch_builtins_name" "$patch_ld" "$patch_builtins_cc" <<'PY'
 import sys
 
-root = sys.argv[1]
+root, arch, target, flags, builtins_name, ld, builtins_cc = sys.argv[1:8]
 
 
 def patch(path, old, new):
@@ -41,14 +68,11 @@ patch("build.sh",
         exit 1
         ;;
 esac""",
-      """    sparc)
-        target=${ASTIA_TARGET:-sparc-linux-gnu}
-        # clang keeps 128-bit long double on SPARC while the sparc-elf libgcc
-        # has no soft-quad helpers; use the hardware quad encoding.
-        arch_flags=-mhard-quad-float
-        builtins_name=libclang_rt.builtins-sparc.a
-        # lld has no SPARC backend; link with the GNU bfd linker.
-        link_flags="-fuse-ld=$(command -v sparc-elf-ld)"
+      f"""    {arch})
+        target=${{ASTIA_TARGET:-{target}}}
+        arch_flags="{flags}"
+        builtins_name={builtins_name}
+        link_flags="{ld}"
         ;;
     *)
         echo "coreutils: unknown ASTIA_ARCH '$arch'" >&2
@@ -60,11 +84,11 @@ patch("build.sh",
       """if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
 fi""",
-      """if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
+      f"""if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
 fi
-if [ -z "$builtins" ] && [ "$arch" = sparc ]; then
-    builtins=$(sparc-elf-gcc -print-libgcc-file-name)
+if [ -z "$builtins" ] && [ "$arch" = {arch} ]; then
+    builtins=$({builtins_cc} -print-libgcc-file-name)
 fi""")
 
 # 32-bit targets have no __int128; widen the Montgomery products with 32-bit

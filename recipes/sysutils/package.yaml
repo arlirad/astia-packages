@@ -1,7 +1,7 @@
 name: sysutils
 summary: "Astia system utilities: mount/umount, module tools and ukify"
 license: MIT
-architectures: [x86_64, aarch64]
+architectures: [x86_64, aarch64, sparc, armv7]
 binary: bin/ukify
 upstream:
   git: https://github.com/arlirad/sysutils.git

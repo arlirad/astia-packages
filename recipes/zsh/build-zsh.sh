@@ -32,6 +32,12 @@ case "$arch" in
         # lld has no SPARC backend; link with the GNU bfd linker.
         ld_flag="-fuse-ld=$(command -v sparc-elf-ld)"
         ;;
+    armv7)
+        target=armv7-linux-gnueabihf
+        arch_flags="-march=armv7-a -marm -mfloat-abi=soft"
+        builtins_glob=libclang_rt.builtins-arm.a
+        ld_flag=-fuse-ld=lld
+        ;;
     *) echo "zsh: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 clang_path=$(command -v "$clang")
@@ -42,6 +48,9 @@ if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
 fi
 if [ -z "$builtins" ] && [ "$arch" = sparc ]; then
     builtins=$(sparc-elf-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = armv7 ]; then
+    builtins=$(arm-none-eabi-gcc -print-libgcc-file-name)
 fi
 if [ -z "$builtins" ]; then
     echo "clang compiler builtins not found below $resource_dir" >&2
@@ -78,7 +87,7 @@ if [ ! -x "$zsh_source/configure" ]; then
 fi
 
 
-if [ "$arch" = sparc ]; then
+if [ "$arch" = sparc ] || [ "$arch" = armv7 ]; then
     # SPARC has no libm yet (astialibc#78); math functions are disabled.
     # Keep the shell usable: the two floating point operators that need
     # fmod()/pow() report an error instead of failing the link, and the
@@ -176,7 +185,7 @@ if [ ! -f "$build/Makefile" ] || [ ! -f "$build/.astia-config-key" ] ||
         fi
         printf '%s\n' 'name=zsh/stat modfile=Src/Modules/stat.mdd link=static load=no'
     } > "$build/config.modules.tmp"
-    if [ "$arch" = sparc ]; then
+    if [ "$arch" = sparc ] || [ "$arch" = armv7 ]; then
         grep -v -E '^name=zsh/(mathfunc|nearcolor) ' "$build/config.modules.tmp" \
             > "$build/config.modules.tmp2" || true
         mv "$build/config.modules.tmp2" "$build/config.modules.tmp"
@@ -185,7 +194,7 @@ if [ ! -f "$build/Makefile" ] || [ ! -f "$build/.astia-config-key" ] ||
     # SPARC has no libm yet; math.c is stubbed and libm is not linked.
     extra_libs=
     sparc_cflags=
-    if [ "$arch" = sparc ]; then
+    if [ "$arch" = sparc ] || [ "$arch" = armv7 ]; then
         sparc_cflags=-DASTIA_NO_LIBM
     fi
     CONFIG_SITE="$build/config.site" \
