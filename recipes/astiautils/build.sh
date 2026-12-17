@@ -31,6 +31,12 @@ case "$arch" in
         # clang defaults to PIE and lld refuses -shared together with -pie.
         patch_ld="-fuse-ld=lld -no-pie"
         ;;
+    i686)
+        patch_target=i686-linux-gnu
+        patch_flags=-mstackrealign
+        # clang defaults to PIE and lld refuses -shared together with -pie.
+        patch_ld="-fuse-ld=lld -no-pie"
+        ;;
     *)
         patch_target=
         ;;
