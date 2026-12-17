@@ -1,0 +1,14 @@
+# Astia x86_64 cross-build cache overrides for CPython's configure.
+# clock_settime is deliberately absent: libc 0.1.44 neither declares nor
+# implements it, so configure's own check must answer no.
+ac_cv_file__dev_ptmx=no
+ac_cv_file__dev_ptc=no
+ac_cv_buggy_getaddrinfo=no
+ac_cv_func_pthread_getattr_np=no
+ac_cv_func_eventfd=no
+ac_cv_func_clock_gettime=yes
+ac_cv_func_clock_getres=yes
+ac_cv_func_clock_nanosleep=yes
+ac_cv_func_nanosleep=yes
+ac_cv_func_clock=yes
+ac_cv_func_timegm=yes

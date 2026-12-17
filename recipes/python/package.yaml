@@ -1,0 +1,25 @@
+name: python
+version: "3.15.3"
+summary: "CPython 3.15: the Python programming language"
+license: PSF-2.0
+architectures: [x86_64]
+static: true
+binary: bin/python3
+upstream:
+  url: https://www.python.org/ftp/python/
+  tag: '^(?P<version>[0-9]+\.[0-9]+\.[0-9]+)$'
+  # python.org ships the same tree as Python-{version}.tgz, but repo.py only
+  # unpacks .tar.gz/.tar.xz/.tar.bz2, so use the .tar.xz release.
+  asset: 'https://www.python.org/ftp/python/{version}/Python-{version}.tar.xz'
+build_requires:
+  - libc >=0.1.35
+depends:
+  - libc >=0.1.35
+install:
+  # The interpreter is one static ELF; extension modules are built in.
+  - from: install/bin/python3.15
+    to: bin/python3
+    mode: "0755"
+  # zipimport serves the standard library from <prefix>/lib/python315.zip.
+  - from: python315.zip
+    to: lib/python315.zip

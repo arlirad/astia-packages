@@ -1,0 +1,119 @@
+#!/bin/sh
+# Cross-build CPython for Astia x86_64.
+#
+# CPython's configure refuses a cross build without a matching build Python
+# (--with-build-python), so this first builds a host 3.15 interpreter, then
+# configures the freestanding interpreter against the Astia sysroot in
+# $PREFIX.  Every stdlib extension module is static, so the payload is one
+# ELF plus the standard library as a zip served by zipimport.
+set -eu
+
+: "${SOURCE:?}" "${WORK:?}" "${PREFIX:?}"
+
+root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+build=$WORK/build
+install=$WORK/install
+host_prefix=$WORK/host-install
+sysroot=$PREFIX
+clang=${CLANG:-clang}
+arch=${ASTIA_ARCH:-x86_64}
+jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
+
+case "$arch" in
+    x86_64)
+        target=${ASTIA_TARGET:-x86_64-unknown-elf}
+        arch_flags=-mno-red-zone
+        builtins_glob=libclang_rt.builtins-x86_64.a
+        ;;
+    *) echo "python: only x86_64 is supported (got '$arch')" >&2; exit 1 ;;
+esac
+
+# The libc package installs headers under lib/include; a raw sysroot (the
+# pilot's) keeps them under include/.
+if [ -d "$sysroot/lib/include" ]; then
+    sysinclude=$sysroot/lib/include
+else
+    sysinclude=$sysroot/include
+fi
+crt0=$sysroot/lib/crt0.o
+
+source=$(CDPATH= cd -- "$SOURCE" && pwd)
+resource_dir=$("$clang" --target="$target" -print-resource-dir)
+builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit)
+if [ -z "$builtins" ]; then
+    echo "python: clang compiler builtins not found" >&2
+    exit 1
+fi
+
+# Astia is ELF, which CPython's configure does not know as a cross host.
+for patch_file in "$root"/patches/*.patch; do
+    echo "python: applying $(basename "$patch_file")"
+    (cd "$source" && patch -p1 --batch <"$patch_file")
+done
+
+# ---- host interpreter (--with-build-python needs a matching version) ----
+mkdir -p "$WORK/host-build"
+(
+    cd "$WORK/host-build"
+    "$source/configure" --without-ensurepip --disable-test-modules \
+        --prefix="$host_prefix" >"$WORK/host-configure.log" 2>&1
+    make -j "$jobs" >"$WORK/host-make.log" 2>&1
+    make install >"$WORK/host-install.log" 2>&1
+)
+
+# ---- cross interpreter ----
+clang_flags="-mno-red-zone -ffreestanding -fno-builtin -fno-stack-protector \
+-fno-asynchronous-unwind-tables -nostdinc -isystem $resource_dir/include \
+-isystem $sysinclude"
+
+mkdir -p "$build"
+"$clang" --target="$target" $clang_flags -O2 -fno-pic -fno-pie \
+    -include "$root/patches/astia_compat.h" \
+    -c "$root/patches/astia_compat.c" -o "$build/astia_compat.o"
+
+cd "$build"
+CONFIG_SITE="$root/config.site" MODULE_BUILDTYPE=static \
+PKG_CONFIG_LIBDIR="$sysroot/lib/pkgconfig:$sysroot/share/pkgconfig" \
+PKG_CONFIG_SYSROOT_DIR="$sysroot" \
+CC="$clang --target=$target $clang_flags" \
+CFLAGS="-O2 -fno-pic -fno-pie -include $root/patches/astia_compat.h" \
+LDFLAGS="-nostdlib -nostartfiles -nodefaultlibs -static -Wl,-no-pie -Wl,-e,_start -Wl,--image-base=0x40000000 $crt0" \
+LIBS="$build/astia_compat.o $sysroot/lib/libastia_libc.a $builtins" \
+"$source/configure" \
+    --build=x86_64-pc-linux-gnu --host="$target" \
+    --without-ensurepip --disable-test-modules \
+    --with-build-python="$host_prefix/bin/python3" \
+    --prefix=/ >"$WORK/configure.log" 2>&1
+
+# Build all stdlib extension modules into libpython (single static ELF).
+sed 's/^\*shared\*$/*static*/' Modules/Setup.stdlib >Modules/Setup.local
+make -j "$jobs" >"$WORK/make.log" 2>&1
+make install DESTDIR="$install" >"$WORK/install.log" 2>&1
+
+# Standard library as an uncompressed zip: importlib's readdir over a large
+# directory on the initrd filesystem hung, while zipimport reads entries.
+"$host_prefix/bin/python3" - "$install/lib/python3.15" "$WORK/python315.zip" <<'PY'
+import os
+import sys
+import zipfile
+
+src, dst = sys.argv[1], sys.argv[2]
+skip = {"test", "idlelib", "tkinter", "turtledemo", "ensurepip", "lib2to3"}
+with zipfile.ZipFile(dst, "w", compression=zipfile.ZIP_STORED, allowZip64=True) as z:
+    for base, dirs, files in os.walk(src):
+        rel = os.path.relpath(base, src)
+        parts = [] if rel == "." else rel.split(os.sep)
+        dirs[:] = [d for d in dirs if not (len(parts) == 0 and d in skip)]
+        for f in files:
+            full = os.path.join(base, f)
+            z.write(full, os.path.relpath(full, src))
+PY
+
+if [ ! -x "$install/bin/python3.15" ]; then
+    echo "python: interpreter was not installed" >&2
+    exit 1
+fi
+if [ ! -s "$WORK/python315.zip" ]; then
+    echo "python: stdlib zip was not created" >&2
+    exit 1
+fi

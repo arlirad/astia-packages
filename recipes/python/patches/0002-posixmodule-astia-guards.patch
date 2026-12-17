@@ -1,0 +1,23 @@
+--- a/Modules/posixmodule.c
++++ b/Modules/posixmodule.c
+@@ -3909,7 +3909,11 @@
+ /*[clinic end generated code: output=c424d2e9d1cd636a input=9ff5a58b08115c55]*/
+ {
+ 
++#ifdef _SC_TTY_NAME_MAX
+     long size = sysconf(_SC_TTY_NAME_MAX);
++#else
++    long size = 128; /* ASTIA_TTY_NAME_MAX */
++#endif
+     if (size == -1) {
+         return posix_error();
+     }
+@@ -7755,7 +7759,7 @@
+ #endif
+ 
+     if (scheduler && scheduler != Py_None) {
+-#ifdef POSIX_SPAWN_SETSCHEDULER
++#if defined(POSIX_SPAWN_SETSCHEDULER) && defined(HAVE_POSIX_SPAWNATTR_SETSCHEDPOLICY) && defined(HAVE_POSIX_SPAWNATTR_SETSCHEDPARAM)
+         PyObject *py_schedpolicy;
+         PyObject *schedparam_obj;
+         struct sched_param schedparam;
