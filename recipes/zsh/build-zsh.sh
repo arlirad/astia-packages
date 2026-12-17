@@ -10,6 +10,8 @@ sysroot=${ASTIA_SYSROOT:?}
 clang=${CLANG:-clang}
 arch=${ASTIA_ARCH:-x86_64}
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
+# Linker flag for the compiler wrapper below (empty unless the target needs it).
+ld_flag=
 case "$arch" in
     x86_64)
         target=x86_64-unknown-elf
@@ -21,6 +23,15 @@ case "$arch" in
         arch_flags="-mno-outline-atomics -mstrict-align"
         builtins_glob=libclang_rt.builtins-aarch64.a
         ;;
+    sparc)
+        target=sparc-linux-gnu
+        # clang keeps 128-bit long double on SPARC while the sparc-elf libgcc
+        # has no soft-quad helpers; use the hardware quad encoding.
+        arch_flags=-mhard-quad-float
+        builtins_glob=libclang_rt.builtins-sparc.a
+        # lld has no SPARC backend; link with the GNU bfd linker.
+        ld_flag="-fuse-ld=$(command -v sparc-elf-ld)"
+        ;;
     *) echo "zsh: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 clang_path=$(command -v "$clang")
@@ -28,6 +39,9 @@ resource_dir=$("$clang" --target="$target" -print-resource-dir)
 builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit)
 if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = sparc ]; then
+    builtins=$(sparc-elf-gcc -print-libgcc-file-name)
 fi
 if [ -z "$builtins" ]; then
     echo "clang compiler builtins not found below $resource_dir" >&2
@@ -64,6 +78,42 @@ if [ ! -x "$zsh_source/configure" ]; then
 fi
 
 
+if [ "$arch" = sparc ]; then
+    # SPARC has no libm yet (astialibc#78); math functions are disabled.
+    # Keep the shell usable: the two floating point operators that need
+    # fmod()/pow() report an error instead of failing the link, and the
+    # modules that use libm are dropped from config.modules above.
+    python3 - "$zsh_build_source/Src/math.c" <<'MATHPATCH'
+import sys
+
+path = sys.argv[1]
+text = open(path).read()
+if "ASTIA_NO_LIBM" not in text:
+    def patch(old, new):
+        global text
+        assert old in text, old[:40]
+        text = text.replace(old, new, 1)
+
+    patch("\t\tif (c.type == MN_FLOAT)\n\t\t    c.u.d = fmod(a.u.d, b.u.d);",
+          "\t\tif (c.type == MN_FLOAT) {\n"
+          "#ifdef ASTIA_NO_LIBM\n"
+          "\t\t    zerr(\"floating point %% is not supported on this port\");\n"
+          "\t\t    return;\n"
+          "#else\n"
+          "\t\t    c.u.d = fmod(a.u.d, b.u.d);\n"
+          "#endif\n"
+          "\t\t}")
+    patch("\t\t    c.u.d = pow(a.u.d, b.u.d);",
+          "#ifdef ASTIA_NO_LIBM\n"
+          "\t\t    zerr(\"floating point ** is not supported on this port\");\n"
+          "\t\t    return;\n"
+          "#else\n"
+          "\t\t    c.u.d = pow(a.u.d, b.u.d);\n"
+          "#endif")
+    open(path, "w").write(text)
+MATHPATCH
+fi
+
 sysroot_content_key=$(
     {
         find "$sysroot/lib/include" -type f -exec sha256sum {} + | sort
@@ -91,7 +141,7 @@ cat > "$build/astia-cc" <<EOF
 #!/bin/sh
 exec $clang --target=$target -ffreestanding -fno-builtin \
 -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables \
-$arch_flags -nostdinc -isystem "$resource_dir/include" \
+$arch_flags $ld_flag -nostdinc -isystem "$resource_dir/include" \
 -isystem "$config_compat_dir/sysroot/lib/include" -L"$sysroot/lib" -L"$config_compat_dir" "\$@"
 EOF
 chmod +x "$build/astia-cc"
@@ -126,15 +176,26 @@ if [ ! -f "$build/Makefile" ] || [ ! -f "$build/.astia-config-key" ] ||
         fi
         printf '%s\n' 'name=zsh/stat modfile=Src/Modules/stat.mdd link=static load=no'
     } > "$build/config.modules.tmp"
+    if [ "$arch" = sparc ]; then
+        grep -v -E '^name=zsh/(mathfunc|nearcolor) ' "$build/config.modules.tmp" \
+            > "$build/config.modules.tmp2" || true
+        mv "$build/config.modules.tmp2" "$build/config.modules.tmp"
+    fi
     mv "$build/config.modules.tmp" "$build/config.modules"
+    # SPARC has no libm yet; math.c is stubbed and libm is not linked.
+    extra_libs=
+    sparc_cflags=
+    if [ "$arch" = sparc ]; then
+        sparc_cflags=-DASTIA_NO_LIBM
+    fi
     CONFIG_SITE="$build/config.site" \
         "$config_compat_dir/source/configure" \
     --host="$target" \
     --build=x86_64-pc-linux-gnu \
     CC="$compiler_launcher" \
-    CFLAGS='-O0' \
+    CFLAGS="-O0 $sparc_cflags" \
     LDFLAGS='-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,'"$sysroot/lib" \
-        LIBS="$config_compat_dir/crt0.o $config_compat_dir/libc.so $config_compat_dir/libclang_rt_builtins.a"
+        LIBS="$config_compat_dir/crt0.o $config_compat_dir/libc.so $config_compat_dir/libclang_rt_builtins.a $extra_libs"
     printf '%s\n' "$config_key" >"$build/.astia-config-key"
 fi
 
