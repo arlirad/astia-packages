@@ -9,7 +9,20 @@ source=${SOURCE:?}
 build=${WORK:?}/build
 sysroot=${ASTIA_SYSROOT:?}
 clang=${CLANG:-clang}
-target=${ASTIA_TARGET:-x86_64-unknown-elf}
+arch=${ASTIA_ARCH:-x86_64}
+case "$arch" in
+    x86_64)
+        target=${ASTIA_TARGET:-x86_64-unknown-elf}
+        arch_flags=-mno-red-zone
+        builtins_glob=libclang_rt.builtins-x86_64.a
+        ;;
+    aarch64)
+        target=${ASTIA_TARGET:-aarch64-unknown-elf}
+        arch_flags="-mno-outline-atomics -mstrict-align"
+        builtins_glob=libclang_rt.builtins-aarch64.a
+        ;;
+    *) echo "tmux: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
+esac
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
 
 source=$(CDPATH= cd -- "$source" && pwd)
@@ -20,7 +33,10 @@ if [ ! -x "$source/configure" ]; then
 fi
 
 resource_dir=$("$clang" --target="$target" -print-resource-dir)
-builtins=$(find "$resource_dir" -name "libclang_rt.builtins-x86_64.a" -print -quit)
+builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit)
+if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
+    builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
 if [ -z "$builtins" ]; then
     echo "tmux: clang compiler builtins not found" >&2
     exit 1
@@ -56,16 +72,12 @@ case " \$* " in
   *" -shared "*) runtime="" ;;
   *) runtime="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib -Wl,--sysroot=$sysroot $crt0 $builtins $sysroot/lib/libc.so" ;;
 esac
-exec $clang --target=$target -Wno-unused-command-line-argument -D_POSIX_C_SOURCE=200809L -D_GNU_SOURCE -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -isystem "$resource_dir/include" -isystem "$root/compat" -isystem "$root/../common/overlay" -isystem "$config_compat_dir/sysroot/lib/include" -isystem "$sysroot/include" \$runtime -L"$sysroot/lib" -L"$config_compat_dir" "\$@"
+exec $clang --target=$target -Wno-unused-command-line-argument -D_POSIX_C_SOURCE=200809L -D_GNU_SOURCE -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags -nostdinc -isystem "$resource_dir/include" -isystem "$root/compat" -isystem "$root/../common/overlay" -isystem "$config_compat_dir/sysroot/lib/include" -isystem "$sysroot/include" \$runtime -L"$sysroot/lib" -L"$config_compat_dir" "\$@"
 EOF
 chmod +x "$build/astia-cc"
 launcher=${TMPDIR:-/tmp}/astia-tmux-cc-$(printf '%s' "$build" |
     sha256sum | awk '{print $1}')
 ln -sfn "$build/astia-cc" "$launcher"
-
-# The libc has no regex engine yet; the shared stub keeps regexy tmux
-# features (search, #{m:}) compiling and non-matching rather than absent.
-"$launcher" -O2 -c "$root/../common/compat/regex.c" -o "$build/regex.o"
 
 cat >"$build/config.site" <<'EOF'
 # Astia supplies the freestanding libc/kernel ABI.  These answers keep the
@@ -89,7 +101,7 @@ cd "$build"
 # whose forkpty source does not exist; Linux is the closest real behaviour.
 CONFIG_SITE="$build/config.site" \
     "$source/configure" \
-    --host=x86_64-unknown-linux-gnu \
+    --host="$target" \
     --build=x86_64-pc-linux-gnu \
     --prefix=/usr \
     --disable-utempter \
@@ -98,7 +110,6 @@ CONFIG_SITE="$build/config.site" \
     CC="$launcher" \
     CFLAGS="-O2" \
     YACC=bison \
-    LIBS="$build/regex.o" \
     LIBEVENT_CORE_CFLAGS="-I$sysroot/include" \
     LIBEVENT_CORE_LIBS="-L$sysroot/lib -levent_core" \
     LIBTINFO_CFLAGS="-I$sysroot/lib/include" \

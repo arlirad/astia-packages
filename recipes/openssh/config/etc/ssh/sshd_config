@@ -38,3 +38,5 @@ Compression no
 
 AllowUsers user
 LogLevel VERBOSE
+
+Subsystem sftp /libexec/sftp-server

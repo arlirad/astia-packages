@@ -2,6 +2,7 @@ name: openssh
 version: "9.9p2"
 summary: "OpenSSH: secure shell client, server and key generator"
 license: BSD-2-Clause
+architectures: [x86_64, aarch64]
 binary: bin/ssh
 upstream:
   asset: 'https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-{version}.tar.gz'
@@ -20,6 +21,15 @@ users:
 install:
   - from: build/output/ssh
     to: bin/ssh
+    mode: "0755"
+  - from: build/output/scp
+    to: bin/scp
+    mode: "0755"
+  - from: build/output/sftp
+    to: bin/sftp
+    mode: "0755"
+  - from: build/output/sftp-server
+    to: libexec/sftp-server
     mode: "0755"
   - from: build/output/ssh-keygen
     to: bin/ssh-keygen
