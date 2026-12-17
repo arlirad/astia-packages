@@ -1,0 +1,12 @@
+# SPARC package repository (bring-up)
+
+Packages built against the SPARC bring-up sysroot. Known deviations:
+
+- **coreutils 0.2.8** is packaged without the `authd` dependency that the
+  recipe declares globally. The SPARC build has no PAM shim: `authd` has no
+  SPARC package yet (it needs sqlite and kernel headers). The x86_64/aarch64
+  packages keep the recipe's dependency; a per-arch `depends` mechanism would
+  be a pkg-tooling change.
+- **zsh 5.9.2** is built without math support: SPARC has no libm yet
+  (astialibc#78). Floating point `%` and `**` report an error, and the
+  `zsh/mathfunc` and `zsh/nearcolor` modules are omitted.
