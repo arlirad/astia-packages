@@ -1,6 +1,7 @@
 name: ninja
 summary: "Ninja 1.13.2: small, fast build system"
 license: Apache-2.0
+architectures: [x86_64, aarch64]
 version: "1.13.2"
 static: true
 binary: bin/ninja

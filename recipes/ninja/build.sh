@@ -13,7 +13,24 @@ set -eu
 recipe_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 cxx=${CXX:-clang++}
 cc=${CC:-clang}
-target=${ASTIA_TARGET:-x86_64-unknown-elf}
+arch=${ASTIA_ARCH:-x86_64}
+case "$arch" in
+    x86_64)
+        target=${ASTIA_TARGET:-x86_64-unknown-elf}
+        arch_flags=-mno-red-zone
+        builtins_glob=libclang_rt.builtins-x86_64.a
+        link_flags=
+        base_flag=-Wl,-Ttext-segment=0x40000000
+        ;;
+    aarch64)
+        target=${ASTIA_TARGET:-aarch64-unknown-elf}
+        arch_flags="-mno-outline-atomics -mstrict-align"
+        builtins_glob=libclang_rt.builtins-aarch64.a
+        link_flags=-fuse-ld=lld
+        base_flag=-Wl,--image-base=0x50000000
+        ;;
+    *) echo "ninja: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
+esac
 out=$WORK/out
 objects=$WORK/obj
 compat=$WORK/compat
@@ -22,7 +39,10 @@ log() { echo "ninja: $*"; }
 
 sysroot=$PREFIX
 resource_dir=$("$cc" --target="$target" -print-resource-dir)
-builtins=$(find "$resource_dir" -name "libclang_rt.builtins-x86_64.a" -print -quit)
+builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit)
+if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
+    builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
 [ -n "$builtins" ] || { echo "clang builtins archive missing" >&2; exit 1; }
 
 gcc_version=$(find "$sysroot/lib/include/c++" -mindepth 1 -maxdepth 1 -type d -print 2>/dev/null |
@@ -61,7 +81,7 @@ for argument in "\$@"; do
         *) args+=("\$argument") ;;
     esac
 done
-common=(--target=$target -D__astia__ -Drestrict=__restrict -fno-builtin -fno-pic -fno-pie -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone -nostdinc -nostdinc++ -isystem $compat/include -isystem $resource_dir/include -isystem $gcc_include -isystem $gcc_include/$target -isystem $sysroot/lib/include $extra -include $compat/clang-builtins.h)
+common=(--target=$target -D__astia__ -Drestrict=__restrict -fno-builtin -fno-pic -fno-pie -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags -nostdinc -nostdinc++ -isystem $compat/include -isystem $resource_dir/include -isystem $gcc_include -isystem $gcc_include/$target -isystem $sysroot/lib/include $extra -include $compat/clang-builtins.h)
 compile=0
 for argument in "\$@"; do
     case "\$argument" in
@@ -71,7 +91,7 @@ done
 if [ "\$compile" -eq 1 ]; then
     exec $language "\${common[@]}" "\${args[@]}" -Werror=implicit-function-declaration
 fi
-exec $language "\${common[@]}" -nostdlib++ -nostdlib -static -Wl,-no-pie -Wl,-e,_start -Wl,-Ttext-segment=0x40000000 "\${args[@]}" -Wl,--start-group $crt0 $compat/shim.a $libstdcxx $libgcc $libc -Wl,--end-group
+exec $language "\${common[@]}" -nostdlib++ -nostdlib -static -Wl,-no-pie -Wl,-e,_start $base_flag $link_flags "\${args[@]}" -Wl,--start-group $crt0 $compat/shim.a $libstdcxx $libgcc $libc -Wl,--end-group
 WRAP
     chmod +x "$WORK/$name"
 }
@@ -80,6 +100,8 @@ write_wrapper astia-cc "$cc" ""
 write_wrapper astia-cxx "$cxx" ""
 
 "$WORK/astia-cc" -O2 -c "$compat/shim.c" -o "$compat/shim.o"
+# Fallbacks only: a real libc symbol must always win (lld rejects duplicates).
+llvm-objcopy --weaken "$compat/shim.o"
 llvm-ar rcs "$compat/shim.a" "$compat/shim.o"
 
 sources="
