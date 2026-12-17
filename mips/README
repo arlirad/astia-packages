@@ -1,0 +1,20 @@
+# MIPS package repository (bring-up)
+
+Packages built against the MIPS bring-up sysroot (mips-linux-gnu, big-endian O32).
+
+Known notes:
+
+- **ld 0.1.2** is the only published package. It is a MIPS ELF32 DSO linked with
+  `mips-elf-ld -Wl,-m,elf32ebmip` (the only emulation the toolchain ships).
+- **Dynamic MIPS userspace is blocked**: the Astia MIPS libc objects are
+  abicalls (`mips-linux-gnu`) while the mips-elf libgcc is `-mno-abicalls` and
+  non-PIC, so both bfd and lld reject it in a shared object
+  ("R_MIPS_HI16 against __clz_tab ... recompile with -fPIC", "linking abicalls
+  files with non-abicalls files"). A PIC+abicalls softfp runtime for MIPS is
+  the tracked follow-up task.
+- **Static MIPS userspace** works for the pieces that link: init 0.1.3,
+  dash 0.5.12 and coreutils 0.2.8 were built statically against the sysroot.
+  libc declares `kernel >=0.1.6`, but there is no MIPS kernel package in this
+  index yet; the dev initrd installs it with the dependency relaxed.
+- losetup-style bring-up smoke: an init-only initrd is handed to the MIPS
+  session to validate the launch path (marker `init: userspace entry pid=<n>`).
