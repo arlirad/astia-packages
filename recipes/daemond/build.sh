@@ -14,5 +14,60 @@ ln -sfn "$PREFIX/lib/libc.so" "$sysroot/lib/libc.so"
 ln -sfn "$PREFIX/lib/libastia_libc.a" "$sysroot/lib/libastia_libc.a"
 ln -sfn "$PREFIX/lib/libastiautils.so.1" "$sysroot/lib/libastiautils.so"
 
+# The upstream build.sh knows the two 64-bit ports; SPARC needs its own case
+# and the GNU bfd linker (lld has no SPARC backend).  Patch the fetched
+# release instead of editing it.
+if [ "${ASTIA_ARCH:-x86_64}" = sparc ]; then
+    sparc_ld=$(command -v sparc-elf-ld) ||
+        { echo "daemond: sparc-elf-ld not found in PATH" >&2; exit 1; }
+    python3 - "$SOURCE" "$sparc_ld" <<'PY'
+import sys
+
+root, ld = sys.argv[1:3]
+
+
+def patch(path, old, new):
+    full = root + "/" + path
+    text = open(full).read()
+    assert old in text, (path, old[:60])
+    open(full, "w").write(text.replace(old, new, 1))
+
+
+patch("build.sh",
+      """    *)
+        echo "daemond: unknown ASTIA_ARCH '$arch'" >&2
+        exit 1
+        ;;
+esac""",
+      """    sparc)
+        target=${ASTIA_TARGET:-sparc-linux-gnu}
+        arch_flags=${ASTIA_ARCH_CFLAGS:--mhard-quad-float}
+        image_base=${ASTIA_IMAGE_BASE:-0x40000000}
+        base_flag="-Wl,-Ttext-segment=$image_base"
+        static_link_flags="-fuse-ld=SYS_LD"
+        builtins_name=libclang_rt.builtins-sparc.a
+        ;;
+    *)
+        echo "daemond: unknown ASTIA_ARCH '$arch'" >&2
+        exit 1
+        ;;
+esac""".replace("SYS_LD", ld))
+
+patch("build.sh", '-fuse-ld=lld -nostdlib -Wl,-Bdynamic',
+      '$static_link_flags -nostdlib -Wl,-Bdynamic')
+
+patch("build.sh",
+      """if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
+    builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi""",
+      """if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
+    builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = sparc ]; then
+    builtins=$(sparc-elf-gcc -print-libgcc-file-name)
+fi""")
+PY
+fi
+
 ASTIA_ARCH=${ASTIA_ARCH:-x86_64} ASTIA_SYSROOT=$sysroot \
     ASTIA_CRT0=$PREFIX/lib/crt0.o sh "$SOURCE/build.sh"

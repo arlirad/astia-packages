@@ -4,14 +4,38 @@ set -eu
 
 : "${SOURCE:?}" "${WORK:?}" "${PREFIX:?}"
 
-# The upstream build.sh only knows the two 64-bit ports.  The i686 port needs
-# its own case and the LLVM linker; patch the fetched release instead of
-# editing it.
-if [ "${ASTIA_ARCH:-x86_64}" = i686 ]; then
-    python3 - "$SOURCE" <<'PY'
+# The upstream build.sh only knows the two 64-bit ports.  The 32-bit ports
+# need their own case and sometimes a different linker; patch the fetched
+# release instead of editing it.
+arch=${ASTIA_ARCH:-x86_64}
+case "$arch" in
+    i686)
+        patch_target=i686-linux-gnu
+        patch_flags=-mstackrealign
+        patch_builtins_glob=libclang_rt.builtins-i386.a
+        patch_ld=-fuse-ld=lld
+        patch_builtins_cc="gcc -m32"
+        ;;
+    sparc)
+        patch_target=sparc-linux-gnu
+        patch_flags=-mhard-quad-float
+        patch_builtins_glob=libclang_rt.builtins-sparc.a
+        patch_builtins_cc=sparc-elf-gcc
+        sparc_ld=$(command -v sparc-elf-ld) ||
+            { echo "dbusd: sparc-elf-ld not found in PATH" >&2; exit 1; }
+        patch_ld="-fuse-ld=$sparc_ld"
+        ;;
+    *)
+        patch_target=
+        ;;
+esac
+
+if [ -n "$patch_target" ]; then
+    python3 - "$SOURCE" "$arch" "$patch_target" "$patch_flags" \
+        "$patch_builtins_glob" "$patch_ld" "$patch_builtins_cc" <<'PY'
 import sys
 
-root = sys.argv[1]
+root, arch, target, flags, builtins_glob, ld, builtins_cc = sys.argv[1:8]
 
 
 def patch(path, old, new):
@@ -27,17 +51,28 @@ patch("build.sh",
         exit 1
         ;;
 esac""",
-      """    i686)
-        target=${ASTIA_TARGET:-i686-linux-gnu}
-        arch_flags=-mstackrealign
-        builtins_glob=libclang_rt.builtins-i386.a
-        link_flags=-fuse-ld=lld
+      f"""    {arch})
+        target=${{ASTIA_TARGET:-{target}}}
+        arch_flags="{flags}"
+        builtins_glob={builtins_glob}
+        link_flags="{ld}"
         ;;
     *)
         echo "dbusd: unknown ASTIA_ARCH '$arch'" >&2
         exit 1
         ;;
 esac""")
+
+patch("build.sh",
+      """if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
+    builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi""",
+      f"""if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
+    builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = {arch} ]; then
+    builtins=$({builtins_cc} -print-libgcc-file-name)
+fi""")
 
 patch("build.sh", 'case "$arch" in', 'link_flags=\ncase "$arch" in')
 
