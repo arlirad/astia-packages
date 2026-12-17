@@ -1,7 +1,7 @@
 # Session manager: owns the tty session registry and the per-user runtime
 # directory that login hands to the shell.
 description: Session manager
-exec: /bin/sessiond
+exec: /sbin/sessiond
 environment:
   DBUS_SYSTEM_BUS_ADDRESS: unix:path=/run/dbus/system_bus_socket
 restart: on-failure
