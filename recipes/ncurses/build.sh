@@ -11,6 +11,8 @@ ASTIA_CRT0=$PREFIX/lib/crt0.o
 
 clang=${CLANG:-clang}
 arch=${ASTIA_ARCH:-x86_64}
+# Linker flag for the configure test links (the wrapper below needs it).
+cc_ld_flags=
 case "$arch" in
     x86_64)
         target=${ASTIA_TARGET:-x86_64-unknown-elf}
@@ -24,6 +26,16 @@ case "$arch" in
         builtins_glob=libclang_rt.builtins-aarch64.a
         link_flags=-fuse-ld=lld
         ;;
+    sparc)
+        target=${ASTIA_TARGET:-sparc-linux-gnu}
+        # clang keeps 128-bit long double on SPARC while the sparc-elf libgcc
+        # has no soft-quad helpers; use the hardware quad encoding.
+        arch_flags=-mhard-quad-float
+        builtins_glob=libclang_rt.builtins-sparc.a
+        # lld has no SPARC backend; link with the GNU bfd linker.
+        link_flags="-fuse-ld=$(command -v sparc-elf-ld)"
+        cc_ld_flags=$link_flags
+        ;;
     *) echo "ncurses: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
@@ -32,6 +44,9 @@ resource_dir=$($clang --target="$target" -print-resource-dir)
 builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit 2>/dev/null || true)
 if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = sparc ]; then
+    builtins=$(sparc-elf-gcc -print-libgcc-file-name)
 fi
 if [ -z "$builtins" ]; then
     echo "ncurses: compiler builtins not found" >&2
@@ -42,7 +57,7 @@ cc=$WORK/astia-cc
 cat >"$cc" <<WRAPPER
 #!/bin/sh
 exec $clang --target=$target -U__linux__ -ffreestanding -fno-builtin -fPIC \\
-    -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags -nostdinc \\
+    -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags $cc_ld_flags -nostdinc \\
     -isystem "$resource_dir/include" -isystem "$ASTIA_SYSROOT/lib/include" "\$@"
 WRAPPER
 chmod +x "$cc"
@@ -54,6 +69,9 @@ mkdir -p "$obj"
 strip_opt=
 if [ "$arch" = aarch64 ]; then
     strip_opt="--with-strip-program=aarch64-linux-gnu-strip"
+fi
+if [ "$arch" = sparc ]; then
+    strip_opt="--with-strip-program=sparc-elf-strip"
 fi
 
 tic_path=$(command -v tic)
