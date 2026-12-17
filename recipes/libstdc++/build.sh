@@ -5,7 +5,7 @@ set -eu
 
 : "${STAGING:?}" "${WORK:?}" "${VERSION:?}"
 
-url=${LIBCXX_GCC_PACKAGE:-https://raw.githubusercontent.com/arlirad/astia-packages/refs/heads/main/x86_64/gcc.${VERSION}.tar.gz}
+url=${LIBCXX_GCC_PACKAGE:-https://raw.githubusercontent.com/arlirad/astia-packages/refs/heads/main/${ASTIA_ARCH:-x86_64}/gcc.${VERSION}.tar.gz}
 archive=$WORK/gcc.pkg.tar.gz
 
 curl -fsSL --retry 3 --retry-delay 10 --max-time 900 -o "$archive" "$url"

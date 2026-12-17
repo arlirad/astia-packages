@@ -134,9 +134,21 @@ EOF
 # answer for the big-endian targets.
 if [ "$arch" = sparc ]; then
     echo ac_cv_c_bigendian=yes >>"$build/config.site"
+    # The SPARC libc exposes mempcpy; the shared answer above says no.
+    echo ac_cv_func_mempcpy=yes >>"$build/config.site"
 fi
 
 cd "$build"
+# SPARC has no libgcc_s or libatomic: a dynamic link cannot satisfy the
+# helpers libc.so references, so link a static image the way init does.
+if [ "$arch" = sparc ]; then
+    dash_ldflags="$link_flags -nostdlib -static -Wl,-e,_start \
+-Wl,-Ttext-segment=${ASTIA_IMAGE_BASE:-0x40000000}"
+    dash_libs="$build/optreset.o $build/dash_compat.o $config_compat_dir/crt0.o $sysroot/lib/libastia_libc.a $config_compat_dir/libclang_rt.builtins.a"
+else
+    dash_ldflags="$link_flags -nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib"
+    dash_libs="$build/optreset.o $build/dash_compat.o $config_compat_dir/crt0.o $config_compat_dir/libclang_rt.builtins.a $sysroot/lib/libc.so"
+fi
 CONFIG_SITE="$build/config.site" \
     "$config_compat_dir/source/configure" \
     --host="$target" \
@@ -145,8 +157,8 @@ CONFIG_SITE="$build/config.site" \
     --bindir=/usr/bin \
     CC="$compiler_launcher" \
     CFLAGS='-O2' \
-    LDFLAGS="$link_flags -nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib" \
-    LIBS="$build/optreset.o $build/dash_compat.o $config_compat_dir/crt0.o $config_compat_dir/libclang_rt.builtins.a $sysroot/lib/libc.so"
+    LDFLAGS="$dash_ldflags" \
+    LIBS="$dash_libs"
 
 make -C "$build" -j "$jobs"
 
@@ -156,6 +168,21 @@ if [ ! -f "$build/src/dash" ]; then
 fi
 
 if command -v readelf >/dev/null 2>&1; then
+    if [ "$arch" = sparc ]; then
+        # The static bring-up image has no interpreter and no NEEDED entries.
+        readelf -h "$build/src/dash" | grep -q 'Class:.*ELF32' || {
+            echo "dash: the binary is not ELF32" >&2
+            exit 1
+        }
+        readelf -h "$build/src/dash" | grep -q 'Machine:.*Sparc' || {
+            echo "dash: the binary is not a SPARC executable" >&2
+            exit 1
+        }
+        readelf -d "$build/src/dash" 2>/dev/null | grep -q 'NEEDED' && {
+            echo "dash: the sparc bring-up image must be static" >&2
+            exit 1
+        }
+    else
     readelf -d "$build/src/dash" | grep -q 'NEEDED.*libc\.so' || {
         echo "dash: the binary is not linked against libc.so" >&2
         exit 1
@@ -164,4 +191,5 @@ if command -v readelf >/dev/null 2>&1; then
         echo "dash: the binary does not carry /lib/ld.astia.so as its interpreter"
         exit 1
     }
+    fi
 fi

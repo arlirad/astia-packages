@@ -14,7 +14,20 @@ set -eu
 : "${PREFIX:?}" "${ASTIA_CRT0:?}"
 
 recipe_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
-target=${ASTIA_TARGET:-x86_64-unknown-elf}
+arch=${ASTIA_ARCH:-x86_64}
+case "$arch" in
+    x86_64)
+        target=${ASTIA_TARGET:-x86_64-unknown-elf}
+        target_tool_prefix=
+        image_base=0x40000000
+        ;;
+    aarch64)
+        target=${ASTIA_TARGET:-aarch64-unknown-elf}
+        target_tool_prefix=aarch64-linux-gnu-
+        image_base=0x50000000
+        ;;
+    *) echo "gcc: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
+esac
 # The compiler version used for the installed paths; the package version
 # may differ after a repack.
 gcc_version=16.2.0
@@ -23,15 +36,15 @@ host_cxx=${CXX_FOR_BUILD:-c++}
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
 build_triple=$($host_cc -dumpmachine)
 
-as_tool=$(command -v as)
-ld_tool=$(command -v ld)
-ar_tool=$(command -v ar)
-ranlib_tool=$(command -v ranlib)
+as_tool=$(command -v "${target_tool_prefix}as")
+ld_tool=$(command -v "${target_tool_prefix}ld")
+ar_tool=$(command -v "${target_tool_prefix}ar")
+ranlib_tool=$(command -v "${target_tool_prefix}ranlib")
 
-# Build-time target tools: the target is x86_64 ELF like the build host, so the
-# host binutils are the right assembler, linker and archiver.  GCC's target
-# libraries invoke the tools by their target-prefixed names, so expose the
-# host tools under those names as well.
+# Build-time target tools: on x86_64 the target is the same ELF machine as the
+# build host, so the host binutils serve directly; on AArch64 the host
+# aarch64-linux-gnu tools do.  GCC's target libraries invoke the tools by
+# their target-prefixed names, so expose them under those names as well.
 build_tools=$WORK/build-tools
 mkdir -p "$build_tools" "$WORK/target-bin"
 ln -sf "$as_tool" "$build_tools/as"
@@ -39,7 +52,7 @@ ln -sf "$ld_tool" "$build_tools/ld"
 ln -sf "$ar_tool" "$build_tools/ar"
 ln -sf "$ranlib_tool" "$build_tools/ranlib"
 for tool in as ld ar ranlib nm strip objcopy objdump readelf; do
-    tool_path=$(command -v "$tool" || true)
+    tool_path=$(command -v "${target_tool_prefix}$tool" || true)
     if [ -n "$tool_path" ]; then
         ln -sf "$tool_path" "$WORK/target-bin/$target-$tool"
     fi
@@ -128,25 +141,65 @@ if 'HAVE_INITFINI_ARRAY_SUPPORT 1' not in text:
 PY
 
 # ---------------------------------------------------------------------------
-# libgcc treats a bare-metal ELF target as static-only.  Astia has a real
-# dynamic linker, so add the shared libgcc fragments: libgcc_s.so.1 with the
-# version script that exports _Unwind_*, shared by the C++ runtime and every
-# executable, so both see one unwinder and one FDE registry.
+# aarch64.h advertises the local_cpu_detect spec whenever the compiler is
+# built on an AArch64 host, but the driver that defines it is Linux-only and
+# is not part of the AArch64 ELF build.  -march=native detection is
+# meaningless on Astia, so keep the spec to Linux hosts.
 # ---------------------------------------------------------------------------
-python3 - "$SOURCE/libgcc/config.host" <<'PY'
+if [ "$arch" = aarch64 ]; then
+python3 - "$SOURCE/gcc/config/aarch64/aarch64.h" <<'PY'
 import pathlib
 import sys
 
 path = pathlib.Path(sys.argv[1])
 text = path.read_text()
-old = ('x86_64-*-elf* | x86_64-*-rtems*)\n'
-       '\ttmake_file="$tmake_file i386/t-crtstuff t-crtstuff-pic t-libgcc-pic"\n')
-new = ('x86_64-*-elf* | x86_64-*-rtems*)\n'
-       '\ttmake_file="$tmake_file i386/t-crtstuff t-crtstuff-pic t-libgcc-pic '
-       't-slibgcc t-slibgcc-gld t-slibgcc-elf-ver"\n'
-       '\textra_parts="crtbegin.o crtend.o crtbeginS.o crtendS.o"\n')
+old = ("#if defined(__aarch64__)\n"
+       "extern const char *host_detect_local_cpu (int argc, const char **argv);\n"
+       "#define HAVE_LOCAL_CPU_DETECT\n")
+new = ("#if defined(__aarch64__) && defined(__linux__)\n"
+       "extern const char *host_detect_local_cpu (int argc, const char **argv);\n"
+       "#define HAVE_LOCAL_CPU_DETECT\n")
 if old not in text:
-    raise SystemExit("libgcc config.host: x86_64 elf case not found")
+    raise SystemExit("aarch64.h: local_cpu_detect guard not found")
+path.write_text(text.replace(old, new, 1))
+PY
+fi
+
+# ---------------------------------------------------------------------------
+# libgcc treats a bare-metal ELF target as static-only.  Astia has a real
+# dynamic linker, so add the shared libgcc fragments: libgcc_s.so.1 with the
+# version script that exports _Unwind_*, shared by the C++ runtime and every
+# executable, so both see one unwinder and one FDE registry.
+# ---------------------------------------------------------------------------
+python3 - "$SOURCE/libgcc/config.host" "$arch" <<'PY'
+import pathlib
+import sys
+
+path = pathlib.Path(sys.argv[1])
+arch = sys.argv[2]
+text = path.read_text()
+if arch == "aarch64":
+    old = ('aarch64*-*-elf | aarch64*-*-rtems*)\n'
+           '\textra_parts="$extra_parts crtbegin.o crtend.o crti.o crtn.o"\n'
+           '\textra_parts="$extra_parts crtfastmath.o"\n'
+           '\ttmake_file="${tmake_file} ${cpu_type}/t-aarch64"\n'
+           '\ttmake_file="${tmake_file} ${cpu_type}/t-lse t-slibgcc-libgcc"\n')
+    new = ('aarch64*-*-elf | aarch64*-*-rtems*)\n'
+           '\textra_parts="$extra_parts crtbegin.o crtend.o crti.o crtn.o"\n'
+           '\textra_parts="$extra_parts crtbeginS.o crtendS.o"\n'
+           '\textra_parts="$extra_parts crtfastmath.o"\n'
+           '\ttmake_file="${tmake_file} ${cpu_type}/t-aarch64"\n'
+           '\ttmake_file="${tmake_file} ${cpu_type}/t-lse '
+           't-slibgcc t-slibgcc-gld t-slibgcc-elf-ver"\n')
+else:
+    old = ('x86_64-*-elf* | x86_64-*-rtems*)\n'
+           '\ttmake_file="$tmake_file i386/t-crtstuff t-crtstuff-pic t-libgcc-pic"\n')
+    new = ('x86_64-*-elf* | x86_64-*-rtems*)\n'
+           '\ttmake_file="$tmake_file i386/t-crtstuff t-crtstuff-pic t-libgcc-pic '
+           't-slibgcc t-slibgcc-gld t-slibgcc-elf-ver"\n'
+           '\textra_parts="crtbegin.o crtend.o crtbeginS.o crtendS.o"\n')
+if old not in text:
+    raise SystemExit(f"libgcc config.host: {arch} elf case not found")
 path.write_text(text.replace(old, new, 1))
 PY
 
@@ -368,7 +421,7 @@ CC_FOR_BUILD="$host_cc" CXX_FOR_BUILD="$host_cxx" \
 fi
 log "building stage 2 host tools"
 make -j"$jobs" all-gcc \
-    LDFLAGS="-static -Wl,-Bstatic -Wl,-Ttext-segment=0x40000000 -no-pie"
+    LDFLAGS="-static -Wl,-Bstatic -Wl,-Ttext-segment=$image_base -no-pie"
 make install-gcc DESTDIR="$s2"
 
 # ---------------------------------------------------------------------------
@@ -490,6 +543,7 @@ rm -rf "$STAGING/lib/gcc/$target/$gcc_version/plugin"
 
 # The host tools are static and self-contained; stripping removes the symbol
 # tables the compiler does not need at run time.
-find "$STAGING/bin" "$STAGING/libexec" -type f -perm -u+x -exec strip --strip-unneeded {} + 2>/dev/null || true
+find "$STAGING/bin" "$STAGING/libexec" -type f -perm -u+x \
+    -exec "${target_tool_prefix}strip" --strip-unneeded {} + 2>/dev/null || true
 
 log "staged $(du -sh "$STAGING" | cut -f1)"
