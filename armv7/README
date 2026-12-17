@@ -1,0 +1,14 @@
+# ARMv7 package repository (bring-up)
+
+Packages built against the ARMv7 bring-up sysroot (libc main, armv7-linux-gnueabihf).
+
+Known deviations:
+
+- **coreutils 0.2.8** is packaged without the `authd` dependency that the
+  recipe declares globally. The ARMv7 build has no PAM shim: `authd` has no
+  ARMv7 package yet. The x86_64/aarch64 packages keep the recipe's
+  dependency; a per-arch `depends` mechanism would be a pkg-tooling change.
+  (Same policy as sparc/README.)
+- **zsh 5.9.2** is built without math support: the ARMv7 libm is a stub, so
+  floating point `%` and `**` report an error and the `zsh/mathfunc` and
+  `zsh/nearcolor` modules are omitted.
