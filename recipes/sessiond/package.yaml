@@ -55,3 +55,7 @@ install:
     to: etc/daemond/getty-ttv7.yaml
     base: recipe
     config: true
+  - from: config/etc/daemond/getty-tts0.yaml
+    to: etc/daemond/getty-tts0.yaml
+    base: recipe
+    config: true
