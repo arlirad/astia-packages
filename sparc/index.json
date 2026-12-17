@@ -1,0 +1,1 @@
+{"arch":"sparc","generated_at":"2026-12-17T01:18:54Z","groups":{"astia":["astiautils"]},"packages":{"astiautils":{"versions":{"0.2.0":{"compression":"gzip","dependencies":[{"constraint":">=0.1.35","name":"libc"}],"sha256":"724e3de1397669ac4996bb745abf1f776f521fa58e9496f3af526b03aae0ce31","size":13327}}}},"repository":{"channel":"stable","name":"astia"},"schema":2}
