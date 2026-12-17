@@ -60,5 +60,57 @@ patch("build.sh", '-nostdinc $includes -fuse-ld=lld \\',
 PY
 fi
 
+if [ "${ASTIA_ARCH:-x86_64}" = armv7 ]; then
+    python3 - "$SOURCE" <<'PY'
+import sys
+
+root = sys.argv[1]
+
+
+def patch(path, old, new):
+    full = root + "/" + path
+    text = open(full).read()
+    assert old in text, (path, old[:60])
+    open(full, "w").write(text.replace(old, new, 1))
+
+
+patch("build.sh",
+      """    *)
+        echo "mountd: unknown ASTIA_ARCH '$arch'" >&2
+        exit 1
+        ;;
+esac""",
+      """    armv7)
+        target=${ASTIA_TARGET:-armv7-linux-gnueabihf}
+        arch_flags=${ASTIA_ARCH_CFLAGS:--march=armv7-a -marm -mfloat-abi=soft}
+        # lld does not accept -Ttext-segment.
+        base_flag="-Wl,--image-base=${ASTIA_IMAGE_BASE:-0x00010000}"
+        builtins_name=libclang_rt.builtins-arm.a
+        link_flags=-fuse-ld=lld
+        ;;
+    *)
+        echo "mountd: unknown ASTIA_ARCH '$arch'" >&2
+        exit 1
+        ;;
+esac""")
+
+patch("build.sh", 'case "$arch" in', 'link_flags=\ncase "$arch" in')
+
+patch("build.sh",
+      """if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
+    builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi""",
+      """if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
+    builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = armv7 ]; then
+    builtins=$(arm-none-eabi-gcc -print-libgcc-file-name)
+fi""")
+
+patch("build.sh", '-nostdinc $includes -fuse-ld=lld \\',
+      '-nostdinc $includes $link_flags \\')
+PY
+fi
+
 ASTIA_ARCH=${ASTIA_ARCH:-x86_64} ASTIA_SYSROOT=$PREFIX \
     ASTIA_CRT0=$PREFIX/lib/crt0.o sh "$SOURCE/build.sh"

@@ -25,6 +25,13 @@ case "$arch" in
             { echo "dbusd: sparc-elf-ld not found in PATH" >&2; exit 1; }
         patch_ld="-fuse-ld=$sparc_ld"
         ;;
+    armv7)
+        patch_target=armv7-linux-gnueabihf
+        patch_flags="-march=armv7-a -marm -mfloat-abi=soft"
+        patch_builtins_glob=libclang_rt.builtins-arm.a
+        patch_ld=-fuse-ld=lld
+        patch_builtins_cc=arm-none-eabi-gcc
+        ;;
     *)
         patch_target=
         ;;
