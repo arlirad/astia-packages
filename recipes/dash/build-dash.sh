@@ -38,6 +38,12 @@ case "$arch" in
         builtins_name=libclang_rt.builtins-arm.a
         link_flags=-fuse-ld=lld
         ;;
+    i686)
+        target=${ASTIA_TARGET:-i686-linux-gnu}
+        arch_flags=-mstackrealign
+        builtins_name=libclang_rt.builtins-i386.a
+        link_flags=-fuse-ld=lld
+        ;;
     *)
         echo "dash: unknown ASTIA_ARCH '$arch'" >&2
         exit 1

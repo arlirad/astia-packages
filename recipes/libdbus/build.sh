@@ -40,6 +40,11 @@ case "$arch" in
         # __aeabi_* helpers from the arm-none-eabi libgcc.
         extra_libs=$(arm-none-eabi-gcc -print-libgcc-file-name)
         ;;
+    i686)
+        target=i686-linux-gnu
+        arch_flags=-mstackrealign
+        link_flags="-fuse-ld=lld -no-pie"
+        ;;
     *)
         echo "libdbus: unknown ASTIA_ARCH '$arch'" >&2
         exit 1
@@ -54,7 +59,7 @@ mkdir -p "$out/obj" "$out/lib"
 # 64-bit integer type; the checked-in copy assumes an LP64 host.  Materialise
 # the right one per architecture and install it from the work directory.
 mkdir -p "$WORK/arch-include/dbus"
-if [ "$arch" = sparc ] || [ "$arch" = armv7 ]; then
+if [ "$arch" = sparc ] || [ "$arch" = armv7 ] || [ "$arch" = i686 ]; then
     sed -e 's/typedef long dbus_int64_t;/typedef long long dbus_int64_t;/' \
         -e 's/typedef unsigned long dbus_uint64_t;/typedef unsigned long long dbus_uint64_t;/' \
         -e 's/#define DBUS_INT64_MODIFIER "l"/#define DBUS_INT64_MODIFIER "ll"/' \

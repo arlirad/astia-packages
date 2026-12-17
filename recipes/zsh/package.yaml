@@ -1,7 +1,7 @@
 name: zsh
 summary: "zsh: interactive shell"
 license: MIT
-architectures: [x86_64, aarch64, sparc, armv7]
+architectures: [x86_64, aarch64, sparc, armv7, i686]
 binary: bin/zsh
 upstream:
   kind: listing
