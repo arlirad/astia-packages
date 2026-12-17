@@ -10,3 +10,6 @@ Packages built against the SPARC bring-up sysroot. Known deviations:
 - **zsh 5.9.2** is built without math support: SPARC has no libm yet
   (astialibc#78). Floating point `%` and `**` report an error, and the
   `zsh/mathfunc` and `zsh/nearcolor` modules are omitted.
+- **libc 0.1.44** declares `kernel >=0.1.6`, but there is no kernel
+  package for this architecture in this index yet, so `pkg install`
+  needs one (or the dependency stays unresolved).
