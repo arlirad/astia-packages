@@ -1,0 +1,1 @@
+{"arch":"i686","generated_at":"2026-12-17T03:49:45Z","groups":{"astia":["astiautils"]},"packages":{"astiautils":{"versions":{"0.2.0":{"compression":"gzip","dependencies":[{"constraint":">=0.1.35","name":"libc"}],"sha256":"2e4e9615071d7fdae151aa07a7fb5870d0fd913b0a80a69151c9ece1f346a98e","size":13577}}}},"repository":{"channel":"stable","name":"astia"},"schema":2}

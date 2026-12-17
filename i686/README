@@ -1,0 +1,13 @@
+# i686 package repository (bring-up)
+
+Packages built against the i686 bring-up sysroot (libc main, i686-linux-gnu).
+
+Known notes:
+
+- **libc 0.1.44** declares `kernel >=0.1.6`, but there is no i686 kernel
+  package in this index yet. The dependency is kept as the recipe declares it;
+  installing libc from this repo will need the kernel package (or a relaxed
+  dependency) until one is published.
+- The dynamic userspace packages are waiting on the i686 libc.so: it leaves
+  `__divdi3`/`__udivdi3`/`__moddi3` and `__atomic_*` undefined, and its
+  `crt0.o` is not PIE-safe. Static executables (init) build fine today.
