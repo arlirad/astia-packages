@@ -14,6 +14,9 @@ sysroot=${ASTIA_SYSROOT:-${PREFIX:?}}
 crt0=${ASTIA_CRT0:-$sysroot/lib/crt0.o}
 clang=${CLANG:-clang}
 arch=${ASTIA_ARCH:-x86_64}
+link_flags=
+pam_flag=--with-pam
+big_endian=no
 case "$arch" in
     x86_64)
         target=${ASTIA_TARGET:-x86_64-unknown-elf}
@@ -26,6 +29,23 @@ case "$arch" in
         builtins_glob=libclang_rt.builtins-aarch64.a
         # The host ld may not know AArch64; lld always does.
         link_flags=-fuse-ld=lld
+        ;;
+    riscv64)
+        target=${ASTIA_TARGET:-riscv64-unknown-elf}
+        arch_flags="-march=rv64gc_zicsr_zifencei_zicntr -mabi=lp64d -mcmodel=medany -msmall-data-limit=0"
+        builtins_glob=libclang_rt.builtins-riscv64.a
+        link_flags=-fuse-ld=lld
+        # The Astia riscv64 sysroot has no libpam yet; sshd falls back to
+        # the passwd path.  Use --with-pam once authd builds here.
+        pam_flag=--without-pam
+        ;;
+    mips64)
+        target=${ASTIA_TARGET:-mips64-linux-gnuabi64}
+        arch_flags="-mabi=64"
+        builtins_glob=libclang_rt.builtins-mips64.a
+        link_flags=-fuse-ld=lld
+        # N64 is big-endian.
+        big_endian=yes
         ;;
     armv7)
         target=${ASTIA_TARGET:-armv7-linux-gnueabihf}
@@ -56,8 +76,16 @@ fi
 
 resource_dir=$("$clang" --target="$target" -print-resource-dir)
 builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit)
+if [ -z "$builtins" ]; then
+    # A libc sysroot can ship the compiler builtins it references.
+    builtins=$(find "$sysroot/lib" -name "$builtins_glob" -print -quit 2>/dev/null || true)
+fi
 if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = riscv64 ] &&
+    command -v riscv64-linux-gnu-gcc >/dev/null 2>&1; then
+    builtins=$(riscv64-linux-gnu-gcc -print-libgcc-file-name)
 fi
 if [ -z "$builtins" ] && [ "$arch" = armv7 ] && command -v arm-none-eabi-gcc >/dev/null 2>&1; then
     builtins=$(arm-none-eabi-gcc -print-libgcc-file-name)
@@ -89,6 +117,8 @@ exec $clang --target=$target -ffreestanding -fno-builtin -fPIE \\
 -isystem "$resource_dir/include" -isystem "$config_compat_dir/sysroot/lib/include" "\$@"
 EOF
 chmod +x "$build/astia-cc"
+sed -i "s/^ac_cv_c_bigendian=.*/ac_cv_c_bigendian=$big_endian/" "$build/config.site"
+
 compiler_launcher=${TMPDIR:-/tmp}/astia-openssh-cc-$(printf '%s' "$build" |
     sha256sum | awk '{print $1}')
 ln -sfn "$build/astia-cc" "$compiler_launcher"
@@ -164,7 +194,7 @@ CONFIG_SITE="$build/config.site" \
     --with-privsep-path=/var/empty \
     --without-openssl \
     --without-zlib \
-    --with-pam \
+    $pam_flag \
     --without-shadow \
     ${login_flags:-} \
     --without-selinux \
@@ -188,6 +218,13 @@ CONFIG_SITE="$build/config.site" \
     CFLAGS='-O2 -ftls-model=initial-exec' \
     LDFLAGS="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib -L$sysroot/lib -L$config_compat_dir" \
     LIBS="$config_compat_dir/crt0.o $config_compat_dir/libclang_rt.builtins.a $sysroot/lib/libc.so"
+
+# The *-linux-* configure case defines USE_BTMP unconditionally, but Astia
+# has no utmp headers: loginrec would pull an incomplete struct utmp.  Keep
+# the Linux triple (the linker needs it) and drop the define.
+if grep -q '^#define USE_BTMP 1' "$build/config.h"; then
+    sed -i 's/^#define USE_BTMP 1/\/* #undef USE_BTMP *\//' "$build/config.h"
+fi
 
 # AArch64 clang -O2 miscompiles the ref10 ed25519 code: one fixed
 # (message, signature, public key) vector verifies nondeterministically
