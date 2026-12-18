@@ -1,0 +1,48 @@
+loginrec: compile the utmp/btmp code only when <utmp.h> exists
+
+Astia libc has no <utmp.h>.  configure still defines USE_BTMP for a Linux
+host triple, so loginrec.c tried to use the incomplete struct utmp and
+never defined record_failed_login even though CUSTOM_FAILED_LOGIN calls
+it.  Guard both blocks with HAVE_UTMP_H and provide an empty
+record_failed_login for that case.
+
+Reported against openssh 9.9p2 for the Astia ARMv7 port.
+
+--- a/loginrec.c
++++ b/loginrec.c
+@@ -614,7 +614,7 @@
+  ** into account.
+  **/
+ 
+-#if defined(USE_BTMP) || defined(USE_UTMP) || defined (USE_WTMP) || defined (USE_LOGIN)
++#if defined(HAVE_UTMP_H) && (defined(USE_BTMP) || defined(USE_UTMP) || defined (USE_WTMP) || defined (USE_LOGIN))
+ 
+ /* build the utmp structure */
+ void
+@@ -1632,7 +1632,7 @@
+ }
+ #endif /* USE_UTMPX && HAVE_SETUTXDB && UTXDB_LASTLOGIN && HAVE_GETUTXUSER */
+ 
+-#ifdef USE_BTMP
++#if defined(USE_BTMP) && defined(HAVE_UTMP_H)
+ /*
+  * Logs failed login attempts in _PATH_BTMP if that exists.
+  * The most common login failure is to give password instead of username.
+@@ -1691,3 +1691,17 @@
+ 	close(fd);
+ }
+ #endif	/* USE_BTMP */
++
++/* ASTIA_FAILED_LOGIN_STUB: no utmp header, so CUSTOM_FAILED_LOGIN has no
++ * implementation to call. */
++#if !defined(USE_BTMP) || !defined(HAVE_UTMP_H)
++void
++record_failed_login(struct ssh *ssh, const char *username, const char *hostname,
++    const char *ttyn)
++{
++	(void)ssh;
++	(void)username;
++	(void)hostname;
++	(void)ttyn;
++}
++#endif
