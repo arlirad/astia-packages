@@ -44,6 +44,38 @@ case "$arch" in
         builtins_name=libclang_rt.builtins-i386.a
         link_flags=-fuse-ld=lld
         ;;
+    mips64)
+        target=${ASTIA_TARGET:-mips64-linux-gnuabi64}
+        arch_flags="-march=mips64 -mabi=64 -mno-abicalls -mno-gpopt -msoft-float -ftls-model=initial-exec"
+        builtins_name=libclang_rt.builtins-mips64.a
+        link_flags=-fuse-ld=lld
+        ;;
+    riscv64)
+        target=${ASTIA_TARGET:-riscv64-unknown-elf}
+        arch_flags="-march=rv64gc_zicsr_zifencei_zicntr -mabi=lp64d -mcmodel=medany -msmall-data-limit=0"
+        builtins_name=libclang_rt.builtins-riscv64.a
+        link_flags=-fuse-ld=lld
+        ;;
+    sparc64)
+        target=${ASTIA_TARGET:-sparc64-linux-gnu}
+        arch_flags="-mcpu=v9 -mhard-quad-float"
+        builtins_name=libclang_rt.builtins-sparc64.a
+        # lld has no SPARC backend; resolve the GNU bfd linker up front so a
+        # missing tool fails with a clear message instead of "-fuse-ld=".
+        sparc_ld=$(command -v sparc64-linux-gnu-ld 2>/dev/null ||
+                   command -v sparc64-elf-ld 2>/dev/null || true)
+        if [ -z "$sparc_ld" ]; then
+            echo "dash: no SPARC64 linker (sparc64-linux-gnu-ld or sparc64-elf-ld)" >&2
+            exit 1
+        fi
+        link_flags="-fuse-ld=$sparc_ld"
+        ;;
+    ppc64)
+        target=${ASTIA_TARGET:-powerpc64-unknown-linux-gnu}
+        arch_flags="-mcpu=power8 -mabi=elfv2 -mbig-endian -ftls-model=initial-exec"
+        builtins_name=libclang_rt.builtins-powerpc64.a
+        link_flags=-fuse-ld=lld
+        ;;
     *)
         echo "dash: unknown ASTIA_ARCH '$arch'" >&2
         exit 1
@@ -63,15 +95,36 @@ if [ ! -f "$crt0" ]; then
 fi
 
 resource_dir=$("$clang" --target="$target" -print-resource-dir)
-builtins=$(find "$resource_dir" -name "$builtins_name" -print -quit 2>/dev/null || true)
-if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
+builtins=${ASTIA_BUILTINS:-}
+if [ -z "$builtins" ]; then
+    builtins=$(find "$resource_dir" -name "$builtins_name" -print -quit 2>/dev/null || true)
+fi
+if [ -z "$builtins" ] && [ "$arch" = aarch64 ] &&
+    command -v aarch64-linux-gnu-gcc >/dev/null 2>&1; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
 fi
-if [ -z "$builtins" ] && [ "$arch" = sparc ]; then
+if [ -z "$builtins" ] && [ "$arch" = sparc ] &&
+    command -v sparc-elf-gcc >/dev/null 2>&1; then
     builtins=$(sparc-elf-gcc -print-libgcc-file-name)
 fi
-if [ -z "$builtins" ] && [ "$arch" = armv7 ]; then
+if [ -z "$builtins" ] && [ "$arch" = armv7 ] &&
+    command -v arm-none-eabi-gcc >/dev/null 2>&1; then
     builtins=$(arm-none-eabi-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ]; then
+    builtins=$(find "$sysroot/lib" -name "$builtins_name" -print -quit 2>/dev/null || true)
+fi
+if [ -z "$builtins" ] && [ "$arch" = riscv64 ] &&
+    command -v riscv64-linux-gnu-gcc >/dev/null 2>&1; then
+    builtins=$(riscv64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = sparc64 ] &&
+    command -v sparc64-elf-gcc >/dev/null 2>&1; then
+    builtins=$(sparc64-elf-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = ppc64 ] &&
+    command -v powerpc64-elf-gcc >/dev/null 2>&1; then
+    builtins=$(powerpc64-elf-gcc -print-libgcc-file-name)
 fi
 if [ -z "$builtins" ]; then
     echo "dash: clang compiler builtins not found" >&2
