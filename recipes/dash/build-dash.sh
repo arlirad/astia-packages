@@ -46,7 +46,7 @@ case "$arch" in
         ;;
     mips64)
         target=${ASTIA_TARGET:-mips64-linux-gnuabi64}
-        arch_flags="-march=mips64 -mabi=64 -mno-abicalls -mno-gpopt -msoft-float -ftls-model=initial-exec"
+        arch_flags="-mabi=64 -ftls-model=initial-exec"
         builtins_name=libclang_rt.builtins-mips64.a
         link_flags=-fuse-ld=lld
         ;;
