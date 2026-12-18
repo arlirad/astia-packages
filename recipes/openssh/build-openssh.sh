@@ -15,7 +15,7 @@ crt0=${ASTIA_CRT0:-$sysroot/lib/crt0.o}
 clang=${CLANG:-clang}
 arch=${ASTIA_ARCH:-x86_64}
 link_flags=
-pam_flag=--with-pam
+pam_flag=${PAM_FLAGS:---with-pam}
 big_endian=no
 case "$arch" in
     x86_64)
@@ -58,6 +58,14 @@ case "$arch" in
         # Astia has no utmp/utmpx headers.
         login_flags="--disable-utmp --disable-utmpx --disable-wtmp --disable-wtmpx --disable-btmp --disable-lastlog"
         ;;
+    sparc)
+        target=${ASTIA_TARGET:-sparc-linux-gnu}
+        # The V8 sysroot keeps its headers at include/, not lib/include.
+        # Astia's unistd.h spells read() with unsigned long.
+        arch_flags="${ASTIA_HEADERS_INCLUDE:-} -I$PREFIX/include -I$PREFIX/include/arch/sparc -Wno-incompatible-function-pointer-types"
+        builtins_glob=libgcc.a
+        link_flags=-fuse-ld=/home/tymk/Projects/_prg/tools/cross/sparc-elf/install/bin/sparc-elf-ld
+        ;;
     *) echo "openssh: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
@@ -83,6 +91,9 @@ if [ -z "$builtins" ]; then
 fi
 if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = sparc ] && command -v sparc-elf-gcc >/dev/null 2>&1; then
+    builtins=$(sparc-elf-gcc -print-libgcc-file-name)
 fi
 if [ -z "$builtins" ] && [ "$arch" = riscv64 ] &&
     command -v riscv64-linux-gnu-gcc >/dev/null 2>&1; then
