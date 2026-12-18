@@ -25,6 +25,14 @@ case "$arch" in
         openssl_target=linux-aarch64
         base_flag="-Wl,-no-pie -Wl,--image-base=0x50000000"
         ;;
+    armv7)
+        target=${ASTIA_TARGET:-armv7-linux-gnueabihf}
+        arch_flags="-march=armv7-a -marm -mfloat-abi=soft"
+        builtins_glob=libgcc.a
+        link_flags=-fuse-ld=lld
+        openssl_target=linux-armv4
+        base_flag="-Wl,-no-pie"
+        ;;
     *) echo "openssl: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 
@@ -34,6 +42,9 @@ resource_dir=$($clang --target="$target" -print-resource-dir)
 builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit 2>/dev/null || true)
 if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = armv7 ] && command -v arm-none-eabi-gcc >/dev/null 2>&1; then
+    builtins=$(arm-none-eabi-gcc -print-libgcc-file-name)
 fi
 
 if [ -z "$builtins" ]; then
@@ -51,7 +62,7 @@ fi
 cc=$WORK/astia-cc
 cat >"$cc" <<EOF
 #!/bin/sh
-base="-L$WORK/stubs --target=$target -U__linux__ -ffreestanding -fno-builtin -fno-stack-protector -fno-asynchronous-unwind-tables -ftls-model=initial-exec $arch_flags -nostdinc -isystem $resource_dir/include -isystem $PREFIX/lib/include"
+base="-L$WORK/stubs --target=$target -U__linux__ -U__linux -ffreestanding -fno-builtin -fno-stack-protector -fno-asynchronous-unwind-tables -ftls-model=initial-exec $arch_flags -nostdinc -isystem $resource_dir/include -isystem $PREFIX/lib/include"
 pre=""
 libs=""
 case " \$* " in
@@ -71,6 +82,8 @@ archive_tool=$(command -v llvm-ar || command -v ar)
 # OpenSSL's link line asks for -ldl; the Astia libc has no separate libdl.
 mkdir -p "$WORK/stubs"
 "$archive_tool" rcs "$WORK/stubs/libdl.a"
+# The host's -latomic must not leak into the ARM link.
+"$archive_tool" rcs "$WORK/stubs/libatomic.a"
 ranlib_tool=$(command -v llvm-ranlib || command -v ranlib)
 nm_tool=$(command -v llvm-nm || command -v nm)
 
