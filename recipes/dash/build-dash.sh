@@ -44,6 +44,31 @@ case "$arch" in
         builtins_name=libclang_rt.builtins-i386.a
         link_flags=-fuse-ld=lld
         ;;
+    mips64)
+        target=${ASTIA_TARGET:-mips64-linux-gnuabi64}
+        arch_flags="-mabi=64 -ftls-model=initial-exec"
+        builtins_name=libclang_rt.builtins-mips64.a
+        link_flags=-fuse-ld=lld
+        ;;
+    riscv64)
+        target=${ASTIA_TARGET:-riscv64-unknown-elf}
+        arch_flags="-march=rv64gc_zicsr_zifencei_zicntr -mabi=lp64d -mcmodel=medany -msmall-data-limit=0"
+        builtins_name=libclang_rt.builtins-riscv64.a
+        link_flags=-fuse-ld=lld
+        ;;
+    sparc64)
+        target=${ASTIA_TARGET:-sparc64-linux-gnu}
+        arch_flags="-mcpu=v9 -mhard-quad-float"
+        builtins_name=libclang_rt.builtins-sparc64.a
+        # lld has no SPARC backend.
+        link_flags="-fuse-ld=$(command -v sparc64-elf-ld)"
+        ;;
+    ppc64)
+        target=${ASTIA_TARGET:-powerpc64-unknown-linux-gnu}
+        arch_flags="-mcpu=power8 -mabi=elfv2 -mbig-endian -ftls-model=initial-exec"
+        builtins_name=libclang_rt.builtins-powerpc64.a
+        link_flags=-fuse-ld=lld
+        ;;
     *)
         echo "dash: unknown ASTIA_ARCH '$arch'" >&2
         exit 1
@@ -63,7 +88,10 @@ if [ ! -f "$crt0" ]; then
 fi
 
 resource_dir=$("$clang" --target="$target" -print-resource-dir)
-builtins=$(find "$resource_dir" -name "$builtins_name" -print -quit 2>/dev/null || true)
+builtins=${ASTIA_BUILTINS:-}
+if [ -z "$builtins" ]; then
+    builtins=$(find "$resource_dir" -name "$builtins_name" -print -quit 2>/dev/null || true)
+fi
 if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
 fi
@@ -72,6 +100,18 @@ if [ -z "$builtins" ] && [ "$arch" = sparc ]; then
 fi
 if [ -z "$builtins" ] && [ "$arch" = armv7 ]; then
     builtins=$(arm-none-eabi-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ]; then
+    builtins=$(find "$sysroot/lib" -name "$builtins_name" -print -quit 2>/dev/null || true)
+fi
+if [ -z "$builtins" ] && [ "$arch" = riscv64 ]; then
+    builtins=$(riscv64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = sparc64 ]; then
+    builtins=$(sparc64-elf-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = ppc64 ]; then
+    builtins=$(powerpc64-elf-gcc -print-libgcc-file-name)
 fi
 if [ -z "$builtins" ]; then
     echo "dash: clang compiler builtins not found" >&2
