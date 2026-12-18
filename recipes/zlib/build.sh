@@ -24,6 +24,12 @@ case "$arch" in
         builtins_name=libclang_rt.builtins-aarch64.a
         link_flags=-fuse-ld=lld
         ;;
+    armv7)
+        target=${ASTIA_TARGET:-armv7-linux-gnueabihf}
+        arch_flags="-march=armv7-a -marm -mfloat-abi=soft"
+        builtins_name=libgcc.a
+        link_flags=-fuse-ld=lld
+        ;;
     *) echo "zlib: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
@@ -31,6 +37,9 @@ jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
 source=$(CDPATH= cd -- "$source" && pwd)
 resource_dir=$("$clang" --target="$target" -print-resource-dir)
 builtins=$(find "$resource_dir" -name "$builtins_name" -print -quit 2>/dev/null || true)
+if [ -z "$builtins" ] && [ "$arch" = armv7 ] && command -v arm-none-eabi-gcc >/dev/null 2>&1; then
+    builtins=$(arm-none-eabi-gcc -print-libgcc-file-name)
+fi
 if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
 fi
@@ -58,7 +67,8 @@ cd "$build"
 CC="$launcher" CFLAGS="-O2" AR=ar RANLIB=ranlib \
     "$source/configure" --static --prefix="$build/out"
 
-make -C "$build" -j "$jobs"
+# The example/test programs need a fuller libc than the sysroot has.
+make -C "$build" -j "$jobs" libz.a
 make -C "$build" install
 
 if [ ! -f "$build/out/lib/libz.a" ]; then
