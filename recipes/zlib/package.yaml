@@ -1,7 +1,7 @@
 name: zlib
 summary: "zlib: compression library"
 license: Zlib
-architectures: [x86_64, aarch64]
+architectures: [x86_64, aarch64, armv7]
 library: lib/libz.a
 file: lib/libz.a
 upstream:
