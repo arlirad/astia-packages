@@ -24,6 +24,8 @@ case "$arch" in
         target=${ASTIA_TARGET:-aarch64-unknown-elf}
         arch_flags="-mno-outline-atomics -mstrict-align"
         builtins_glob=libclang_rt.builtins-aarch64.a
+        # The host ld may not know AArch64; lld always does.
+        link_flags=-fuse-ld=lld
         ;;
     armv7)
         target=${ASTIA_TARGET:-armv7-linux-gnueabihf}
@@ -186,6 +188,16 @@ CONFIG_SITE="$build/config.site" \
     CFLAGS='-O2 -ftls-model=initial-exec' \
     LDFLAGS="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib -L$sysroot/lib -L$config_compat_dir" \
     LIBS="$config_compat_dir/crt0.o $config_compat_dir/libclang_rt.builtins.a $sysroot/lib/libc.so"
+
+# AArch64 clang -O2 miscompiles the ref10 ed25519 code: one fixed
+# (message, signature, public key) vector verifies nondeterministically
+# (49-96 of 100 runs fail), while -O1 and -O0 verify 100/100.  SHA-512
+# (both openssh's sha2.c and mbedtls) and memcpy/memmove/memset were
+# verified clean at -O2, and -fno-strict-aliasing does not help.  Keep
+# that single object at -O1 until the upstream report is resolved.
+if [ "$arch" = aarch64 ]; then
+    printf '\ned25519.o: CFLAGS += -O1\n' >> "$build/Makefile"
+fi
 
 # shellcheck disable=SC2086
 make -C "$build" -j "$jobs" $targets
