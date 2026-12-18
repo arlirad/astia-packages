@@ -64,7 +64,12 @@ case "$arch" in
         # Astia's unistd.h spells read() with unsigned long.
         arch_flags="${ASTIA_HEADERS_INCLUDE:-} -I$PREFIX/include -I$PREFIX/include/arch/sparc -Wno-incompatible-function-pointer-types"
         builtins_glob=libgcc.a
-        link_flags=-fuse-ld=/home/tymk/Projects/_prg/tools/cross/sparc-elf/install/bin/sparc-elf-ld
+        sparc_ld=${ASTIA_SPARC_LD:-$(command -v sparc-elf-ld || command -v sparc64-elf-ld || true)}
+        if [ -z "$sparc_ld" ]; then
+            echo "openssh: sparc-elf-ld not found; set ASTIA_SPARC_LD" >&2
+            exit 1
+        fi
+        link_flags=-fuse-ld=$sparc_ld
         ;;
     *) echo "openssh: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
