@@ -41,7 +41,8 @@ case "$arch" in
         ;;
     mips64)
         target=${ASTIA_TARGET:-mips64-linux-gnuabi64}
-        arch_flags="-mabi=64"
+        # The Astia mips64 userspace sysroot is the soft-float N64 build.
+        arch_flags="-march=mips64 -mabi=64 -mno-abicalls -mno-gpopt -msoft-float"
         builtins_glob=libclang_rt.builtins-mips64.a
         link_flags=-fuse-ld=lld
         # N64 is big-endian.
@@ -117,8 +118,6 @@ exec $clang --target=$target -ffreestanding -fno-builtin -fPIE \\
 -isystem "$resource_dir/include" -isystem "$config_compat_dir/sysroot/lib/include" "\$@"
 EOF
 chmod +x "$build/astia-cc"
-sed -i "s/^ac_cv_c_bigendian=.*/ac_cv_c_bigendian=$big_endian/" "$build/config.site"
-
 compiler_launcher=${TMPDIR:-/tmp}/astia-openssh-cc-$(printf '%s' "$build" |
     sha256sum | awk '{print $1}')
 ln -sfn "$build/astia-cc" "$compiler_launcher"
@@ -181,6 +180,9 @@ ac_cv_lib_util_openpty=no
 EOF
 
 cd "$build"
+# config.site is written above; the heredoc is literal, so the
+# endianness answer for the target is patched in afterwards.
+sed -i "s/^ac_cv_c_bigendian=.*/ac_cv_c_bigendian=$big_endian/" "$build/config.site"
 CONFIG_SITE="$build/config.site" \
     "$config_compat_dir/source/configure" \
     --host="$target" \
