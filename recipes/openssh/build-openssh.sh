@@ -41,7 +41,6 @@ case "$arch" in
         ;;
     mips64)
         target=${ASTIA_TARGET:-mips64-linux-gnuabi64}
-        # The Astia mips64 userspace sysroot is the soft-float N64 build.
         arch_flags="-mabi=64"
         builtins_glob=libclang_rt.builtins-mips64.a
         link_flags=-fuse-ld=lld
