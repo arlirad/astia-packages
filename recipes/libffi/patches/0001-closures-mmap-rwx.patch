@@ -1,0 +1,52 @@
+--- a/src/closures.c
++++ b/src/closures.c
+@@ -1421,28 +1421,41 @@
+ 
+ # else /* ! FFI_MMAP_EXEC_WRIT */
+ 
+-/* On many systems, memory returned by malloc is writable and
+-   executable, so just use it.  */
++/* Astia: the heap is not executable, but anonymous mappings may be
++   mapped writable and executable, so back closures with mmap.  */
+ 
+-#include <stdlib.h>
++#include <string.h>
++#include <sys/mman.h>
++
++#define FFI_CLOSURE_OVERHEAD 16
+ 
+ void *
+ ffi_closure_alloc (size_t size, void **code)
+ {
+-  void *c;
++  char *c;
++  size_t total = size + FFI_CLOSURE_OVERHEAD;
+ 
+   if (!code)
+     return NULL;
+ 
+-  c = malloc (size);
+-  *code = FFI_FN (c);
+-  return c;
++  c = mmap (NULL, total, PROT_READ | PROT_WRITE | PROT_EXEC,
++            MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
++  if (c == MAP_FAILED)
++    return NULL;
++
++  memcpy (c, &total, sizeof (total));
++  *code = FFI_FN (c + FFI_CLOSURE_OVERHEAD);
++  return c + FFI_CLOSURE_OVERHEAD;
+ }
+ 
+ void
+ ffi_closure_free (void *ptr)
+ {
+-  free (ptr);
++  char *c = (char *) ptr - FFI_CLOSURE_OVERHEAD;
++  size_t total;
++
++  memcpy (&total, c, sizeof (total));
++  munmap (c, total);
+ }
+ 
+ void *

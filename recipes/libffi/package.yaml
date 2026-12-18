@@ -1,0 +1,22 @@
+name: libffi
+summary: "libffi: portable foreign function interface"
+license: MIT
+architectures: [x86_64]
+library: lib/libffi.a
+file: lib/libffi.a
+upstream:
+  kind: github-releases
+  repo: libffi/libffi
+build_requires:
+  - libc >=0.1.35
+depends:
+  - libc >=0.1.35
+install:
+  - from: build/out/lib/libffi.a
+    to: lib/libffi.a
+  - from: build/out/include/ffi.h
+    to: lib/include/ffi.h
+  - from: build/out/include/ffitarget.h
+    to: lib/include/ffitarget.h
+  - from: build/out/lib/pkgconfig/libffi.pc
+    to: lib/pkgconfig/libffi.pc
