@@ -25,9 +25,26 @@ case "$arch" in
         arch_flags="-mno-outline-atomics -mstrict-align"
         builtins_glob=libclang_rt.builtins-aarch64.a
         ;;
+    armv7)
+        target=${ASTIA_TARGET:-armv7-linux-gnueabihf}
+        # Astia's unistd.h spells read() with unsigned long, which clang
+        # rejects when passed as an atomicio function pointer.
+        arch_flags="-march=armv7-a -marm -mfloat-abi=soft -Wno-incompatible-function-pointer-types"
+        builtins_glob=libgcc.a
+        link_flags=-fuse-ld=lld
+        # Astia has no utmp/utmpx headers.
+        login_flags="--disable-utmp --disable-utmpx --disable-wtmp --disable-wtmpx --disable-btmp --disable-lastlog"
+        ;;
     *) echo "openssh: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
+
+# Carry local source fixes as patches, never as edits inside the tarball.
+for patch_file in "$root"/patches/*.patch; do
+    [ -e "$patch_file" ] || continue
+    patch -p1 -d "$source" <"$patch_file"
+done
+
 targets=${OPENSSH_TARGETS:-"ssh scp sftp sshd sshd-session ssh-keygen sftp-server"}
 
 if [ ! -x "$source/configure" ]; then
@@ -39,6 +56,9 @@ resource_dir=$("$clang" --target="$target" -print-resource-dir)
 builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit)
 if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = armv7 ] && command -v arm-none-eabi-gcc >/dev/null 2>&1; then
+    builtins=$(arm-none-eabi-gcc -print-libgcc-file-name)
 fi
 if [ -z "$builtins" ]; then
     echo "openssh: clang compiler builtins not found below $resource_dir" >&2
@@ -63,7 +83,7 @@ done
 cat > "$build/astia-cc" <<EOF
 #!/bin/sh
 exec $clang --target=$target -ffreestanding -fno-builtin -fPIE \\
--fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags -nostdinc \\
+-fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags $link_flags -nostdinc \\
 -isystem "$resource_dir/include" -isystem "$config_compat_dir/sysroot/lib/include" "\$@"
 EOF
 chmod +x "$build/astia-cc"
@@ -144,6 +164,7 @@ CONFIG_SITE="$build/config.site" \
     --without-zlib \
     --with-pam \
     --without-shadow \
+    ${login_flags:-} \
     --without-selinux \
     --without-audit \
     --without-libedit \
