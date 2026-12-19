@@ -1,0 +1,10 @@
+#!/bin/sh
+# Linker shim for ppc32 Astia payloads.
+#
+# The clang powerpc-linux-gnu driver selects the host GNU ld with the
+# elf32ppclinux emulation, even when the objects are freestanding Astia
+# ELF32 big-endian PowerPC.  This shim forces the bare-metal elf32ppc
+# emulation instead.  "-m elf32ppc" is appended so it wins over any "-m"
+# the driver put on the command line earlier.
+ld=${PPC32_ELF_LD:-powerpc-elf-ld}
+exec "$ld" "$@" -m elf32ppc
