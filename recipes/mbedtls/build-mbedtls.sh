@@ -36,6 +36,12 @@ case "$arch" in
         builtins_glob=libclang_rt.builtins-aarch64.a
         link_flags=-fuse-ld=lld
         ;;
+    armv7)
+        target=${ASTIA_TARGET:-armv7-linux-gnueabihf}
+        arch_flags="-march=armv7-a -marm -mfloat-abi=soft"
+        builtins_glob=libclang_rt.builtins-arm.a
+        link_flags=-fuse-ld=lld
+        ;;
     *) echo "mbedtls: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
@@ -141,6 +147,10 @@ builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit 2>/dev/null 
 if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
 fi
+if [ -z "$builtins" ] && [ "$arch" = armv7 ] &&
+    command -v arm-none-eabi-gcc >/dev/null 2>&1; then
+    builtins=$(arm-none-eabi-gcc -print-libgcc-file-name)
+fi
 if [ -z "$builtins" ]; then
     echo "mbedtls: compiler builtins not found" >&2
     exit 1
@@ -214,7 +224,10 @@ link_shared() {
     # Dependencies are named by path, never with -l: the driver's default
     # search path contains the host's own libmbed*.a, and a host archive
     # without -fPIC would be picked instead of ours.
-    "$build/cc" -O2 -fPIC -nostdlib -Wl,-shared -Wl,-soname,"$name" \
+    # -shared must be a driver flag: on a Linux target triple the driver
+    # defaults to PIE, and -Wl,-shared does not suppress that, so the linker
+    # receives both -shared and -pie.
+    "$build/cc" -O2 -fPIC -nostdlib -shared -Wl,-soname,"$name" \
         -o "$build/$name" -Wl,--whole-archive "$archive" \
         -Wl,--no-whole-archive -Wl,-Bdynamic "$@" "$builtins"
 }
