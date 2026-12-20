@@ -1,7 +1,7 @@
 name: lua
 summary: "Lua: embeddable scripting language"
 license: MIT
-architectures: [x86_64, aarch64]
+architectures: [x86_64, aarch64, armv7]
 binary: bin/lua
 upstream:
   kind: listing
