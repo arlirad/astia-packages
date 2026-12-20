@@ -25,8 +25,20 @@ case "$arch" in
         arch_flags="-mno-outline-atomics -mstrict-align"
         builtins_glob=libclang_rt.builtins-aarch64.a
         ;;
+    armv7)
+        target=${ASTIA_TARGET:-armv7-linux-gnueabihf}
+        arch_flags="-march=armv7-a -marm -mfloat-abi=soft -ftls-model=initial-exec"
+        # BFD has no armv7-*-elf configuration; build the ARM ELF targets.
+        binutils_target=arm-unknown-elf
+        binutils_targets=arm-elf
+        builtins_glob=libclang_rt.builtins-arm.a
+        ;;
     *) echo "binutils: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
+
+: "${binutils_target:=$target}"
+: "${binutils_targets:=$arch-elf}"
+
 clang=${CLANG:-clang}
 host_cc=${CC_FOR_BUILD:-cc}
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
@@ -37,6 +49,10 @@ if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
 fi
 
+if [ -z "$builtins" ] && [ "$arch" = armv7 ] &&
+    command -v arm-none-eabi-gcc >/dev/null 2>&1; then
+    builtins=$(arm-none-eabi-gcc -print-libgcc-file-name)
+fi
 if [ -z "$builtins" ]; then
     echo "binutils: clang builtins not found below $resource_dir" >&2
     exit 1
@@ -212,12 +228,12 @@ CC="$cc" CC_FOR_BUILD="$host_cc" AR=ar RANLIB=ranlib NM=nm \
 CFLAGS="-O2 -g0" \
 "$SOURCE/configure" \
     --build="$($host_cc -dumpmachine)" \
-    --host="$target" --target="$target" \
+    --host="$target" --target="$binutils_target" \
     --prefix=/ --libdir=/lib \
     --disable-nls --disable-werror \
     --disable-gdb --disable-sim --disable-gprofng --disable-gold \
     --disable-plugins --disable-libdecnumber --disable-readline --disable-libctf \
-    --enable-targets=$arch-elf \
+    --enable-targets=$binutils_targets \
     --without-zlib --without-zstd --without-debuginfod \
     --disable-shared --enable-deterministic-archives
 
