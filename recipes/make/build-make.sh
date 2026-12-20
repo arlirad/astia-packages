@@ -23,6 +23,12 @@ case "$arch" in
         builtins_glob=libclang_rt.builtins-aarch64.a
         link_flags=-fuse-ld=lld
         ;;
+    armv7)
+        target=${ASTIA_TARGET:-armv7-linux-gnueabihf}
+        arch_flags="-march=armv7-a -marm -mfloat-abi=soft"
+        builtins_glob=libclang_rt.builtins-arm.a
+        link_flags=-fuse-ld=lld
+        ;;
     *) echo "make: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 
@@ -44,6 +50,10 @@ resource_dir=$("$clang" --target="$target" -print-resource-dir)
 builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit 2>/dev/null || true)
 if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = armv7 ] &&
+    command -v arm-none-eabi-gcc >/dev/null 2>&1; then
+    builtins=$(arm-none-eabi-gcc -print-libgcc-file-name)
 fi
 if [ -z "$builtins" ]; then
     echo "make: clang compiler builtins not found" >&2
@@ -123,6 +133,17 @@ ac_cv_header_sys_time_h=yes
 ac_cv_header_stdint_h=yes
 ac_cv_type_uid_t=yes
 EOF
+
+if [ "$arch" = armv7 ]; then
+    # 32-bit armv7: long, size_t, off_t and pointers are 4 bytes.
+    cat >>"$build/config.site" <<'EOF'
+ac_cv_sizeof_long=4
+ac_cv_sizeof_size_t=4
+ac_cv_sizeof_off_t=4
+ac_cv_sizeof_time_t=8
+ac_cv_sizeof_voidp=4
+EOF
+fi
 
 cd "$build"
 CONFIG_SITE="$build/config.site" \
