@@ -183,6 +183,7 @@ if [ -z "\$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=\$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
 fi
 case " \$* " in
+  *" --version "*|*" -v "*) runtime="" ;;
   *" -c "*|*" -E "*|*" -S "*) runtime="" ;;
   *" -shared "*) runtime="-nostdlib -Wl,-shared -Wl,--sysroot=\$prefix" ;;
   *) runtime="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,\$prefix/lib -Wl,--sysroot=\$prefix $crt0 \$builtins \$prefix/lib/libc.so" ;;

@@ -59,6 +59,7 @@ done
 cat >"$build/astia-cc" <<WRAP
 #!/bin/sh
 case " \$* " in
+  *" --version "*|*" -v "*) runtime="" ;;
   *" -c "*|*" -E "*|*" -S "*) runtime="" ;;
   *" -shared "*) runtime="-nostdlib -Wl,-shared -Wl,--sysroot=$sysroot" ;;
   *) runtime="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib -Wl,--allow-shlib-undefined -Wl,--sysroot=$sysroot $crt0 $builtins $sysroot/lib/libc.so" ;;
