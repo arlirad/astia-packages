@@ -12,9 +12,19 @@ build=$WORK/build
 arch=${ASTIA_ARCH:-x86_64}
 generic=
 toolchain=
+ldflags=
 if [ "$arch" = aarch64 ]; then
     generic=-DASTIA_AARCH64_GENERIC=ON
     toolchain="-DCMAKE_TOOLCHAIN_FILE=$SOURCE/cmake/toolchain-aarch64-virt.cmake"
+elif [ "$arch" = armv7 ]; then
+    generic=-DASTIA_ARMV7_GENERIC=ON
+    toolchain="-DCMAKE_TOOLCHAIN_FILE=$SOURCE/cmake/toolchain-armv7-virt.cmake"
+    # The port links the bare-metal libgcc for the 64-bit integer helpers.
+    # Its directory is not always picked up from the toolchain file here, so
+    # hand it to the linker explicitly.
+    if libgcc=$(arm-none-eabi-gcc -print-libgcc-file-name 2>/dev/null); then
+        ldflags="-L$(dirname "$libgcc")"
+    fi
 fi
 
 cmake -S "$SOURCE" -B "$build" -G Ninja \
@@ -24,12 +34,14 @@ cmake -S "$SOURCE" -B "$build" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_C_COMPILER="$clang" \
     -DCMAKE_CXX_COMPILER="${CXX:-clang++}" \
-    -DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld
+    -DCMAKE_EXE_LINKER_FLAGS="-fuse-ld=lld $ldflags"
 
 # On AArch64 the bring-up self-test image fails to link: arch_aarch64 exports
 # ASTIA_AARCH64_GENERIC to everything that links it, but the bring-up image has
-# no scheduler.  Only the kernel image is packaged, so build just that target.
-if [ "$arch" = aarch64 ]; then
+# no scheduler.  On ARMv7 the bring-up image links -lgcc without a search path
+# for the bare-metal runtime directory.  Only the kernel image is packaged, so
+# build just that target on both.
+if [ "$arch" = aarch64 ] || [ "$arch" = armv7 ]; then
     cmake --build "$build" --target astiakrn --parallel "$jobs"
 else
     cmake --build "$build" --parallel "$jobs"
