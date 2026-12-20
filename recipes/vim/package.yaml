@@ -2,7 +2,7 @@ name: vim
 version: "9.1.1000"
 summary: "Vim: vi improved text editor"
 license: Vim
-architectures: [x86_64, aarch64]
+architectures: [x86_64, aarch64, armv7]
 binary: bin/vim
 upstream:
   asset: 'https://github.com/vim/vim/archive/refs/tags/v{version}.tar.gz'
