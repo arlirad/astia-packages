@@ -23,6 +23,11 @@ case "$arch" in
         arch_flags="-mno-outline-atomics -mstrict-align"
         builtins_glob=libclang_rt.builtins-aarch64.a
         ;;
+    armv7)
+        target=${ASTIA_TARGET:-armv7-linux-gnueabihf}
+        arch_flags="-march=armv7-a -marm -mfloat-abi=soft"
+        builtins_glob=libclang_rt.builtins-arm.a
+        ;;
     *) echo "libtool: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}

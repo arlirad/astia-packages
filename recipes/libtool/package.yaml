@@ -1,7 +1,7 @@
 name: libtool
 summary: "libtool: generic library support script"
 license: GPL-2.0-or-later
-architectures: [x86_64, aarch64]
+architectures: [x86_64, aarch64, armv7]
 binary: bin/libtool
 script: true
 upstream:
