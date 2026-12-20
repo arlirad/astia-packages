@@ -1,0 +1,21 @@
+name: devd
+summary: "Astia device manager: loads kernel modules for unhandled devices"
+license: MIT
+architectures: [x86_64, armv7]
+binary: sbin/devd
+# No release tags yet: pin the archive to the main commit this port was built
+# from (06d878c) and bump version + URL together once upstream tags a release.
+version: "0.1.0"
+upstream:
+  git: https://github.com/arlirad/devd.git
+  asset: 'https://github.com/arlirad/devd/archive/06d878c1af076708d0e67e9382eb363670eaf157.tar.gz'
+depends:
+  - libc >=0.1.35
+  - astiautils
+build_requires:
+  - libc >=0.1.35
+  - astiautils
+install:
+  - from: build/bin/devd
+    to: sbin/devd
+    mode: "0755"
