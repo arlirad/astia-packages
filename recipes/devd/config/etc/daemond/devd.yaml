@@ -1,0 +1,9 @@
+description: Device module loader
+exec: /sbin/devd
+restart: on-failure
+# The device modules appear asynchronously; units that need them order after
+# this group and wait for the ready file devd creates once the initial
+# device snapshot has been replayed.
+ready-file: /run/devd.ready
+provides:
+  - devices
