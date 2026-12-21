@@ -314,6 +314,24 @@ double acos(double x)
     return atan2(sqrt(1.0 - x * x), x);
 }
 
+double ldexp(double x, int exponent)
+{
+    union { double d; unsigned long long u; } scale;
+
+    while (exponent > 1023) {
+        x *= 0x1p1023;
+        exponent -= 1023;
+    }
+    while (exponent < -1022) {
+        x *= 0x1p-1022;
+        exponent += 1022;
+    }
+
+    scale.u = (unsigned long long)(exponent + 1023) << 52;
+
+    return x * scale.d;
+}
+
 double copysign(double x, double y)
 {
     union { double d; unsigned long long u; } vx = { x }, vy = { y };
