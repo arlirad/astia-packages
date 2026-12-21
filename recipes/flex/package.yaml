@@ -1,7 +1,7 @@
 name: flex
 summary: "flex: fast lexical analyzer generator"
 license: BSD-2-Clause
-architectures: [x86_64, aarch64]
+architectures: [x86_64, aarch64, armv7]
 binary: bin/flex
 upstream:
   kind: github-releases

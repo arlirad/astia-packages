@@ -10,6 +10,7 @@ sysroot=${ASTIA_SYSROOT:?}
 crt0=${ASTIA_CRT0:-$sysroot/lib/crt0.o}
 clang=${CLANG:-clang}
 arch=${ASTIA_ARCH:-x86_64}
+extra_flags=
 case "$arch" in
     x86_64)
         target=${ASTIA_TARGET:-x86_64-unknown-elf}
@@ -21,6 +22,13 @@ case "$arch" in
         target=${ASTIA_TARGET:-aarch64-unknown-elf}
         arch_flags="-mno-outline-atomics -mstrict-align"
         builtins_glob=libclang_rt.builtins-aarch64.a
+        link_flags=-fuse-ld=lld
+        ;;
+    armv7)
+        target=${ASTIA_TARGET:-armv7-linux-gnueabihf}
+        arch_flags="-march=armv7-a -marm -mfloat-abi=soft"
+        builtins_glob=libgcc.a
+        extra_flags="-U__linux__ -U__linux"
         link_flags=-fuse-ld=lld
         ;;
     *) echo "grep: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
@@ -43,6 +51,9 @@ resource_dir=$("$clang" --target="$target" -print-resource-dir)
 builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit 2>/dev/null || true)
 if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = armv7 ] && command -v arm-none-eabi-gcc >/dev/null 2>&1; then
+    builtins=$(arm-none-eabi-gcc -print-libgcc-file-name)
 fi
 if [ -z "$builtins" ]; then
     echo "grep: clang compiler builtins not found" >&2
@@ -84,7 +95,7 @@ case " \$* " in
   *" -E "*) prelude="" ;;
   *) prelude="-include $compat/prelude.h -include $sysroot/lib/include/limits.h" ;;
 esac
-exec $clang $link_flags --target=$target -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags -nostdinc -isystem "$resource_dir/include" -isystem "$root/../common/overlay" -isystem "$sysroot/lib/include" -isystem "$compat" \$prelude -L"$sysroot/lib" "\$@"
+exec $clang $link_flags --target=$target $extra_flags -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags -nostdinc -isystem "$resource_dir/include" -isystem "$root/../common/overlay" -isystem "$sysroot/lib/include" -isystem "$compat" \$prelude -L"$sysroot/lib" "\$@"
 EOF
 chmod +x "$build/astia-cc"
 compiler_launcher=${TMPDIR:-/tmp}/astia-grep-cc-$(printf '%s' "$build" |
@@ -147,7 +158,14 @@ CONFIG_SITE="$build/config.site" \
     LIBS="$build/shims.o $config_compat_dir/crt0.o $config_compat_dir/libclang_rt.builtins.a -Wl,--no-as-needed $sysroot/lib/libc.so"
 
 # "make all" also descends into gnulib-tests, which are not shipped.
-make -C "$build" -j "$jobs"
+if [ "$arch" = armv7 ]; then
+    # The gnulib test programs are not part of the Astia package and some do
+    # not compile against the Astia headers (e.g. pthread_rwlockattr_setkind_np).
+    make -C "$build/lib" -j "$jobs"
+    make -C "$build/src" -j "$jobs"
+else
+    make -C "$build" -j "$jobs"
+fi
 
 for binary in src/grep; do
     if [ ! -f "$build/$binary" ]; then
