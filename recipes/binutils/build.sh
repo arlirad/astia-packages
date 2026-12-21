@@ -33,6 +33,11 @@ case "$arch" in
         binutils_targets=arm-elf
         builtins_glob=libclang_rt.builtins-arm.a
         ;;
+    i686)
+        target=${ASTIA_TARGET:-i686-unknown-elf}
+        arch_flags="-mstackrealign -ftls-model=initial-exec"
+        builtins_glob=libclang_rt.builtins-i386.a
+        ;;
     *) echo "binutils: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 

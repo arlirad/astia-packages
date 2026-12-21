@@ -25,6 +25,12 @@ case "$arch" in
         builtins_glob=libclang_rt.builtins-aarch64.a
         link_flags=-fuse-ld=lld
         ;;
+    i686)
+        target=${ASTIA_TARGET:-i686-linux-gnu}
+        arch_flags="-mstackrealign -U__linux__"
+        builtins_glob=libclang_rt.builtins-i386.a
+        link_flags=-fuse-ld=lld
+        ;;
     *) echo "diffutils: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 
@@ -101,6 +107,20 @@ ac_cv_sizeof_voidp=8
 ac_cv_func_fork=yes
 gl_cv_func_strcasecmp_works=yes
 EOF
+
+if [ "${ASTIA_ARCH:-x86_64}" = i686 ]; then
+    # The defaults above are the 64-bit host widths; a 32-bit target differs.
+    cat >>"$build/config.site" <<'EOF'
+ac_cv_sizeof_long=4
+ac_cv_sizeof_size_t=4
+ac_cv_sizeof_off_t=4
+ac_cv_sizeof_voidp=4
+gl_cv_func_gettimeofday_posix_signature=yes
+gl_cv_sys_struct_timeval_tv_sec=yes
+gl_cv_func_pthread_rwlock_init=yes
+gl_cv_func_pthread_rwlock_good_waitqueue=yes
+EOF
+fi
 
 cd "$build"
 CONFIG_SITE="$build/config.site" \
