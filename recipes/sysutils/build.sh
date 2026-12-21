@@ -47,6 +47,13 @@ case "$arch" in
         patch_ld=-fuse-ld=lld
         patch_builtins_cc=arm-none-eabi-gcc
         ;;
+    i686)
+        patch_target=i686-linux-gnu
+        patch_flags="-mstackrealign"
+        patch_builtins_name=libclang_rt.builtins-i386.a
+        patch_ld=-fuse-ld=lld
+        patch_builtins_cc="gcc -m32"
+        ;;
     *)
         patch_target=
         ;;

@@ -19,6 +19,11 @@ case "$arch" in
         arch_flags="-mno-outline-atomics -mstrict-align"
         builtins_glob=libclang_rt.builtins-aarch64.a
         ;;
+    i686)
+        target=${ASTIA_TARGET:-i686-linux-gnu}
+        arch_flags="-mstackrealign -U__linux__"
+        builtins_glob=libclang_rt.builtins-i386.a
+        ;;
     *) echo "tree: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 clang=${CLANG:-clang}

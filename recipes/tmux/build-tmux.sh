@@ -10,6 +10,7 @@ build=${WORK:?}/build
 sysroot=${ASTIA_SYSROOT:?}
 clang=${CLANG:-clang}
 arch=${ASTIA_ARCH:-x86_64}
+extra_math=
 case "$arch" in
     x86_64)
         target=${ASTIA_TARGET:-x86_64-unknown-elf}
@@ -25,6 +26,13 @@ case "$arch" in
         target=${ASTIA_TARGET:-armv7-linux-gnueabihf}
         arch_flags="-march=armv7-a -marm -mfloat-abi=soft"
         builtins_glob=libclang_rt.builtins-arm.a
+        ;;
+    i686)
+        target=${ASTIA_TARGET:-i686-linux-gnu}
+        arch_flags="-mstackrealign"
+        builtins_glob=libclang_rt.builtins-i386.a
+        # The i686 libc exports no math functions yet.
+        extra_math=$build/math32.o
         ;;
     *) echo "tmux: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
@@ -81,9 +89,13 @@ case " \$* " in
   *" -shared "*) runtime="" ;;
   *) runtime="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib -Wl,--sysroot=$sysroot $crt0 $builtins $sysroot/lib/libc.so" ;;
 esac
-exec $clang --target=$target -Wno-unused-command-line-argument -D_POSIX_C_SOURCE=200809L -D_GNU_SOURCE -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags -nostdinc -isystem "$resource_dir/include" -isystem "$root/compat" -isystem "$root/../common/overlay" -isystem "$config_compat_dir/sysroot/lib/include" -isystem "$sysroot/include" \$runtime -L"$sysroot/lib" -L"$config_compat_dir" "\$@"
+exec $clang --target=$target -Wno-unused-command-line-argument -D_POSIX_C_SOURCE=200809L -D_GNU_SOURCE -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags -nostdinc -isystem "$resource_dir/include" -isystem "$root/compat" -isystem "$root/../common/overlay" -isystem "$config_compat_dir/sysroot/lib/include" -isystem "$sysroot/include" \$runtime -L"$sysroot/lib" -L"$config_compat_dir" "\$@" $extra_math
 EOF
 chmod +x "$build/astia-cc"
+
+if [ -n "$extra_math" ]; then
+    "$clang" --target="$target" $arch_flags -ffreestanding -fno-builtin -fPIC -c "$root/../common/compat/math32.c" -o "$extra_math"
+fi
 launcher=${TMPDIR:-/tmp}/astia-tmux-cc-$(printf '%s' "$build" |
     sha256sum | awk '{print $1}')
 ln -sfn "$build/astia-cc" "$launcher"

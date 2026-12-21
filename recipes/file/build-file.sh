@@ -29,6 +29,12 @@ case "$arch" in
         builtins_glob=libclang_rt.builtins-arm.a
         link_flags=-fuse-ld=lld
         ;;
+    i686)
+        target=${ASTIA_TARGET:-i686-linux-gnu}
+        arch_flags="-mstackrealign"
+        builtins_glob=libclang_rt.builtins-i386.a
+        link_flags=-fuse-ld=lld
+        ;;
     *) echo "file: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 
@@ -165,14 +171,19 @@ ac_cv_header_utmpx_h=no
 ac_cv_prog_CC=${CC:-cc}
 EOF
 
-if [ "$arch" = armv7 ]; then
-    # 32-bit armv7: long, size_t, off_t and pointers are 4 bytes.
+if [ "$arch" = armv7 ] || [ "$arch" = i686 ]; then
+    # 32-bit targets: long, size_t, off_t and pointers are 4 bytes.
     cat >>"$build/config.site" <<'EOF'
 ac_cv_sizeof_long=4
 ac_cv_sizeof_size_t=4
 ac_cv_sizeof_off_t=4
 ac_cv_sizeof_time_t=8
 ac_cv_sizeof_voidp=4
+# time_t is 64-bit while struct timeval.tv_sec is a 32-bit long on i686.
+gl_cv_func_gettimeofday_posix_signature=yes
+gl_cv_sys_struct_timeval_tv_sec=yes
+gl_cv_func_pthread_rwlock_init=yes
+gl_cv_func_pthread_rwlock_good_waitqueue=yes
 EOF
 fi
 

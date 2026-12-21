@@ -1,7 +1,7 @@
 name: cpio
 summary: "GNU cpio 2.15: copy files to and from archives"
 license: GPL-3.0-or-later
-architectures: [x86_64, aarch64, armv7]
+architectures: [x86_64, aarch64, armv7, i686]
 version: "2.15"
 binary: bin/cpio
 upstream:

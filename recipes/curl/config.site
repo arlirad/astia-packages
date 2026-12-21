@@ -29,3 +29,13 @@ ac_cv_func_strtoull=yes
 ac_cv_func_utimes=yes
 ac_cv_func_vsnprintf=yes
 ac_cv_header_zlib_h=no
+
+# 32-bit x86 target: long, size_t, off_t and pointers are 4 bytes.
+case "$ac_configure_args" in
+  *i686*)
+    ac_cv_sizeof_long=4
+    ac_cv_sizeof_off_t=4
+    ac_cv_sizeof_size_t=4
+    ac_cv_sizeof_voidp=4
+    ;;
+esac

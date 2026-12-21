@@ -8,6 +8,7 @@ sysroot=${ASTIA_SYSROOT:?}
 crt0=${ASTIA_CRT0:-$sysroot/lib/crt0.o}
 clang=${CLANG:-clang}
 arch=${ASTIA_ARCH:-x86_64}
+extra_atomic=
 case "$arch" in
     x86_64)
         target=${ASTIA_TARGET:-x86_64-unknown-elf}
@@ -26,6 +27,14 @@ case "$arch" in
         arch_flags="-march=armv7-a -marm -mfloat-abi=soft"
         builtins_glob=libclang_rt.builtins-arm.a
         link_flags=-fuse-ld=lld
+        ;;
+    i686)
+        target=${ASTIA_TARGET:-i686-linux-gnu}
+        arch_flags="-mstackrealign"
+        builtins_glob=libclang_rt.builtins-i386.a
+        link_flags=-fuse-ld=lld
+        # libcrypto references the 8-byte atomic helpers.
+        extra_atomic=$(gcc -m32 -print-file-name=libatomic.a)
         ;;
     *) echo "wget: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
@@ -118,7 +127,7 @@ done
 
 cat >"$build/astia-cc" <<EOF
 #!/bin/sh
-exec $clang $link_flags --target=$target -D__linux__ -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags -nostdinc -isystem "$resource_dir/include" -isystem "$config_compat_dir/sysroot/lib/include" -L"$sysroot/lib" -include "$config_compat_dir/astia-ports/errno-macros.h" "\$@"
+exec $clang $link_flags --target=$target -D__linux__ -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags -nostdinc -isystem "$resource_dir/include" -isystem "$config_compat_dir/sysroot/lib/include" -L"$sysroot/lib" -include "$config_compat_dir/astia-ports/errno-macros.h" "\$@" $extra_atomic
 EOF
 
 chmod +x "$build/astia-cc"
@@ -176,14 +185,19 @@ ac_cv_lib_psl_psl_builtin=no
 ac_cv_lib_uuid_uuid_generate=no
 EOF
 
-if [ "$arch" = armv7 ]; then
-    # 32-bit armv7: long, size_t, off_t and pointers are 4 bytes.
+if [ "$arch" = armv7 ] || [ "$arch" = i686 ]; then
+    # 32-bit targets: long, size_t, off_t and pointers are 4 bytes.
     cat >>"$build/config.site" <<'EOF'
 ac_cv_sizeof_long=4
 ac_cv_sizeof_size_t=4
 ac_cv_sizeof_off_t=4
 ac_cv_sizeof_time_t=8
 ac_cv_sizeof_voidp=4
+# time_t is 64-bit while struct timeval.tv_sec is a 32-bit long on i686.
+gl_cv_func_gettimeofday_posix_signature=yes
+gl_cv_sys_struct_timeval_tv_sec=yes
+gl_cv_func_pthread_rwlock_init=yes
+gl_cv_func_pthread_rwlock_good_waitqueue=yes
 EOF
 fi
 

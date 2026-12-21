@@ -5,6 +5,26 @@ set -eu
 
 : "${SOURCE:?}" "${WORK:?}" "${PREFIX:?}"
 
+if [ "${ASTIA_ARCH:-x86_64}" = i686 ]; then
+    python3 "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/../common/i686-upstream.py" \
+        "$SOURCE/build.sh"
+    # The i686 libc exports no math functions yet; sqlite's static archive
+    # references fabs, so link the compat shim right after it.
+    "${CLANG:-clang}" --target=i686-linux-gnu -mstackrealign -ffreestanding \
+        -fno-builtin -fPIC \
+        -c "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/../common/compat/math32.c" \
+        -o "$WORK/math32.o"
+    python3 - "$SOURCE" <<'PY'
+import sys
+
+path = sys.argv[1] + "/build.sh"
+text = open(path).read()
+old = '"$sysroot/lib/libsqlite3.a"'
+assert old in text
+open(path, "w").write(text.replace(old, old + ' "$WORK/math32.o"'))
+PY
+fi
+
 PKG_BUILD="$WORK/build" ASTIA_SYSROOT="$PREFIX" ASTIA_CRT0="$PREFIX/lib/crt0.o" \
 ASTIA_ARCH="${ASTIA_ARCH:-x86_64}" JOBS="${JOBS:-4}" \
     sh "$SOURCE/build.sh"
