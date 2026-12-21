@@ -383,6 +383,28 @@ double nextafter(double x, double y)
     return vx.d;
 }
 
+float fabsf(float x) { return (float) fabs((double) x); }
+float floorf(float x) { return (float) floor((double) x); }
+float ceilf(float x) { return (float) ceil((double) x); }
+float roundf(float x) { return (float) round((double) x); }
+float truncf(float x) { return (float) trunc((double) x); }
+float fmodf(float x, float y) { return (float) fmod((double) x, (double) y); }
+
+long lround(double x)
+{
+    return (long) round(x);
+}
+
+long lroundf(float x)
+{
+    return (long) round((double) x);
+}
+
+long lrint(double x)
+{
+    return (long) round(x);
+}
+
 /* The i686 libc does not export the stack protector failure hook either. */
 void __stack_chk_fail(void)
 {
