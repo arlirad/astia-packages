@@ -314,6 +314,27 @@ double acos(double x)
     return atan2(sqrt(1.0 - x * x), x);
 }
 
+double sinh(double x)
+{
+    double e = exp(x);
+
+    return (e - 1.0 / e) / 2.0;
+}
+
+double cosh(double x)
+{
+    double e = exp(x);
+
+    return (e + 1.0 / e) / 2.0;
+}
+
+double tanh(double x)
+{
+    double e = exp(2.0 * x);
+
+    return (e - 1.0) / (e + 1.0);
+}
+
 double ldexp(double x, int exponent)
 {
     union { double d; unsigned long long u; } scale;
