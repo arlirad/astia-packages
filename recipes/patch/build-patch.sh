@@ -23,6 +23,12 @@ case "$arch" in
         builtins_glob=libclang_rt.builtins-aarch64.a
         link_flags=-fuse-ld=lld
         ;;
+    i686)
+        target=${ASTIA_TARGET:-i686-linux-gnu}
+        arch_flags="-mstackrealign"
+        builtins_glob=libclang_rt.builtins-i386.a
+        link_flags=-fuse-ld=lld
+        ;;
     *) echo "patch: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 
@@ -60,6 +66,14 @@ if [ -f "$source/lib/renameatu.c" ] &&
     ! grep -q '^#include <string.h>' "$source/lib/renameatu.c"; then
     sed -i '0,/#include <errno.h>/s//#include <errno.h>\n#include <string.h>/' \
         "$source/lib/renameatu.c"
+fi
+
+# renameatu.c includes <sys/syscall.h> whenever __linux__ is defined.  The
+# i686 libc does not ship that header, and without it SYS_renameat2 is simply
+# undefined, so the portable fallback is used.
+if [ "$arch" = i686 ] && [ ! -f "$sysroot/lib/include/sys/syscall.h" ] &&
+    [ -f "$source/lib/renameatu.c" ]; then
+    sed -i '/# include <sys\/syscall.h>/d' "$source/lib/renameatu.c"
 fi
 
 # The libc has no <getopt.h>, alloca.h or the BSD optreset flag yet; the
@@ -150,6 +164,23 @@ ac_cv_header_shadow_h=no
 ac_cv_header_utmpx_h=no
 ac_cv_prog_CC=${CC:-cc}
 EOF
+
+if [ "$arch" = i686 ]; then
+    # 32-bit i686: long, size_t, off_t and pointers are 4 bytes.  The libc's
+    # struct timeval.tv_sec is 32-bit long while time_t is 64-bit; accept the
+    # ABI as it is instead of substituting an incompatible rpl_timeval.
+    cat >>"$build/config.site" <<'EOF'
+ac_cv_sizeof_long=4
+ac_cv_sizeof_size_t=4
+ac_cv_sizeof_off_t=4
+ac_cv_sizeof_voidp=4
+gl_cv_sys_struct_timeval_tv_sec=yes
+# Keep gnulib from replacing fchownat: its replacement is compiled with the
+# fchownat macro active and then calls the undeclared original.
+gl_cv_func_fchownat_empty_filename_works=yes
+gl_cv_func_fchownat_nofollow_works=yes
+EOF
+fi
 
 cd "$build"
 CONFIG_SITE="$build/config.site" \
