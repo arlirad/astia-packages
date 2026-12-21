@@ -169,6 +169,181 @@ double pow(double x, double y)
     return exp(y * log(x));
 }
 
+double log2(double x)
+{
+    return log(x) / 0.69314718055994530942;
+}
+
+double exp2(double x)
+{
+    return exp(x * 0.69314718055994530942);
+}
+
+static const double astia_pi = 3.14159265358979323846;
+
+static double sin_kernel(double x)
+{
+    double term = x;
+    double sum = x;
+    double x2 = x * x;
+    int i;
+
+    for (i = 1; i <= 12; i++) {
+        term *= -x2 / ((double)(2 * i) * (2 * i + 1));
+        sum += term;
+    }
+
+    return sum;
+}
+
+static double cos_kernel(double x)
+{
+    double term = 1.0;
+    double sum = 1.0;
+    double x2 = x * x;
+    int i;
+
+    for (i = 1; i <= 12; i++) {
+        term *= -x2 / ((double)(2 * i - 1) * (2 * i));
+        sum += term;
+    }
+
+    return sum;
+}
+
+/* Quadrant-reduce x to [-pi/4, pi/4] and evaluate sin or cos there. */
+static double reduce_kernel(double x, int want_cos)
+{
+    double half_pi = astia_pi / 2.0;
+    double k = round(x / half_pi);
+    double r = x - k * half_pi;
+    long long quadrant = ((long long)k + (want_cos ? 1 : 0)) & 3;
+
+    switch (quadrant) {
+    case 0: return sin_kernel(r);
+    case 1: return cos_kernel(r);
+    case 2: return -sin_kernel(r);
+    default: return -cos_kernel(r);
+    }
+}
+
+double sin(double x)
+{
+    return reduce_kernel(x, 0);
+}
+
+double cos(double x)
+{
+    return reduce_kernel(x, 1);
+}
+
+double tan(double x)
+{
+    return sin(x) / cos(x);
+}
+
+double atan(double x)
+{
+    double sum;
+    double term;
+    double x2;
+    int sign = 1;
+    int i;
+
+    if (x < 0.0) {
+        x = -x;
+        sign = -1;
+    }
+
+    if (x > 1.0) {
+        double inner = atan(1.0 / x);
+
+        return sign * (astia_pi / 2.0 - inner);
+    }
+
+    /* Two half-angle steps take |x| <= 1 below tan(pi/16). */
+    x = x / (1.0 + sqrt(1.0 + x * x));
+    x = x / (1.0 + sqrt(1.0 + x * x));
+
+    x2 = x * x;
+    term = x;
+    sum = x;
+
+    for (i = 1; i <= 15; i++) {
+        term *= -x2;
+        sum += term / (2 * i + 1);
+    }
+
+    return sign * 4.0 * sum;
+}
+
+double atan2(double y, double x)
+{
+    if (x > 0.0)
+        return atan(y / x);
+
+    if (x < 0.0)
+        return atan(y / x) + (y >= 0.0 ? astia_pi : -astia_pi);
+
+    if (y > 0.0)
+        return astia_pi / 2.0;
+
+    if (y < 0.0)
+        return -astia_pi / 2.0;
+
+    return 0.0;
+}
+
+double asin(double x)
+{
+    if (x <= -1.0)
+        return -astia_pi / 2.0;
+    if (x >= 1.0)
+        return astia_pi / 2.0;
+
+    return atan2(x, sqrt(1.0 - x * x));
+}
+
+double acos(double x)
+{
+    if (x <= -1.0)
+        return astia_pi;
+    if (x >= 1.0)
+        return 0.0;
+
+    return atan2(sqrt(1.0 - x * x), x);
+}
+
+double copysign(double x, double y)
+{
+    union { double d; unsigned long long u; } vx = { x }, vy = { y };
+
+    vx.u = (vx.u & ~(1ULL << 63)) | (vy.u & (1ULL << 63));
+
+    return vx.d;
+}
+
+double nextafter(double x, double y)
+{
+    union { double d; unsigned long long u; } vx = { x };
+
+    if (x == y)
+        return y;
+
+    if (x == 0.0) {
+        vx.u = 1;
+
+        return y > 0.0 ? vx.d : -vx.d;
+    }
+
+    if ((y > x) == (x > 0.0))
+        vx.u++;
+    else
+        vx.u--;
+
+    return vx.d;
+}
+
 /* The i686 libc does not export the stack protector failure hook either. */
 void __stack_chk_fail(void)
 {
