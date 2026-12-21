@@ -399,7 +399,8 @@ def build(name, config, force=False):
     upstream, version, present = newest(recipe, index, config)
 
     if present and not force:
-        print(f"repo: {name} {version} is already indexed (use --force to rebuild)")
+        print(f"repo: {name} {version} is already indexed for {arch} "
+              "(use --force to rebuild)")
         return None
 
     work = pathlib.Path(tempfile.mkdtemp(prefix=f"repo-{name}-"))
@@ -623,15 +624,28 @@ def publish(name, config, dry_run=False):
     print(f"repo: published {message}")
 
 
-def plan(config):
-    index = load_index_repo(ROOT, config["arch"])
+def selected_arches(recipe, override=None):
+    """Architectures this recipe is handled for.
 
+    By default every architecture the recipe declares; --arch restricts the
+    run to one architecture for odd cases."""
+    if override:
+        return [override]
+
+    return recipe.get("architectures") or ["x86_64"]
+
+
+def plan(config, override=None):
     for name in config["recipes"]:
         recipe = load_recipe(name)
-        upstream, version, present = newest(recipe, index, config)
-        state = "indexed" if present else "new"
 
-        print(f"{name:12} {version:10} {state}  (upstream {upstream})")
+        for arch in selected_arches(recipe, override):
+            config["arch"] = arch
+            index = load_index_repo(ROOT, arch)
+            upstream, version, present = newest(recipe, index, config)
+            state = "indexed" if present else "new"
+
+            print(f"{arch:8} {name:12} {version:10} {state}  (upstream {upstream})")
 
 
 def lock():
@@ -662,7 +676,8 @@ def main():
     parser.add_argument("--publish", metavar="NAME")
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--arch", metavar="ARCH",
-                        help="target architecture (overrides upstreams.yaml)")
+                        help="restrict the run to one architecture "
+                             "(default: every architecture the recipe declares)")
     parser.add_argument("--prune", action="store_true",
                         help="keep only the newest --keep versions per package")
     parser.add_argument("--keep", type=int, default=8)
@@ -671,28 +686,38 @@ def main():
 
     config = load_config()
 
-    if arguments.arch:
-        config["arch"] = arguments.arch
-
     if arguments.plan:
-        plan(config)
+        plan(config, arguments.arch)
         return
 
     if arguments.verify:
-        verify(arguments.verify, config)
+        recipe = load_recipe(arguments.verify)
+        for arch in selected_arches(recipe, arguments.arch):
+            config["arch"] = arch
+            verify(arguments.verify, config)
         return
 
     if arguments.publish:
-        publish(arguments.publish, config, arguments.dry_run)
+        recipe = load_recipe(arguments.publish)
+        for arch in selected_arches(recipe, arguments.arch):
+            config["arch"] = arch
+            publish(arguments.publish, config, arguments.dry_run)
         return
 
     if arguments.prune:
-        command = [sys.executable, str(ROOT / "tools" / "prune.py"),
-                   "--repo", str(ROOT), "--arch", config["arch"],
-                   "--keep", str(arguments.keep), "--orphans"]
-        if not arguments.dry_run:
-            command.append("--apply")
-        run(command)
+        if arguments.arch:
+            arches = [arguments.arch]
+        else:
+            arches = sorted(entry.name for entry in ROOT.iterdir()
+                            if (entry / "index.json").is_file())
+
+        for arch in arches:
+            command = [sys.executable, str(ROOT / "tools" / "prune.py"),
+                       "--repo", str(ROOT), "--arch", arch,
+                       "--keep", str(arguments.keep), "--orphans"]
+            if not arguments.dry_run:
+                command.append("--apply")
+            run(command)
         return
 
     names = [arguments.build] if arguments.build else config["recipes"] if arguments.all else []
@@ -704,17 +729,22 @@ def main():
 
     try:
         for name in names:
-            built = build(name, config, arguments.force)
+            recipe = load_recipe(name)
 
-            if built is None:
-                continue
+            for arch in selected_arches(recipe, arguments.arch):
+                config["arch"] = arch
+                built = build(name, config, arguments.force)
 
-            verify(name, config)
+                if built is None:
+                    continue
 
-            if arguments.dry_run:
-                print(f"repo: dry run, not publishing {name} {built['version']}")
-            else:
-                publish(name, config)
+                verify(name, config)
+
+                if arguments.dry_run:
+                    print(f"repo: dry run, not publishing {name} "
+                          f"{built['version']} ({arch})")
+                else:
+                    publish(name, config)
     finally:
         lock_path.unlink(missing_ok=True)
 
