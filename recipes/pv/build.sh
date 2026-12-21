@@ -4,6 +4,7 @@ set -eu
 
 : "${SOURCE:?}" "${WORK:?}" "${PREFIX:?}"
 
+root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 source=$(CDPATH= cd -- "$SOURCE" && pwd)
 sysroot=${PREFIX:?}
 crt0=$sysroot/lib/crt0.o
@@ -23,6 +24,13 @@ case "$arch" in
         target=${ASTIA_TARGET:-armv7-linux-gnueabihf}
         arch_flags="-march=armv7-a -marm -mfloat-abi=soft"
         builtins_glob=libclang_rt.builtins-arm.a
+        ;;
+    i686)
+        target=${ASTIA_TARGET:-i686-linux-gnu}
+        arch_flags="-mstackrealign"
+        builtins_glob=libclang_rt.builtins-i386.a
+        # The i686 libc exports no math functions yet.
+        extra_math=$WORK/build/math32.o
         ;;
     *) echo "pv: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
@@ -109,6 +117,10 @@ $arch_flags -nostdinc -include "$build/pv-prelude.h" \
 WRAP
 chmod +x "$build/astia-cc"
 
+if [ -n "${extra_math:-}" ]; then
+    "$build/astia-cc" -c "$root/../common/compat/math32.c" -o "$extra_math"
+fi
+
 cat >"$build/config.site" <<'SITE'
 ac_cv_func_malloc_0_nonnull=yes
 ac_cv_func_realloc_0_nonnull=yes
@@ -118,7 +130,7 @@ cd "$build"
 CC=$build/astia-cc
 CFLAGS=-O2
 LDFLAGS="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib"
-LIBS="$crt0 $builtins -Wl,--no-as-needed $sysroot/lib/libc.so"
+LIBS="$crt0 $builtins -Wl,--no-as-needed $sysroot/lib/libc.so ${extra_math:-}"
 export CC CFLAGS LDFLAGS LIBS
 
 CONFIG_SITE="$build/config.site" \
