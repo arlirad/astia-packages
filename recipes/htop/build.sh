@@ -5,6 +5,7 @@ set -eu
 
 : "${SOURCE:?}" "${WORK:?}" "${PREFIX:?}"
 
+root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 build=${WORK:?}/build
 source=$SOURCE
 sysroot=$PREFIX
@@ -26,6 +27,16 @@ case "$arch" in
         # Astia libc only has the double-precision floor(), so link a shim.
         extra_runtime=$build/floorf.o
         ;;
+    i686)
+        target=${ASTIA_TARGET:-i686-linux-gnu}
+        arch_flags="-mstackrealign"
+        builtins_glob=libclang_rt.builtins-i386.a
+        # The i686 libc exports no math functions yet.
+        extra_runtime="$build/math32.o $build/syscall.o"
+        # The libc has no <syscall.h> or <linux/capability.h>; htop's use of
+        # them is satisfied by the local headers and the ENOSYS stub.
+        extra_include="-isystem $root/compat-i686"
+        ;;
     *) echo "htop: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
@@ -45,7 +56,7 @@ case " \$* " in
   *" -shared "*) runtime="-nostdlib -Wl,-shared -Wl,--sysroot=$sysroot" ;;
   *) runtime="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib -Wl,--sysroot=$sysroot $crt0 $builtins $extra_runtime $sysroot/lib/libc.so" ;;
 esac
-exec $clang --target=$target -Wno-unused-command-line-argument -D_POSIX_C_SOURCE=200809L -D_GNU_SOURCE -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags -nostdinc -isystem "$resource_dir/include" -isystem "$sysroot/lib/include" \$runtime -L"$sysroot/lib" "\$@"
+exec $clang --target=$target -Wno-unused-command-line-argument -D_POSIX_C_SOURCE=200809L -D_GNU_SOURCE -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags -nostdinc -isystem "$resource_dir/include" -isystem "$sysroot/lib/include" ${extra_include:-} \$runtime -L"$sysroot/lib" "\$@"
 WRAP
 chmod +x "$build/astia-cc"
 
@@ -55,6 +66,14 @@ double floor(double);
 float floorf(float value) { return (float) floor((double) value); }
 SHIM
     "$build/astia-cc" -c "$build/floorf.c" -o "$build/floorf.o"
+fi
+
+if [ "$arch" = i686 ]; then
+    "$build/astia-cc" -c "$root/../common/compat/math32.c" -o "$build/math32.o"
+    "$build/astia-cc" -c "$root/compat-i686/syscall.c" -o "$build/syscall.o"
+    # ffsl() is not in the i686 libc; long is 32 bits there, so ffs() is the
+    # same operation.
+    sed -i 's/ffsl(hugePageSize)/ffs((int)hugePageSize)/' "$source/linux/LinuxMachine.c"
 fi
 
 cd "$source"

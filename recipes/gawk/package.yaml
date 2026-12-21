@@ -2,7 +2,7 @@ name: gawk
 version: "5.4.2"
 summary: "GNU awk: pattern scanning and processing language"
 license: GPL-3.0-or-later
-architectures: [x86_64, aarch64, armv7]
+architectures: [x86_64, aarch64, armv7, i686]
 binary: bin/gawk
 upstream:
   kind: listing

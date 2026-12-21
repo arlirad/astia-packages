@@ -24,6 +24,13 @@ case "$arch" in
         builtins_glob=libclang_rt.builtins-aarch64.a
         link_flags=-fuse-ld=lld
         ;;
+    i686)
+        target=${ASTIA_TARGET:-i686-linux-gnu}
+        arch_flags="-mstackrealign"
+        builtins_glob=libclang_rt.builtins-i386.a
+        extra_flags="-U__linux__ -U__linux"
+        link_flags=-fuse-ld=lld
+        ;;
     armv7)
         target=${ASTIA_TARGET:-armv7-linux-gnueabihf}
         arch_flags="-march=armv7-a -marm -mfloat-abi=soft"
@@ -158,7 +165,7 @@ CONFIG_SITE="$build/config.site" \
     LIBS="$build/shims.o $config_compat_dir/crt0.o $config_compat_dir/libclang_rt.builtins.a -Wl,--no-as-needed $sysroot/lib/libc.so"
 
 # "make all" also descends into gnulib-tests, which are not shipped.
-if [ "$arch" = armv7 ]; then
+if [ "$arch" = armv7 ] || [ "$arch" = i686 ]; then
     # The gnulib test programs are not part of the Astia package and some do
     # not compile against the Astia headers (e.g. pthread_rwlockattr_setkind_np).
     make -C "$build/lib" -j "$jobs"

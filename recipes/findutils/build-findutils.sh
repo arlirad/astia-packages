@@ -21,6 +21,16 @@ case "$arch" in
         arch_flags="-mno-outline-atomics -mstrict-align"
         builtins_glob=libclang_rt.builtins-aarch64.a
         ;;
+    i686)
+        target=${ASTIA_TARGET:-i686-linux-gnu}
+        arch_flags="-mstackrealign"
+        builtins_glob=libclang_rt.builtins-i386.a
+        # The i686 libc exports no math functions yet.
+        extra_math=$build/math32.o
+        # gnulib compiles mbsstr() but its generated <string.h> is not on the
+        # include path, so force the declaration in.
+        extra_prelude="-include $root/../common/compat/mbsstr.h"
+        ;;
     *) echo "findutils: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
@@ -79,11 +89,23 @@ cat >"$build/astia-cc" <<EOF
 # data files are not polluted by header content.
 case " \$* " in
   *" -E "*) prelude="" ;;
-  *) prelude="-include $compat/prelude.h -include $sysroot/lib/include/limits.h" ;;
+  *) prelude="-include $compat/prelude.h -include $sysroot/lib/include/limits.h ${extra_prelude:-}" ;;
 esac
 exec $clang --target=$target -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags -nostdinc -isystem "$resource_dir/include" -isystem "$root/../common/overlay" -isystem "$sysroot/lib/include" -isystem "$compat" \$prelude -L"$sysroot/lib" "\$@"
 EOF
 chmod +x "$build/astia-cc"
+
+if [ -n "${extra_math:-}" ]; then
+    "$build/astia-cc" -c "$root/../common/compat/math32.c" -o "$extra_math"
+fi
+
+# The i686 libc has no <error.h> or error()/error_at_line().
+error_shim=
+if [ "$arch" = i686 ]; then
+    error_shim=$build/error.o
+    "$build/astia-cc" -c "$compat/error.c" -o "$error_shim"
+fi
+
 compiler_launcher=${TMPDIR:-/tmp}/astia-findutils-cc-$(printf '%s' "$build" |
     sha256sum | awk '{print $1}')
 ln -sfn "$build/astia-cc" "$compiler_launcher"
@@ -129,6 +151,19 @@ ac_cv_header_utmpx_h=no
 ac_cv_prog_CC=${CC:-cc}
 EOF
 
+if [ "$arch" = i686 ]; then
+    # 32-bit i686: long, size_t, off_t and pointers are 4 bytes.  The libc's
+    # struct timeval.tv_sec is 32-bit long while time_t is 64-bit; accept the
+    # ABI as it is instead of substituting an incompatible rpl_timeval.
+    cat >>"$build/config.site" <<'EOF'
+ac_cv_sizeof_long=4
+ac_cv_sizeof_size_t=4
+ac_cv_sizeof_off_t=4
+ac_cv_sizeof_voidp=4
+gl_cv_sys_struct_timeval_tv_sec=yes
+EOF
+fi
+
 cd "$build"
 CONFIG_SITE="$build/config.site" \
     "$config_compat_dir/source/configure" \
@@ -141,10 +176,20 @@ CONFIG_SITE="$build/config.site" \
     CC="$compiler_launcher" \
     CFLAGS='-O2' \
     LDFLAGS="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib -L$config_compat_dir" \
-    LIBS="$build/shims.o $config_compat_dir/crt0.o $config_compat_dir/libclang_rt.builtins.a -Wl,--no-as-needed $sysroot/lib/libc.so"
+    LIBS="$build/shims.o $config_compat_dir/crt0.o $config_compat_dir/libclang_rt.builtins.a -Wl,--no-as-needed $sysroot/lib/libc.so ${extra_math:-} ${error_shim:-}"
 
 # "make all" also descends into gnulib-tests, which are not shipped.
-make -C "$build" -j "$jobs"
+if [ "$arch" = i686 ]; then
+    # The gnulib test programs are not part of the Astia package and some do
+    # not compile against the Astia headers (e.g. pthread_rwlockattr_setkind_np).
+    # Keep the real build order: gl generates the headers lib and find use.
+    make -C "$build/gl/lib" -j "$jobs"
+    make -C "$build/lib" -j "$jobs"
+    make -C "$build/find" -j "$jobs"
+    make -C "$build/xargs" -j "$jobs"
+else
+    make -C "$build" -j "$jobs"
+fi
 
 for binary in find/find xargs/xargs; do
     if [ ! -f "$build/$binary" ]; then

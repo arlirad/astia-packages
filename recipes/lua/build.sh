@@ -5,12 +5,14 @@ set -eu
 
 : "${SOURCE:?}" "${WORK:?}" "${PREFIX:?}"
 
+root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 build=${WORK:?}/build
 source=$SOURCE
 sysroot=$PREFIX
 crt0=${ASTIA_CRT0:-$sysroot/lib/crt0.o}
 clang=${CLANG:-clang}
 arch=${ASTIA_ARCH:-x86_64}
+link_flags=
 case "$arch" in
     x86_64)
         target=${ASTIA_TARGET:-x86_64-unknown-elf}
@@ -26,6 +28,14 @@ case "$arch" in
         target=${ASTIA_TARGET:-armv7-linux-gnueabihf}
         arch_flags="-march=armv7-a -marm -mfloat-abi=soft"
         builtins_glob=libclang_rt.builtins-arm.a
+        ;;
+    i686)
+        target=${ASTIA_TARGET:-i686-linux-gnu}
+        arch_flags="-mstackrealign"
+        builtins_glob=libclang_rt.builtins-i386.a
+        link_flags=-fuse-ld=lld
+        # The i686 libc exports no math functions yet.
+        extra_math=$build/math32.o
         ;;
     *) echo "lua: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
@@ -48,12 +58,15 @@ cat >"$build/astia-cc" <<WRAP
 case " \$* " in
   *" -c "*|*" -E "*|*" -S "*) runtime="" ;;
   *" -shared "*) runtime="-nostdlib -Wl,-shared -Wl,--sysroot=$sysroot" ;;
-  *) runtime="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib -Wl,--sysroot=$sysroot $crt0 $builtins $sysroot/lib/libc.so" ;;
+  *) runtime="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib -Wl,--sysroot=$sysroot $crt0 $builtins $sysroot/lib/libc.so ${extra_math:-}" ;;
 esac
-exec $clang --target=$target -Wno-unused-command-line-argument -D_POSIX_C_SOURCE=200809L -D_GNU_SOURCE -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags -nostdinc -isystem "$resource_dir/include" -isystem "$sysroot/lib/include" \$runtime -L"$sysroot/lib" "\$@"
+exec $clang $link_flags --target=$target -Wno-unused-command-line-argument -D_POSIX_C_SOURCE=200809L -D_GNU_SOURCE -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags -nostdinc -isystem "$resource_dir/include" -isystem "$sysroot/lib/include" \$runtime -L"$sysroot/lib" "\$@"
 WRAP
 chmod +x "$build/astia-cc"
 
+if [ -n "${extra_math:-}" ]; then
+    "$build/astia-cc" -c "$root/../common/compat/math32.c" -o "$extra_math"
+fi
 
 make -C "$source" posix CC="$build/astia-cc" AR="ar rcu" RANLIB=ranlib \
     -j "$jobs" >"$build/make.log" 2>&1

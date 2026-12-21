@@ -25,6 +25,12 @@ case "$arch" in
         builtins_glob=libclang_rt.builtins-aarch64.a
         link_flags=-fuse-ld=lld
         ;;
+    i686)
+        target=${ASTIA_TARGET:-i686-linux-gnu}
+        arch_flags="-mstackrealign"
+        builtins_glob=libclang_rt.builtins-i386.a
+        link_flags=-fuse-ld=lld
+        ;;
     *) echo "tar: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 
@@ -76,6 +82,25 @@ if [ -f "$source/lib/renameatu.c" ] &&
         "$source/lib/renameatu.c"
 fi
 
+# renameatu.c includes <sys/syscall.h> whenever __linux__ is defined.  The
+# i686 libc does not ship that header, and without it SYS_renameat2 is simply
+# undefined, so the portable fallback is used.
+if [ "$arch" = i686 ] && [ ! -f "$sysroot/lib/include/sys/syscall.h" ]; then
+    for file in "$source/gnu/renameatu.c" "$source/lib/renameatu.c"; do
+        [ -f "$file" ] && sed -i '/# include <sys\/syscall.h>/d' "$file"
+    done
+fi
+
+# The i686 libc keeps struct timeval.tv_sec as a 32-bit long while time_t is
+# 64-bit.  Code that hands &tv_sec to a time_t-taking function needs a value
+# of the right type; a compound literal does that without changing the ABI.
+if [ "$arch" = i686 ]; then
+    sed -i 's/localtime (&tv\.tv_sec)/localtime (\&(time_t){ tv.tv_sec })/' \
+        "$source/src/checkpoint.c"
+    sed -i 's/localtime (&d\.tv_sec)/localtime (\&(time_t){ d.tv_sec })/' \
+        "$source/gnu/parse-datetime.c"
+fi
+
 config_compat_dir=${TMPDIR:-/tmp}/astia-tar-config-$(printf '%s' "$build" |
     sha256sum | awk '{print $1}')
 mkdir -p "$config_compat_dir"
@@ -114,6 +139,19 @@ ac_cv_func_fork=yes
 ac_cv_func___fpending=yes
 gl_cv_func_strcasecmp_works=yes
 EOF
+
+if [ "$arch" = i686 ]; then
+    # 32-bit i686: long, size_t, off_t and pointers are 4 bytes.  The libc's
+    # struct timeval.tv_sec is 32-bit long while time_t is 64-bit; accept the
+    # ABI as it is instead of substituting an incompatible rpl_timeval.
+    cat >>"$build/config.site" <<'EOF'
+ac_cv_sizeof_long=4
+ac_cv_sizeof_size_t=4
+ac_cv_sizeof_off_t=4
+ac_cv_sizeof_voidp=4
+gl_cv_sys_struct_timeval_tv_sec=yes
+EOF
+fi
 
 cd "$build"
 CONFIG_SITE="$build/config.site" \

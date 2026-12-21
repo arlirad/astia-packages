@@ -29,6 +29,14 @@ case "$arch" in
         builtins_glob=libclang_rt.builtins-arm.a
         link_flags=-fuse-ld=lld
         ;;
+    i686)
+        target=${ASTIA_TARGET:-i686-linux-gnu}
+        arch_flags="-mstackrealign"
+        builtins_glob=libclang_rt.builtins-i386.a
+        link_flags=-fuse-ld=lld
+        # The i686 libc exports no math functions yet.
+        extra_math=$build/math32.o
+        ;;
     *) echo "gawk: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 
@@ -97,6 +105,11 @@ esac
 exec $clang $link_flags --target=$target -D_POSIX_C_SOURCE=200809L -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags -nostdinc -isystem "$resource_dir/include" -isystem "$root/../common/overlay" -isystem "$sysroot/lib/include" -isystem "$compat" \$prelude -L"$sysroot/lib" "\$@"
 EOF
 chmod +x "$build/astia-cc"
+
+if [ -n "${extra_math:-}" ]; then
+    "$build/astia-cc" -c "$compat/math32.c" -o "$extra_math"
+fi
+
 compiler_launcher=${TMPDIR:-/tmp}/astia-gawk-cc-$(printf '%s' "$build" |
     sha256sum | awk '{print $1}')
 ln -sfn "$build/astia-cc" "$compiler_launcher"
@@ -143,8 +156,8 @@ ac_cv_header_utmpx_h=no
 ac_cv_prog_CC=${CC:-cc}
 EOF
 
-if [ "$arch" = armv7 ]; then
-    # 32-bit armv7: long, size_t, off_t and pointers are 4 bytes.
+if [ "$arch" = armv7 ] || [ "$arch" = i686 ]; then
+    # 32-bit targets: long, size_t, off_t and pointers are 4 bytes.
     cat >>"$build/config.site" <<'EOF'
 ac_cv_sizeof_long=4
 ac_cv_sizeof_size_t=4
@@ -165,7 +178,7 @@ CONFIG_SITE="$build/config.site" \
     CC="$compiler_launcher" \
     CFLAGS='-O2' \
     LDFLAGS="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib -L$config_compat_dir" \
-    LIBS="$build/shims.o $config_compat_dir/crt0.o $config_compat_dir/libclang_rt.builtins.a $sysroot/lib/libc.so"
+    LIBS="$build/shims.o $config_compat_dir/crt0.o $config_compat_dir/libclang_rt.builtins.a $sysroot/lib/libc.so ${extra_math:-}"
 
 # "make all" is required: gawk's support library is built by a sub-make.
 MAKEINFO=true make -C "$build" -j "$jobs"

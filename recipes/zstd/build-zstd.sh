@@ -22,6 +22,14 @@ case "$arch" in
         builtins_glob=libclang_rt.builtins-aarch64.a
         link_flags=-fuse-ld=lld
         ;;
+    i686)
+        target=${ASTIA_TARGET:-i686-linux-gnu}
+        arch_flags="-mstackrealign"
+        builtins_glob=libclang_rt.builtins-i386.a
+        link_flags=-fuse-ld=lld
+        # The i686 libc has no qsort_r(); use zstd's portable qsort() path.
+        extra_cflags=-DZDICT_QSORT=0
+        ;;
     *) echo "zstd: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 
@@ -61,6 +69,7 @@ sed -e "s|@CLANG@|$clang|g" \
     -e "s|@BUILD@|$build|g" \
     -e "s|@CRT0@|$crt0|g" \
     -e "s|@BUILTINS@|$builtins|g" \
+    -e "s|@ARCH_FLAGS@|$arch_flags|g" \
     "$root/astia-cc.in" >"$build/astia-cc"
 chmod +x "$build/astia-cc"
 launcher=${TMPDIR:-/tmp}/astia-zstd-cc-$(printf '%s' "$build" | sha256sum | awk '{print $1}')
@@ -74,7 +83,7 @@ ln -sfn "$build/astia-cc" "$launcher"
 
 make -C "$source/programs" -j "$jobs" zstd \
     CC="$launcher" \
-    CFLAGS="-O2" \
+    CFLAGS="-O2 ${extra_cflags:-}" \
     LDFLAGS="$link_flags -Wl,-rpath-link,$sysroot/lib" \
     HAVE_PTHREAD=0 HAVE_ZLIB=0 HAVE_LZMA=0 HAVE_LZ4=0
 

@@ -4,6 +4,7 @@ set -eu
 
 : "${SOURCE:?}" "${WORK:?}" "${PREFIX:?}" "${STAGING:?}"
 
+root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 sysroot=$PREFIX
 clang=${CLANG:-clang}
 arch=${ASTIA_ARCH:-x86_64}
@@ -33,6 +34,15 @@ case "$arch" in
         builtins_glob=libclang_rt.builtins-arm.a
         link_flags=-fuse-ld=lld
         strip_tool=aarch64-linux-gnu-strip
+        ;;
+    i686)
+        target=${ASTIA_TARGET:-i686-linux-gnu}
+        arch_flags="-mstackrealign"
+        builtins_glob=libclang_rt.builtins-i386.a
+        link_flags=-fuse-ld=lld
+        strip_tool=strip
+        # The i686 libc exports no math functions yet.
+        extra_math=$build/math32.o
         ;;
     *) echo "vim: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
@@ -73,6 +83,10 @@ exec $clang --target=$target $link_flags -Wno-unused-command-line-argument -D_GN
 WRAP
 chmod +x "$build/astia-cc"
 
+if [ -n "${extra_math:-}" ]; then
+    "$build/astia-cc" -c "$root/../common/compat/math32.c" -o "$extra_math"
+fi
+
 log configuring
 cd "$src"
 ./configure \
@@ -82,7 +96,7 @@ cd "$src"
     --disable-nls --disable-gpm --disable-acl --disable-selinux \
     --disable-smack --disable-libsodium --disable-canberra \
     --with-tlib=ncursesw \
-    CC="$build/astia-cc" LIBS="-ltinfo" \
+    CC="$build/astia-cc" LIBS="-ltinfo ${extra_math:-}" \
     ac_cv_func_sigsetjmp=no ac_cv_func_siglongjmp=no \
     >"$build/configure.log" 2>&1
 
