@@ -12,6 +12,7 @@ sysroot=${ASTIA_SYSROOT:?}
 crt0=${ASTIA_CRT0:-$sysroot/lib/crt0.o}
 clang=${CLANG:-clang}
 arch=${ASTIA_ARCH:-x86_64}
+extra_flags=
 case "$arch" in
     x86_64)
         target=${ASTIA_TARGET:-x86_64-unknown-elf}
@@ -27,6 +28,12 @@ case "$arch" in
         target=${ASTIA_TARGET:-i686-linux-gnu}
         arch_flags="-mstackrealign -U__linux__"
         builtins_glob=libclang_rt.builtins-i386.a
+        ;;
+    armv7)
+        target=${ASTIA_TARGET:-armv7-linux-gnueabihf}
+        arch_flags="-march=armv7-a -marm -mfloat-abi=soft"
+        builtins_glob=libgcc.a
+        extra_flags="-fuse-ld=lld -U__linux__ -U__linux"
         ;;
     *) echo "m4: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
@@ -47,6 +54,9 @@ resource_dir=$("$clang" --target="$target" -print-resource-dir)
 builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit)
 if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = armv7 ] && command -v arm-none-eabi-gcc >/dev/null 2>&1; then
+    builtins=$(arm-none-eabi-gcc -print-libgcc-file-name)
 fi
 if [ -z "$builtins" ]; then
     echo "m4: clang compiler builtins not found" >&2
@@ -93,7 +103,7 @@ done
 
 cat >"$build/astia-cc" <<EOF
 #!/bin/sh
-exec $clang --target=$target -D_POSIX_C_SOURCE=200809L -D_GNU_SOURCE -Dstatic_assert=_Static_assert -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags -nostdinc -isystem "$resource_dir/include" -isystem "$root/../common/overlay" -isystem "$sysroot/lib/include" -Wl,--sysroot="$sysroot" -L"$sysroot/lib" "\$@"
+exec $clang --target=$target $extra_flags -D_POSIX_C_SOURCE=200809L -D_GNU_SOURCE -Dstatic_assert=_Static_assert -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags -nostdinc -isystem "$resource_dir/include" -isystem "$root/../common/overlay" -isystem "$sysroot/lib/include" -Wl,--sysroot="$sysroot" -L"$sysroot/lib" "\$@"
 EOF
 chmod +x "$build/astia-cc"
 compiler_launcher=${TMPDIR:-/tmp}/astia-m4-cc-$(printf '%s' "$build" |
@@ -196,7 +206,14 @@ CONFIG_SITE="$build/config.site" \
     LDFLAGS="-nostdlib -Wl,--allow-multiple-definition -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib -L$config_compat_dir" \
     LIBS="$build/pending.o $build/glob.o $build/fnmatch.o $config_compat_dir/crt0.o $config_compat_dir/libclang_rt.builtins.a $sysroot/lib/libc.so"
 
-make -C "$build" -j "$jobs"
+if [ "$arch" = armv7 ]; then
+    # The gnulib test programs are not part of the Astia package and some do
+    # not compile against the Astia headers (e.g. pthread_rwlockattr_setkind_np).
+    make -C "$build/lib" -j "$jobs"
+    make -C "$build/src" -j "$jobs"
+else
+    make -C "$build" -j "$jobs"
+fi
 
 for binary in src/m4; do
     if [ ! -f "$build/$binary" ]; then
