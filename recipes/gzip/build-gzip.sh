@@ -23,6 +23,12 @@ case "$arch" in
         builtins_glob=libclang_rt.builtins-aarch64.a
         link_flags=-fuse-ld=lld
         ;;
+    i686)
+        target=${ASTIA_TARGET:-i686-linux-gnu}
+        arch_flags="-mstackrealign"
+        builtins_glob=libclang_rt.builtins-i386.a
+        link_flags=-fuse-ld=lld
+        ;;
     armv7)
         target=${ASTIA_TARGET:-armv7-linux-gnueabihf}
         arch_flags="-march=armv7-a -marm -mfloat-abi=soft"
@@ -144,14 +150,19 @@ ac_cv_header_utmpx_h=no
 ac_cv_prog_CC=${CC:-cc}
 EOF
 
-if [ "$arch" = armv7 ]; then
-    # 32-bit armv7: long, size_t, off_t and pointers are 4 bytes.
+if [ "$arch" = armv7 ] || [ "$arch" = i686 ]; then
+    # 32-bit targets: long, size_t, off_t and pointers are 4 bytes.
     cat >>"$build/config.site" <<'EOF'
 ac_cv_sizeof_long=4
 ac_cv_sizeof_size_t=4
 ac_cv_sizeof_off_t=4
 ac_cv_sizeof_time_t=8
 ac_cv_sizeof_voidp=4
+# The i686 libc's struct timeval.tv_sec is 32-bit long while time_t is 64-bit;
+# accept the ABI as it is instead of substituting an incompatible rpl_timeval.
+gl_cv_sys_struct_timeval_tv_sec=yes
+# The i386 match.S is not position-independent and the build links PIE.
+gzip_cv_assembler=no
 EOF
 fi
 
