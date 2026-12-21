@@ -11,6 +11,7 @@ sysroot=$PREFIX
 crt0=${ASTIA_CRT0:-$sysroot/lib/crt0.o}
 clang=${CLANG:-clang}
 arch=${ASTIA_ARCH:-x86_64}
+extra_lib=
 case "$arch" in
     x86_64)
         target=${ASTIA_TARGET:-x86_64-unknown-elf}
@@ -34,6 +35,19 @@ case "$arch" in
         ac_cv_func_mremap=no
         export ac_cv_func_mremap
         ;;
+    i686)
+        target=${ASTIA_TARGET:-i686-linux-gnu}
+        arch_flags="-mstackrealign -DHAVE_MREMAP=0 -ftls-model=initial-exec"
+        builtins_name=libclang_rt.builtins-i386.a
+        link_flags=-fuse-ld=lld
+        # Astia's mman.h does not declare mremap; the 8-byte TLS slot needs
+        # initial-exec because libc has no __tls_get_addr.
+        ac_cv_func_mremap=no
+        export ac_cv_func_mremap
+        # The i686 libc port exports no math functions yet (only the empty
+        # libm alias); link the small compat archive built below.
+        extra_lib=$build/stubs/libm32.a
+        ;;
     *) echo "sqlite: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
@@ -48,7 +62,30 @@ if [ -z "$builtins" ] && [ "$arch" = armv7 ] && command -v arm-none-eabi-gcc >/d
     builtins=$(arm-none-eabi-gcc -print-libgcc-file-name)
 fi
 
-mkdir -p "$build"
+mkdir -p "$build" "$build/stubs"
+if [ "$arch" = i686 ]; then
+    # Minimal math for the symbols the i686 libc does not export yet.
+    cat >"$build/math32.c" <<'C'
+double fabs(double x)
+{
+    union { double d; unsigned long long u; } v = { x };
+    v.u &= ~(1ULL << 63);
+    return v.d;
+}
+double trunc(double x)
+{
+    if (x > -9223372036854775808.0 && x < 9223372036854775808.0)
+        return (double)(long long)x;
+    return x;
+}
+double floor(double x) { double t = trunc(x); return t > x ? t - 1.0 : t; }
+double ceil(double x) { double t = trunc(x); return t < x ? t + 1.0 : t; }
+C
+    "$clang" --target="$target" $arch_flags -ffreestanding -fno-builtin -fPIC \
+        -nostdinc -isystem "$resource_dir/include" -c "$build/math32.c" \
+        -o "$build/math32.o"
+    ar rcs "$build/stubs/libm32.a" "$build/math32.o"
+fi
 cat >"$build/astia-cc" <<WRAP
 #!/bin/sh
 case " \$* " in
@@ -56,7 +93,7 @@ case " \$* " in
   *" -shared "*) runtime="-nostdlib -Wl,-shared -Wl,--sysroot=$sysroot" ;;
   *) runtime="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib -Wl,--sysroot=$sysroot $crt0 $builtins $sysroot/lib/libc.so $sysroot/lib/libm.so" ;;
 esac
-exec $clang $link_flags --target=$target -Wno-unused-command-line-argument -D_POSIX_C_SOURCE=200809L -D_GNU_SOURCE -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags -nostdinc -isystem "$resource_dir/include" -isystem "$sysroot/lib/include" \$runtime -L"$sysroot/lib" "\$@"
+exec $clang $link_flags --target=$target -Wno-unused-command-line-argument -D_POSIX_C_SOURCE=200809L -D_GNU_SOURCE -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags -nostdinc -isystem "$resource_dir/include" -isystem "$sysroot/lib/include" \$runtime -L"$sysroot/lib" "\$@" $extra_lib
 WRAP
 chmod +x "$build/astia-cc"
 

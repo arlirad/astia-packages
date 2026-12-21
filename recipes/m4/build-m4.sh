@@ -23,6 +23,11 @@ case "$arch" in
         arch_flags="-mno-outline-atomics -mstrict-align"
         builtins_glob=libclang_rt.builtins-aarch64.a
         ;;
+    i686)
+        target=${ASTIA_TARGET:-i686-linux-gnu}
+        arch_flags="-mstackrealign -U__linux__"
+        builtins_glob=libclang_rt.builtins-i386.a
+        ;;
     *) echo "m4: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
@@ -160,6 +165,22 @@ ac_cv_func___fwriting=yes
 ac_cv_func___fpending=yes
 gl_cv_func_strcasecmp_works=yes
 EOF
+
+if [ "$arch" = i686 ]; then
+    # The defaults above are the 64-bit host widths; a 32-bit target differs.
+    cat >>"$build/config.site" <<'EOF'
+ac_cv_sizeof_long=4
+ac_cv_sizeof_size_t=4
+ac_cv_sizeof_off_t=4
+ac_cv_sizeof_voidp=4
+# time_t is 64-bit but struct timeval.tv_sec is a 32-bit long on i686; the
+# system call is still usable, so do not compile gnulib's replacements.
+gl_cv_func_gettimeofday_posix_signature=yes
+gl_cv_sys_struct_timeval_tv_sec=yes
+gl_cv_func_pthread_rwlock_init=yes
+gl_cv_func_pthread_rwlock_good_waitqueue=yes
+EOF
+fi
 
 cd "$build"
 CONFIG_SITE="$build/config.site" \

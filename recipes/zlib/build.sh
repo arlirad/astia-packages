@@ -30,6 +30,12 @@ case "$arch" in
         builtins_name=libgcc.a
         link_flags=-fuse-ld=lld
         ;;
+    i686)
+        target=${ASTIA_TARGET:-i686-linux-gnu}
+        arch_flags="-mstackrealign"
+        builtins_name=libclang_rt.builtins-i386.a
+        link_flags=-fuse-ld=lld
+        ;;
     *) echo "zlib: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}

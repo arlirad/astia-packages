@@ -33,6 +33,14 @@ case "$arch" in
         openssl_target=linux-armv4
         base_flag="-Wl,-no-pie"
         ;;
+    i686)
+        target=${ASTIA_TARGET:-i686-linux-gnu}
+        arch_flags="-mstackrealign"
+        builtins_glob=libclang_rt.builtins-i386.a
+        link_flags=-fuse-ld=lld
+        openssl_target=linux-x86
+        base_flag="-Wl,-no-pie"
+        ;;
     *) echo "openssl: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 

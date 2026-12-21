@@ -29,6 +29,12 @@ case "$arch" in
         builtins_glob=libclang_rt.builtins-arm.a
         link_flags=-fuse-ld=lld
         ;;
+    i686)
+        target=${ASTIA_TARGET:-i686-linux-gnu}
+        arch_flags=-mstackrealign
+        builtins_glob=libclang_rt.builtins-i386.a
+        link_flags=-fuse-ld=lld
+        ;;
     *) echo "make: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 

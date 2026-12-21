@@ -2,7 +2,7 @@ name: m4
 version: "1.4.21"
 summary: "GNU m4: macro processor"
 license: GPL-3.0-or-later
-architectures: [x86_64, aarch64]
+architectures: [x86_64, aarch64, i686]
 binary: bin/m4
 upstream:
   kind: listing

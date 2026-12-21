@@ -1,7 +1,7 @@
 name: pcre2
 summary: "PCRE2 10.49: Perl-compatible regular expressions"
 license: BSD-3-Clause
-architectures: [x86_64, aarch64, armv7]
+architectures: [x86_64, aarch64, armv7, i686]
 version: "10.49"
 library: lib/libpcre2-8.a
 file: lib/libpcre2-8.a
