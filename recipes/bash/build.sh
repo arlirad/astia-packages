@@ -23,6 +23,11 @@ case "$arch" in
         arch_flags="-mno-outline-atomics -mstrict-align"
         builtins_glob=libclang_rt.builtins-aarch64.a
         ;;
+    i686)
+        target=${ASTIA_TARGET:-i686-linux-gnu}
+        arch_flags="-mstackrealign"
+        builtins_glob=libclang_rt.builtins-i386.a
+        ;;
     *) echo "bash: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 
@@ -73,6 +78,13 @@ bash_cv_unusable_rtsigs=no
 bash_cv_func_sigsetjmp=present
 bash_cv_printf_a_format=yes
 SITE
+
+if [ "$arch" = i686 ]; then
+    sed -i 's/extern char \*getcwd (char \*, size_t);/extern char *getcwd (char *, unsigned long);/' \
+        "$source/externs.h"
+    sed -i 's/^getcwd (char \*buf, size_t size)/getcwd (char *buf, unsigned long size)/' \
+        "$source/lib/sh/getcwd.c"
+fi
 
 cd "$build"
 CONFIG_SITE="$build/config.site" \

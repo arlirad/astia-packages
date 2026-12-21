@@ -2,7 +2,7 @@ name: file
 version: "5.48"
 summary: "file: determine file type"
 license: BSD-2-Clause
-architectures: [x86_64, aarch64, armv7]
+architectures: [x86_64, aarch64, armv7, i686]
 binary: bin/file
 upstream:
   kind: listing

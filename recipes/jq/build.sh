@@ -6,6 +6,7 @@ set -eu
 
 : "${SOURCE:?}" "${WORK:?}" "${PREFIX:?}"
 
+root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 build=${WORK:?}/build
 source=${SOURCE:?}
 sysroot=${PREFIX:?}
@@ -29,6 +30,14 @@ case "$arch" in
         arch_flags="-march=armv7-a -marm -mfloat-abi=soft"
         builtins_glob=libclang_rt.builtins-arm.a
         link_flags=-fuse-ld=lld
+        ;;
+    i686)
+        target=${ASTIA_TARGET:-i686-linux-gnu}
+        arch_flags="-mstackrealign"
+        builtins_glob=libclang_rt.builtins-i386.a
+        link_flags=-fuse-ld=lld
+        # The i686 libc exports no math functions yet.
+        extra_math=$build/math32.o
         ;;
     *) echo "jq: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
@@ -73,6 +82,10 @@ exec $clang $link_flags --target=$target -D_POSIX_C_SOURCE=200809L -ffreestandin
 EOF
 chmod +x "$build/astia-cc"
 
+if [ -n "${extra_math:-}" ]; then
+    "$build/astia-cc" -c "$root/../common/compat/math32.c" -o "$extra_math"
+fi
+
 cat >"$build/config.site" <<'EOF'
 ac_cv_c_bigendian=no
 ac_cv_sizeof_int=4
@@ -85,8 +98,8 @@ ac_cv_sizeof_time_t=8
 ac_cv_sizeof_voidp=8
 EOF
 
-if [ "$arch" = armv7 ]; then
-    # 32-bit armv7: long, size_t, off_t and pointers are 4 bytes.
+if [ "$arch" = armv7 ] || [ "$arch" = i686 ]; then
+    # 32-bit targets: long, size_t, off_t and pointers are 4 bytes.
     cat >>"$build/config.site" <<'EOF'
 ac_cv_sizeof_long=4
 ac_cv_sizeof_size_t=4
@@ -100,7 +113,7 @@ cd "$build"
 CC=$build/astia-cc
 CFLAGS=-O2
 LDFLAGS="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib -L$sysroot/lib"
-LIBS="$crt0 $builtins -Wl,--no-as-needed $sysroot/lib/libc.so"
+LIBS="$crt0 $builtins -Wl,--no-as-needed $sysroot/lib/libc.so ${extra_math:-}"
 export CC CFLAGS LDFLAGS LIBS
 
 CONFIG_SITE="$build/config.site" \
@@ -124,7 +137,7 @@ for makefile in "$oniguruma/Makefile" "$oniguruma/src/Makefile"; do
     sed -i 's|^LIBS = .*|LIBS = |' "$makefile"
 done
 sed -i 's|^LIBS = .*|LIBS = |' Makefile
-sed -i "s|^jq_LDADD = .*|jq_LDADD = libjq.la -lm $crt0 $builtins -Wl,--no-as-needed $sysroot/lib/libc.so|" Makefile
+sed -i "s|^jq_LDADD = .*|jq_LDADD = libjq.la -lm $crt0 $builtins -Wl,--no-as-needed $sysroot/lib/libc.so ${extra_math:-}|" Makefile
 
 make -j"$jobs"
 

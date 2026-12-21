@@ -1,7 +1,7 @@
 name: bzip2
 summary: "bzip2: block-sorting file compressor"
 license: bzip2-1.0.6
-architectures: [x86_64, aarch64, armv7]
+architectures: [x86_64, aarch64, armv7, i686]
 binary: bin/bzip2
 upstream:
   kind: listing

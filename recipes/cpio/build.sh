@@ -2,6 +2,15 @@
 # Cross-build GNU cpio for Astia against the libc package.
 set -eu
 
+if [ "${ASTIA_ARCH:-x86_64}" = i686 ]; then
+    # time_t is 64-bit while struct timeval.tv_sec is a 32-bit long on i686;
+    # the system call is still usable, so do not compile gnulib's replacements.
+    export gl_cv_func_gettimeofday_posix_signature=yes
+    export gl_cv_sys_struct_timeval_tv_sec=yes
+    export gl_cv_func_pthread_rwlock_init=yes
+    export gl_cv_func_pthread_rwlock_good_waitqueue=yes
+fi
+
 : "${SOURCE:?}" "${WORK:?}" "${PREFIX:?}"
 
 source=$(CDPATH= cd -- "$SOURCE" && pwd)
@@ -25,6 +34,11 @@ case "$arch" in
         target=${ASTIA_TARGET:-armv7-linux-gnueabihf}
         arch_flags="-march=armv7-a -marm -mfloat-abi=soft"
         builtins_glob=libclang_rt.builtins-arm.a
+        ;;
+    i686)
+        target=${ASTIA_TARGET:-i686-linux-gnu}
+        arch_flags="-mstackrealign"
+        builtins_glob=libclang_rt.builtins-i386.a
         ;;
     *) echo "cpio: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
