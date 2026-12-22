@@ -1,7 +1,7 @@
 name: mountd
 summary: "Astia mount service"
 license: MIT
-architectures: [x86_64, aarch64, i686]
+architectures: [x86_64, aarch64, armv7, i686]
 static: true
 binary: sbin/mountd
 upstream:
