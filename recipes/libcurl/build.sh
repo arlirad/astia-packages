@@ -33,6 +33,12 @@ case "$arch" in
         builtins_glob=libclang_rt.builtins-i386.a
         link_flags=-fuse-ld=lld
         ;;
+    riscv64)
+        target=${ASTIA_TARGET:-riscv64-unknown-elf}
+        arch_flags="-march=rv64gc_zicsr_zifencei_zicntr -mabi=lp64d -mcmodel=medany -msmall-data-limit=0"
+        builtins_glob=libclang_rt.builtins-riscv64.a
+        link_flags="-fuse-ld=lld -Wl,--allow-shlib-undefined"
+        ;;
     *) echo "libcurl: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
@@ -43,6 +49,10 @@ resource_dir=$($clang --target="$target" -print-resource-dir)
 builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit 2>/dev/null || true)
 if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = riscv64 ] &&
+    command -v riscv64-linux-gnu-gcc >/dev/null 2>&1; then
+    builtins=$(riscv64-linux-gnu-gcc -print-libgcc-file-name)
 fi
 if [ -z "$builtins" ] && [ "$arch" = armv7 ] &&
     command -v arm-none-eabi-gcc >/dev/null 2>&1; then
@@ -103,8 +113,13 @@ fi
 make -C "$build/lib" -j "$jobs"
 
 # -shared must be a driver flag: on a Linux target triple the driver
-# defaults to PIE, and -Wl,-shared does not suppress that.
-$clang $link_flags --target="$target" -nostdlib -shared -Wl,-soname,libcurl.so \
+# defaults to PIE, and -Wl,-shared does not suppress that.  The bare-metal
+# riscv64 driver is the reverse: it ignores a plain -shared.
+shared_flag=-shared
+if [ "$arch" = riscv64 ]; then
+    shared_flag=-Wl,-shared
+fi
+$clang $link_flags --target="$target" -nostdlib $shared_flag -Wl,-soname,libcurl.so \
     -o "$out/libcurl.so" \
     -Wl,--whole-archive "$build/lib/.libs/libcurl.a" -Wl,--no-whole-archive \
     -Wl,-Bdynamic "$PREFIX/lib/libmbedtls.so" "$PREFIX/lib/libmbedx509.so" \
