@@ -1,7 +1,7 @@
 name: perl
 summary: "perl: the Perl language"
 license: Artistic-1.0-Perl
-architectures: [x86_64, aarch64, armv7, i686]
+architectures: [x86_64, aarch64, armv7, i686, riscv64]
 binary: bin/perl
 version: "5.44.0"
 upstream:

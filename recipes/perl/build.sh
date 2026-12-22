@@ -39,6 +39,13 @@ case "$arch" in
         # The i686 libc exports no math functions yet.
         extra_math=$build/math32.o
         ;;
+    riscv64)
+        target=${ASTIA_TARGET:-riscv64-unknown-elf}
+        perl_target=riscv64-linux-gnu
+        arch_flags="-march=rv64gc_zicsr_zifencei_zicntr -mabi=lp64d -mcmodel=medany -msmall-data-limit=0 -ftls-model=initial-exec -Wl,--allow-shlib-undefined"
+        builtins_glob=libclang_rt.builtins-riscv64.a
+        link_flags="-fuse-ld=lld -Wl,--allow-shlib-undefined"
+        ;;
     *) echo "perl: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
@@ -48,6 +55,10 @@ resource_dir=$("$clang" --target="$target" -print-resource-dir)
 builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit)
 if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = riscv64 ] &&
+    command -v riscv64-linux-gnu-gcc >/dev/null 2>&1; then
+    builtins=$(riscv64-linux-gnu-gcc -print-libgcc-file-name)
 fi
 if [ -z "$builtins" ] && [ "$arch" = armv7 ] &&
     command -v arm-none-eabi-gcc >/dev/null 2>&1; then
@@ -77,6 +88,13 @@ if [ -n "${extra_math:-}" ]; then
     "$build/astia-cc" -c "$root/../common/compat/math32.c" -o "$extra_math"
 fi
 
+if [ "$arch" = riscv64 ]; then
+    # <astia/api/aio.h> names its opcodes OP_*, the same spellings as perl's
+    # opcode enum; rename them in this build's sysroot copy (values and the
+    # kernel ABI are unchanged, and only this ephemeral prefix sees it).
+    sed -i 's/\bOP_/ASTIA_OP_/g' "$sysroot/lib/include/astia/api/aio.h"
+fi
+
 cd "$source"
 CC="$build/astia-cc" HOSTCC=cc AR=ar RANLIB=ranlib STRIP=strip NM=nm \
     READELF=readelf OBJDUMP=objdump \
@@ -88,7 +106,7 @@ CC="$build/astia-cc" HOSTCC=cc AR=ar RANLIB=ranlib STRIP=strip NM=nm \
 # the Astia libc makes unambiguous, and drop extensions that either duplicate
 # core code or need libraries Astia does not have.
 python3 - "$source/config.sh" "$sysroot/lib/include/astia/api" <<'PY'
-import pathlib, re, sys
+import os, pathlib, re, sys
 
 path = pathlib.Path(sys.argv[1])
 sysinc = sys.argv[2]
@@ -98,6 +116,13 @@ text += "\nd_nanosleep='define'\n"
 text = re.sub(r"^netdb_name_type=.*$", "netdb_name_type='const char *'", text, flags=re.M)
 text = re.sub(r"^drand01=.*$", "drand01='rand()'", text, flags=re.M)
 text = re.sub(r"^usrinc='[^']*'", f"usrinc='{sysinc}'", text, flags=re.M)
+if os.environ.get("ASTIA_ARCH") == "riscv64":
+    # The libc has truncate()/ftruncate() and fork(); without those answers
+    # perl builds my_chsize() (whose prototype is guarded by F_FREESP, never
+    # defined here) and the no-fork spawn path that calls do_aspawn().
+    for key in ("d_truncate", "d_ftruncate", "d_fork"):
+        text = re.sub(rf"^{key}=.*$", "", text, flags=re.M)
+        text += f"\n{key}='define'\n"
 
 def drop(key, unwanted):
     global text
@@ -112,6 +137,36 @@ drop("static_ext", unwanted)
 drop("extensions", unwanted)
 path.write_text(text)
 PY
+
+if [ "$arch" = riscv64 ]; then
+    # perl-cross cannot run its probes for the target, so every answer not in
+    # the Linux hints stays undef.  Pin the functions the Astia libc really
+    # exports (checked against libc.so); missing ones keep perl's fallbacks.
+    # Merge by key: config.sh may already carry an undef for the same answer.
+    python3 - "$source/config.sh" "$root/riscv64-config.txt" <<'PY'
+import sys
+
+path, pins = sys.argv[1], sys.argv[2]
+pin = {}
+for line in open(pins):
+    key, _, value = line.strip().partition('=')
+    pin[key] = value
+out = []
+seen = set()
+for line in open(path).read().splitlines():
+    key = line.split('=', 1)[0]
+    if key in pin:
+        if key not in seen:
+            out.append(f"{key}={pin[key]}")
+            seen.add(key)
+    else:
+        out.append(line)
+for key, value in pin.items():
+    if key not in seen:
+        out.append(f"{key}={value}")
+open(path, 'w').write('\n'.join(out) + '\n')
+PY
+fi
 
 CC="$build/astia-cc" HOSTCC=cc AR=ar RANLIB=ranlib STRIP=strip NM=nm \
     READELF=readelf OBJDUMP=objdump \
@@ -133,7 +188,27 @@ if os.environ.get("ASTIA_ARCH") == "i686":
 path.write_text(text)
 PY
 
-make -j "$jobs" >"$build/make.log" 2>&1
+if [ "$arch" = riscv64 ]; then
+    # Errno_pm.PL scans the errno header with the host "gcc -E -M", which finds
+    # /usr/include/errno.h instead of the Astia one; use the target compiler.
+    python3 - "$source/ext/Errno/Errno_pm.PL" <<'PY'
+import os
+import sys
+
+path = sys.argv[1]
+text = open(path).read()
+old = "| gcc -E -M -"
+if old in text:
+    os.chmod(path, 0o644)
+    open(path, "w").write(text.replace(old, "| $Config{cc} -E -M -", 1))
+PY
+fi
+
+make -j "$jobs" >"$build/make.log" 2>&1 || {
+    # Some extensions (Time::HiRes) regenerate their Makefile mid-build and
+    # ask for the make command to be rerun.
+    make -j "$jobs" >>"$build/make.log" 2>&1
+}
 
 # installperl scans lib/, while extensions keep their .pm/.pod in their own
 # directories until pm_to_blib runs.  The stamps can survive configure, so
