@@ -50,6 +50,13 @@ case "$arch" in
         link_flags=-fuse-ld=lld
         cc_ld_flags=$link_flags
         ;;
+    riscv64)
+        target=${ASTIA_TARGET:-riscv64-unknown-elf}
+        arch_flags="-march=rv64gc_zicsr_zifencei_zicntr -mabi=lp64d -mcmodel=medany -msmall-data-limit=0"
+        builtins_glob=libclang_rt.builtins-riscv64.a
+        link_flags="-fuse-ld=lld -Wl,--allow-shlib-undefined"
+        cc_ld_flags=$link_flags
+        ;;
     *) echo "ncurses: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
@@ -58,6 +65,10 @@ resource_dir=$($clang --target="$target" -print-resource-dir)
 builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit 2>/dev/null || true)
 if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = riscv64 ] &&
+    command -v riscv64-linux-gnu-gcc >/dev/null 2>&1; then
+    builtins=$(riscv64-linux-gnu-gcc -print-libgcc-file-name)
 fi
 if [ -z "$builtins" ] && [ "$arch" = sparc ]; then
     builtins=$(sparc-elf-gcc -print-libgcc-file-name)
@@ -92,6 +103,9 @@ if [ "$arch" = sparc ]; then
 fi
 if [ "$arch" = armv7 ]; then
     strip_opt="--with-strip-program=arm-none-eabi-strip"
+fi
+if [ "$arch" = riscv64 ]; then
+    strip_opt="--with-strip-program=riscv64-linux-gnu-strip"
 fi
 
 tic_path=$(command -v tic)
