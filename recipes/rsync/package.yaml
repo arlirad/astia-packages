@@ -1,7 +1,7 @@
 name: rsync
 summary: "rsync 3.5.2: fast incremental file transfer"
 license: GPL-3.0-or-later
-architectures: [x86_64, aarch64, armv7, i686]
+architectures: [x86_64, aarch64, armv7, i686, riscv64]
 version: "3.5.2"
 binary: bin/rsync
 upstream:
