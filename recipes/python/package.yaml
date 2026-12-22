@@ -2,7 +2,7 @@ name: python
 version: "3.15.3"
 summary: "CPython 3.15: the Python programming language"
 license: PSF-2.0
-architectures: [x86_64, armv7]
+architectures: [x86_64, armv7, i686]
 static: true
 binary: bin/python3
 upstream:
