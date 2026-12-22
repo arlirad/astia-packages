@@ -2,7 +2,7 @@ name: hello
 version: "1.0.2"
 summary: "Hello world for Astia"
 license: MIT
-architectures: [x86_64, aarch64, armv7, i686]
+architectures: [x86_64, aarch64, armv7, i686, riscv64]
 binary: bin/hello
 upstream:
   # The demo source lives in this repository under hello/.

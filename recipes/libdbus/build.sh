@@ -45,6 +45,11 @@ case "$arch" in
         arch_flags=-mstackrealign
         link_flags="-fuse-ld=lld -no-pie"
         ;;
+    riscv64)
+        target=riscv64-unknown-elf
+        arch_flags="-march=rv64gc_zicsr_zifencei_zicntr -mabi=lp64d -mcmodel=medany -msmall-data-limit=0"
+        link_flags="-fuse-ld=lld -no-pie"
+        ;;
     *)
         echo "libdbus: unknown ASTIA_ARCH '$arch'" >&2
         exit 1

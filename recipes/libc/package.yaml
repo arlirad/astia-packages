@@ -1,7 +1,7 @@
 name: libc
 summary: Astia C library with headers, shared and static library and startup object
 license: MIT
-architectures: [x86_64, aarch64]
+architectures: [x86_64, aarch64, riscv64]
 library: lib/libc.so
 depends:
   # The userspace and kernel halves of the ABI ship together: 0.1.35

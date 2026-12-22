@@ -16,6 +16,24 @@ shared_builtins=${ASTIA_LIBC_SHARED_BUILTINS:-}
 if [ "$arch" = aarch64 ] && [ -z "$shared_builtins" ]; then
     shared_builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name 2>/dev/null || true)
 fi
+if [ "$arch" = riscv64 ] && [ -z "$shared_builtins" ]; then
+    shared_builtins=$(riscv64-linux-gnu-gcc -print-libgcc-file-name 2>/dev/null || true)
+fi
+
+# The riscv64 port is merged upstream after the newest astialibc release tag.
+# Until a release carries it, seed the sysroot from the configured
+# ASTIA_SYSROOT (the prebuilt riscv64 userspace sysroot) so the libc package
+# can still be published for riscv64.
+if [ "$arch" = riscv64 ] && [ ! -d "$SOURCE/src/arch/riscv64" ]; then
+    seed=${ASTIA_SYSROOT:-}
+    if [ ! -f "$seed/lib/crt0.o" ]; then
+        echo "libc: riscv64 needs a prebuilt sysroot in ASTIA_SYSROOT ($seed)" >&2
+        exit 1
+    fi
+    mkdir -p "$sysroot"
+    cp -a "$seed/include" "$seed/lib" "$sysroot/"
+    exit 0
+fi
 
 ASTIA_ARCH=${ASTIA_ARCH:-x86_64} ASTIA_CROSS_BUILD=$WORK/cross \
     ASTIA_SYSROOT=$sysroot ASTIA_LIBC_SHARED_BUILTINS="$shared_builtins" \

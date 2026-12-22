@@ -104,6 +104,19 @@ repos:
 
 Then `pkg -s`, `pkg -i hello`, `pkg list`, `pkg remove hello`.
 
+## Bring-up architectures
+
+A new port starts as a bring-up architecture: `<arch>/index.json` exists and
+publishes only the packages that build, with `--allow-missing-groups` so the
+`astia` group carries the members available there.  A recipe declares
+`<arch>` in its `architectures` list once its package is published.
+
+`riscv64` (lp64d, `riscv64-unknown-elf` clang/lld) is the current bring-up
+port.  `libc` is seeded from the configured `ASTIA_SYSROOT` until an
+astialibc release carries the merged riscv64 port, and `repo.py --no-verify`
+skips the native `pkg` install check while the dependency closure (the
+riscv64 kernel package) is not published yet.
+
 ## C++ standard library
 
 `libcxx` installs libc++ headers and a static runtime subset under

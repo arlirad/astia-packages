@@ -124,5 +124,56 @@ if [ "${ASTIA_ARCH:-x86_64}" = i686 ]; then
         "$SOURCE/build.sh"
 fi
 
+
+if [ "${ASTIA_ARCH:-x86_64}" = riscv64 ]; then
+    python3 - "$SOURCE" <<'PY'
+import sys
+
+root = sys.argv[1]
+
+
+def patch(path, old, new):
+    full = root + "/" + path
+    text = open(full).read()
+    assert old in text, (path, old[:60])
+    open(full, "w").write(text.replace(old, new, 1))
+
+
+patch("build.sh",
+      """    *)
+        echo "daemond: unknown ASTIA_ARCH '$arch'" >&2
+        exit 1
+        ;;
+esac""",
+      """    riscv64)
+        target=${ASTIA_TARGET:-riscv64-unknown-elf}
+        arch_flags=${ASTIA_ARCH_CFLAGS:--march=rv64gc_zicsr_zifencei_zicntr -mabi=lp64d -mcmodel=medany -msmall-data-limit=0}
+        image_base=${ASTIA_IMAGE_BASE:-0xFFFFFFC000000000}
+        base_flag="-Wl,--image-base=$image_base"
+        static_link_flags=-fuse-ld=lld
+        builtins_name=libclang_rt.builtins-riscv64.a
+        ;;
+    *)
+        echo "daemond: unknown ASTIA_ARCH '$arch'" >&2
+        exit 1
+        ;;
+esac""")
+
+patch("build.sh", '-fuse-ld=lld -nostdlib -Wl,-Bdynamic',
+      '$static_link_flags -nostdlib -Wl,-Bdynamic')
+
+patch("build.sh",
+      """if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
+    builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi""",
+      """if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
+    builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = riscv64 ]; then
+    builtins=$(riscv64-linux-gnu-gcc -print-libgcc-file-name)
+fi""")
+PY
+fi
+
 ASTIA_ARCH=${ASTIA_ARCH:-x86_64} ASTIA_SYSROOT=$sysroot \
     ASTIA_CRT0=$PREFIX/lib/crt0.o sh "$SOURCE/build.sh"

@@ -682,6 +682,10 @@ def main():
                         help="keep only the newest --keep versions per package")
     parser.add_argument("--keep", type=int, default=8)
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--no-verify", action="store_true",
+                        help="skip the native pkg install check after building "
+                             "(a bring-up architecture may not publish its "
+                             "whole dependency closure yet)")
     arguments = parser.parse_args()
 
     config = load_config()
@@ -738,7 +742,8 @@ def main():
                 if built is None:
                     continue
 
-                verify(name, config)
+                if not arguments.no_verify:
+                    verify(name, config)
 
                 if arguments.dry_run:
                     print(f"repo: dry run, not publishing {name} "
