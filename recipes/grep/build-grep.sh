@@ -38,6 +38,12 @@ case "$arch" in
         extra_flags="-U__linux__ -U__linux"
         link_flags=-fuse-ld=lld
         ;;
+    riscv64)
+        target=${ASTIA_TARGET:-riscv64-unknown-elf}
+        arch_flags="-march=rv64gc_zicsr_zifencei_zicntr -mabi=lp64d -mcmodel=medany -msmall-data-limit=0"
+        builtins_glob=libclang_rt.builtins-riscv64.a
+        link_flags="-fuse-ld=lld -Wl,--allow-shlib-undefined"
+        ;;
     *) echo "grep: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 
@@ -58,6 +64,10 @@ resource_dir=$("$clang" --target="$target" -print-resource-dir)
 builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit 2>/dev/null || true)
 if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = riscv64 ] &&
+    command -v riscv64-linux-gnu-gcc >/dev/null 2>&1; then
+    builtins=$(riscv64-linux-gnu-gcc -print-libgcc-file-name)
 fi
 if [ -z "$builtins" ] && [ "$arch" = armv7 ] && command -v arm-none-eabi-gcc >/dev/null 2>&1; then
     builtins=$(arm-none-eabi-gcc -print-libgcc-file-name)
