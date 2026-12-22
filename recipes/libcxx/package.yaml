@@ -1,0 +1,12 @@
+name: libcxx
+version: "23.1.5"
+summary: LLVM C++ standard library headers for Astia (freestanding subset)
+license: Apache-2.0 WITH LLVM-exception
+architectures: [x86_64, aarch64, armv7, i686]
+file: lib/include/c++/v1/__config
+upstream:
+  asset: 'https://github.com/llvm/llvm-project/releases/download/llvmorg-{version}/llvm-project-{version}.src.tar.xz'
+build_requires:
+  - libc >=0.1.44
+depends:
+  - libc >=0.1.44

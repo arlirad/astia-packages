@@ -15,6 +15,7 @@ recipes:
   - less
   - libevent
   - libc
+  - libcxx
   - libcurl
   - m4
   - autoconf
