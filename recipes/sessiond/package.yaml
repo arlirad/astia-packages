@@ -1,7 +1,7 @@
 name: sessiond
 summary: "Astia session manager"
 license: MIT
-architectures: [x86_64, aarch64]
+architectures: [x86_64, aarch64, armv7]
 binary: sbin/sessiond
 upstream:
   git: https://github.com/arlirad/sessiond.git

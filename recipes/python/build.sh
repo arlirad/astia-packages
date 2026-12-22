@@ -25,8 +25,19 @@ case "$arch" in
         arch_flags=-mno-red-zone
         builtins_glob=libclang_rt.builtins-x86_64.a
         ;;
+    armv7)
+        # The clang target stays Linux so lld selects the ARM emulation;
+        # configure sees the Astia ELF host it knows how to cross-build.
+        target=${ASTIA_TARGET:-armv7-linux-gnueabihf}
+        config_host=armv7-unknown-elf
+        image_base=0x00010000
+        arch_flags="-march=armv7-a -marm -mfloat-abi=soft -ftls-model=initial-exec -U__linux__ -U__linux -DASTIA_HAS_TZ"
+        builtins_glob=libclang_rt.builtins-arm.a
+        ;;
     *) echo "python: only x86_64 is supported (got '$arch')" >&2; exit 1 ;;
 esac
+config_host=${config_host:-$target}
+image_base=${image_base:-0x40000000}
 
 # The libc package installs headers under lib/include; a raw sysroot (the
 # pilot's) keeps them under include/.
@@ -40,6 +51,10 @@ crt0=$sysroot/lib/crt0.o
 source=$(CDPATH= cd -- "$SOURCE" && pwd)
 resource_dir=$("$clang" --target="$target" -print-resource-dir)
 builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit)
+if [ -z "$builtins" ] && [ "$arch" = armv7 ] &&
+    command -v arm-none-eabi-gcc >/dev/null 2>&1; then
+    builtins=$(arm-none-eabi-gcc -print-libgcc-file-name)
+fi
 if [ -z "$builtins" ]; then
     echo "python: clang compiler builtins not found" >&2
     exit 1
@@ -62,11 +77,14 @@ mkdir -p "$WORK/host-build"
 )
 
 # ---- cross interpreter ----
-clang_flags="-mno-red-zone -ffreestanding -fno-builtin -fno-stack-protector \
+clang_flags="$arch_flags -ffreestanding -fno-builtin -fno-stack-protector \
 -fno-asynchronous-unwind-tables -nostdinc -isystem $resource_dir/include \
--isystem $sysinclude"
+-isystem $sysinclude -L$build/stubs -L$sysroot/lib"
 
-mkdir -p "$build"
+mkdir -p "$build/stubs"
+for stub in dl m rt util pthread; do
+    ar rcs "$build/stubs/lib$stub.a"
+done
 "$clang" --target="$target" $clang_flags -O2 -fno-pic -fno-pie \
     -include "$root/patches/astia_compat.h" \
     -c "$root/patches/astia_compat.c" -o "$build/astia_compat.o"
@@ -77,10 +95,10 @@ PKG_CONFIG_LIBDIR="$sysroot/lib/pkgconfig:$sysroot/share/pkgconfig" \
 PKG_CONFIG_SYSROOT_DIR="$sysroot" \
 CC="$clang --target=$target $clang_flags" \
 CFLAGS="-O2 -fno-pic -fno-pie -include $root/patches/astia_compat.h" \
-LDFLAGS="-nostdlib -nostartfiles -nodefaultlibs -static -Wl,-no-pie -Wl,-e,_start -Wl,--image-base=0x40000000 $crt0" \
+LDFLAGS="-nostdlib -nostartfiles -nodefaultlibs -static -Wl,-no-pie -Wl,-e,_start -Wl,--image-base=$image_base $crt0" \
 LIBS="$build/astia_compat.o $sysroot/lib/libastia_libc.a $builtins" \
 "$source/configure" \
-    --build=x86_64-pc-linux-gnu --host="$target" \
+    --build=x86_64-pc-linux-gnu --host="$config_host" \
     --without-ensurepip --disable-test-modules \
     --with-build-python="$host_prefix/bin/python3" \
     --prefix=/ >"$WORK/configure.log" 2>&1

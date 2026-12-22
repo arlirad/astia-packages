@@ -1,7 +1,7 @@
 name: findutils
 summary: "findutils: find and xargs"
 license: GPL-3.0-or-later
-architectures: [x86_64, aarch64, i686]
+architectures: [x86_64, aarch64, armv7, i686]
 binary: bin/find
 upstream:
   kind: listing

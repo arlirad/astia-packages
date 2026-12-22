@@ -28,11 +28,24 @@ case "$arch" in
         builtins_name=libclang_rt.builtins-aarch64.a
         link_flags=-fuse-ld=lld
         ;;
+    armv7)
+        target=${ASTIA_TARGET:-armv7-linux-gnueabihf}
+        # configure must see a non-Linux host: the clang target triple stays
+        # Linux so lld picks the ARM emulation, but util-linux decides which
+        # kernel interfaces to use from --host.
+        config_host=armv7-unknown-elf
+        # Astia is freestanding: hide the Linux C-library assumptions the
+        # same way the non-Linux Astia triples do.
+        arch_flags="-march=armv7-a -marm -mfloat-abi=soft -ftls-model=initial-exec -U__linux__ -U__linux"
+        builtins_name=libclang_rt.builtins-arm.a
+        link_flags=-fuse-ld=lld
+        ;;
     *)
         echo "util-linux: unknown ASTIA_ARCH '$arch'" >&2
         exit 1
         ;;
 esac
+config_host=${config_host:-$target}
 crt0=${ASTIA_CRT0:-$sysroot/lib/crt0.o}
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
 
@@ -170,6 +183,21 @@ patch("libuuid/src/gen_uuid.c",
       "static int get_node_id(unsigned char *node_id)\n{\n#ifdef HAVE_NET_IF_H\n",
       "static int get_node_id(unsigned char *node_id)\n{\n"
       "#if defined(HAVE_NET_IF_H) && !defined(ASTIA_NO_IFCONF)\n")
+
+# The libc has no <sys/vfs.h>; <sys/statfs.h> declares the same interface.
+patch("lib/pidfd-utils.c", "#include <sys/vfs.h>", "#include <sys/statfs.h>")
+
+# The armv7 target triple names Linux, but Astia ships its own kernel
+# headers, not <linux/version.h>: build the portable paths like the other
+# Astia architectures.
+patch("configure",
+      """case $linux_os:$have_linux_version_h in #(
+  yes:no) :
+    as_fn_error $? "kernel headers required on Linux" "$LINENO" 5
+ ;; #(""",
+      """case $linux_os:$have_linux_version_h in #(
+  yes:no) :
+    : ;; #(""")
 PY
 
 cat >"$build/astia-cc" <<WRAP
@@ -181,6 +209,10 @@ resource_dir=\$("\$clang" --target="\$target" -print-resource-dir)
 builtins=\$(find "\$resource_dir" -name "$builtins_name" -print -quit)
 if [ -z "\$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=\$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "\$builtins" ] && [ "$arch" = armv7 ] &&
+    command -v arm-none-eabi-gcc >/dev/null 2>&1; then
+    builtins=\$(arm-none-eabi-gcc -print-libgcc-file-name)
 fi
 case " \$* " in
   *" -c "*|*" -E "*|*" -S "*) runtime="" ;;
@@ -198,7 +230,7 @@ CC="$build/astia-cc" PKG_CONFIG=false \
     NCURSESW_CFLAGS="-I$sysroot/lib/include" \
     NCURSESW_LIBS="-L$sysroot/lib -lncursesw -ltinfo" \
     "$SOURCE/configure" \
-    --host="$target" --build=x86_64-pc-linux-gnu --prefix=/usr \
+    --host="$config_host" --build=x86_64-pc-linux-gnu --prefix=/usr \
     --disable-shared --enable-static --disable-nls --without-python \
     --disable-all-programs --enable-libuuid --enable-libfdisk \
     --enable-libsmartcols --enable-libblkid --enable-fdisks \
@@ -208,7 +240,7 @@ CC="$build/astia-cc" PKG_CONFIG=false \
 # The compat flags go to make, not configure: autoconf's "undeclared
 # builtins" probe misreads a freestanding CFLAGS as a broken compiler.
 make -j "$jobs" cfdisk hexdump column whereis flock setsid wipefs fallocate \
-    CFLAGS="-O2 -g -include sys/time.h -DASTIA_NO_IFCONF" >make.log 2>&1
+    CFLAGS="-O2 -g -include sys/time.h -DASTIA_NO_IFCONF -DO_DIRECT=0x4000" >make.log 2>&1
 
 mkdir -p "$STAGING/bin"
 for program in cfdisk hexdump column whereis flock setsid wipefs fallocate; do

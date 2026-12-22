@@ -28,9 +28,11 @@ static inline long astia_wcstol(const wchar_t *nptr, wchar_t **endptr, int base)
 /* POSIX time-zone globals: Astia libc omits them; astia_compat.c defines
  * UTC defaults. */
 #include <time.h>
+#ifndef ASTIA_HAS_TZ
 extern long timezone;
 extern int daylight;
 extern char *tzname[2];
+#endif
 
 
 /* C11 aligned_alloc(): Astia libc provides posix_memalign() instead. */

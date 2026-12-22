@@ -26,6 +26,12 @@ case "$arch" in
         # staticlib into the Astia image.
         cargo_target=aarch64-unknown-linux-gnu
         ;;
+    armv7)
+        target=${ASTIA_TARGET:-armv7-linux-gnueabihf}
+        arch_flags="-march=armv7-a -marm -mfloat-abi=soft -ftls-model=initial-exec -U__linux__ -U__linux"
+        builtins_glob=libclang_rt.builtins-arm.a
+        cargo_target=
+        ;;
     *) echo "git: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
@@ -35,6 +41,10 @@ resource_dir=$("$clang" --target="$target" -print-resource-dir)
 builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit)
 if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = armv7 ] &&
+    command -v arm-none-eabi-gcc >/dev/null 2>&1; then
+    builtins=$(arm-none-eabi-gcc -print-libgcc-file-name)
 fi
 if [ -z "$builtins" ]; then
     echo "git: clang compiler builtins not found" >&2
@@ -106,6 +116,7 @@ make -C "$source" -j "$jobs" $cargo_arg \
     NO_PYTHON=YesPlease \
     NO_TCLTK=YesPlease \
     NO_GETTEXT=YesPlease \
+    NO_RUST=YesPlease \
     NO_INSTALL_HARDLINKS=YesPlease \
     FSMONITOR_DAEMON_BACKEND= \
     FSMONITOR_OS_SETTINGS=
@@ -116,6 +127,7 @@ make -C "$source" install $cargo_arg \
     NO_PYTHON=YesPlease \
     NO_TCLTK=YesPlease \
     NO_GETTEXT=YesPlease \
+    NO_RUST=YesPlease \
     NO_INSTALL_HARDLINKS=YesPlease \
     FSMONITOR_DAEMON_BACKEND= \
     FSMONITOR_OS_SETTINGS=
@@ -152,11 +164,14 @@ for directory in "$build/out/bin" "$build/out/libexec/git-core"; do
     done
 done
 
-# Keep code rather than debug sections in what remains.
+# Keep code rather than debug sections in what remains.  The host binutils
+# strip does not know ARM, so the armv7 payload is stripped with llvm-strip.
+strip_tool=strip
+[ "$arch" = armv7 ] && strip_tool=llvm-strip
 find "$build/out/bin" "$build/out/libexec" -type f 2>/dev/null |
     while IFS= read -r file; do
         if readelf -h "$file" >/dev/null 2>&1; then
-            strip --strip-unneeded "$file" 2>/dev/null || true
+            "$strip_tool" --strip-unneeded "$file" 2>/dev/null || true
         fi
     done
 

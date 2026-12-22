@@ -9,4 +9,9 @@ if [ "${ASTIA_ARCH:-x86_64}" = i686 ]; then
         "$SOURCE/build.sh"
 fi
 
+if [ "${ASTIA_ARCH:-x86_64}" = armv7 ]; then
+    python3 "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/../common/armv7-upstream.py" \
+        "$SOURCE/build.sh"
+fi
+
 ASTIA_SYSROOT=$PREFIX ASTIA_CRT0=$PREFIX/lib/crt0.o sh "$SOURCE/build.sh"
