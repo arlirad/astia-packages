@@ -1,7 +1,7 @@
 name: wget
 summary: "wget: non-interactive network downloader"
 license: GPL-3.0-or-later
-architectures: [x86_64, aarch64, armv7, i686]
+architectures: [x86_64, aarch64, armv7, i686, riscv64]
 binary: bin/wget
 upstream:
   kind: listing
