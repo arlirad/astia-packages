@@ -1,7 +1,7 @@
 name: jq
 summary: "jq: command-line JSON processor"
 license: MIT
-architectures: [x86_64, aarch64, armv7, i686]
+architectures: [x86_64, aarch64, armv7, i686, riscv64]
 binary: bin/jq
 upstream:
   kind: github-releases
