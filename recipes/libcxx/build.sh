@@ -6,7 +6,9 @@
 # The subset is libc++'s core source list minus the pieces Astia does not
 # have yet:
 #   - threads, localization, filesystem, random device: disabled in the
-#     Astia __config_site (their sources are conditional upstream)
+#     Astia __config_site (their sources are conditional upstream).
+#     Localization also covers ios/iostream/regex/strstream, so <iostream>
+#     is unsupported in this package.
 #   - charconv: needs LLVM libc's floating-point support
 #   - new: astialibc owns the replaceable allocation functions
 #   - exception: astialibc owns std::terminate; exception_ptr waits for a

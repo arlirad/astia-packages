@@ -2,7 +2,7 @@ name: libcxx
 # 23.1.5 is the published headers-only package.  23.1.6 is the package
 # revision that adds the compiled library from the same LLVM release.
 version: "23.1.6"
-summary: LLVM C++ standard library for Astia (headers and static runtime subset)
+summary: LLVM C++ standard library for Astia (headers and static runtime subset, no iostream/localization)
 license: Apache-2.0 WITH LLVM-exception
 architectures: [x86_64, aarch64, armv7, i686]
 file: lib/libc++.a

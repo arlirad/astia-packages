@@ -1,3 +1,11 @@
+// Astia splits the replaceable global allocation functions:
+//   - astialibc (src/cxx/runtime.cpp) defines the basic throwing
+//     operator new/delete, including the array and sized forms;
+//   - this file adds the aligned and nothrow forms that libc++ headers
+//     reference.
+// Keep the sets disjoint: a future astialibc addition must not define the
+// aligned/nothrow forms again, or the archives will carry duplicates.
+
 #include <new>
 #include <stdlib.h>
 
