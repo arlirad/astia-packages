@@ -31,6 +31,14 @@ case "$arch" in
         arch_flags="-march=armv7-a -marm -mfloat-abi=soft -ftls-model=initial-exec"
         builtins_glob=libclang_rt.builtins-arm.a
         ;;
+    i686)
+        target=${ASTIA_TARGET:-i686-linux-gnu}
+        perl_target=i686-linux-gnu
+        arch_flags="-mstackrealign"
+        builtins_glob=libclang_rt.builtins-i386.a
+        # The i686 libc exports no math functions yet.
+        extra_math=$build/math32.o
+        ;;
     *) echo "perl: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
@@ -64,6 +72,10 @@ esac
 exec $clang --target=$target -Wno-unused-command-line-argument -D_POSIX_C_SOURCE=200809L -D_GNU_SOURCE -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags -nostdinc -isystem "$resource_dir/include" -isystem "$sysroot/lib/include" \$runtime -L"$sysroot/lib" "\$@"
 WRAP
 chmod +x "$build/astia-cc"
+
+if [ -n "${extra_math:-}" ]; then
+    "$build/astia-cc" -c "$root/../common/compat/math32.c" -o "$extra_math"
+fi
 
 cd "$source"
 CC="$build/astia-cc" HOSTCC=cc AR=ar RANLIB=ranlib STRIP=strip NM=nm \
@@ -108,12 +120,16 @@ CC="$build/astia-cc" HOSTCC=cc AR=ar RANLIB=ranlib STRIP=strip NM=nm \
 # The generated extension list is embedded in Makefile.config; keep it in
 # step with config.sh before the first build.
 python3 - "$source/Makefile.config" <<'PY'
-import pathlib, sys
+import os, pathlib, re, sys
 
 path = pathlib.Path(sys.argv[1])
 text = path.read_text()
 for token in (" ext/re", " cpan/Compress-Raw-Bzip2", " cpan/Compress-Raw-Zlib"):
     text = text.replace(token, "")
+if os.environ.get("ASTIA_ARCH") == "i686":
+    text = re.sub(r"^LIBS = (.*)$",
+                  lambda match: f"LIBS = {match.group(1)} {os.environ['WORK']}/build/math32.o",
+                  text, count=1, flags=re.M)
 path.write_text(text)
 PY
 

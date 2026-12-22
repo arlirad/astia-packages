@@ -1,0 +1,25 @@
+--- a/Python/pytime.c	2026-12-22 09:31:45.423335542 +0100
++++ b/Python/pytime.c	2026-12-22 09:31:45.487923355 +0100
+@@ -871,7 +871,21 @@
+     // On Windows, timeval.tv_sec type is long
+     res2 = _PyTime_AsCLong(tv_sec, &tv->tv_sec);
+ #else
+-    res2 = _PyTime_AsTime_t(tv_sec, &tv->tv_sec);
++    // timeval.tv_sec is not necessarily time_t (i686 keeps the kernel
++    // ABI's 32-bit long while time_t is 64-bit), so convert through a
++    // temporary and reject values the field cannot hold.
++    {
++        time_t sec;
++        res2 = _PyTime_AsTime_t(tv_sec, &sec);
++        if (res2 == 0) {
++            if (sec < LONG_MIN || sec > LONG_MAX) {
++                res2 = -1;
++            }
++            else {
++                tv->tv_sec = (long)sec;
++            }
++        }
++    }
+ #endif
+     if (res2 < 0) {
+         tv_usec = 0;

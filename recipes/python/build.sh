@@ -34,7 +34,17 @@ case "$arch" in
         arch_flags="-march=armv7-a -marm -mfloat-abi=soft -ftls-model=initial-exec -U__linux__ -U__linux -DASTIA_HAS_TZ"
         builtins_glob=libclang_rt.builtins-arm.a
         ;;
-    *) echo "python: only x86_64 is supported (got '$arch')" >&2; exit 1 ;;
+    i686)
+        # Like armv7: the clang target stays Linux for lld, while configure
+        # must take the portable paths - the Astia sysroot has no Linux
+        # kernel headers.
+        target=${ASTIA_TARGET:-i686-linux-gnu}
+        config_host=i686-unknown-elf
+        image_base=0x40000000
+        arch_flags="-mstackrealign -U__linux__ -U__linux"
+        builtins_glob=libclang_rt.builtins-i386.a
+        ;;
+    *) echo "python: only x86_64, armv7 and i686 are supported (got '$arch')" >&2; exit 1 ;;
 esac
 config_host=${config_host:-$target}
 image_base=${image_base:-0x40000000}
@@ -61,7 +71,11 @@ if [ -z "$builtins" ]; then
 fi
 
 # Astia is ELF, which CPython's configure does not know as a cross host.
-for patch_file in "$root"/patches/*.patch; do
+patch_files=$(ls "$root"/patches/*.patch 2>/dev/null || true)
+if [ "$arch" = i686 ]; then
+    patch_files="$patch_files $(ls "$root"/patches/i686/*.patch 2>/dev/null || true)"
+fi
+for patch_file in $patch_files; do
     echo "python: applying $(basename "$patch_file")"
     (cd "$source" && patch -p1 --batch <"$patch_file")
 done
@@ -89,6 +103,16 @@ done
     -include "$root/patches/astia_compat.h" \
     -c "$root/patches/astia_compat.c" -o "$build/astia_compat.o"
 
+extra_libs=
+if [ "$arch" = i686 ]; then
+    # The i686 libc exports no math functions yet.
+    "$clang" --target="$target" $clang_flags -O2 -fno-pic -fno-pie \
+        -c "$root/../common/compat/math32.c" -o "$build/math32.o"
+    "$clang" --target="$target" $clang_flags -O2 -fno-pic -fno-pie \
+        -c "$root/patches/math_i686.c" -o "$build/math_i686.o"
+    extra_libs="$build/math32.o $build/math_i686.o"
+fi
+
 cd "$build"
 CONFIG_SITE="$root/config.site" MODULE_BUILDTYPE=static \
 PKG_CONFIG_LIBDIR="$sysroot/lib/pkgconfig:$sysroot/share/pkgconfig" \
@@ -96,7 +120,7 @@ PKG_CONFIG_SYSROOT_DIR="$sysroot" \
 CC="$clang --target=$target $clang_flags" \
 CFLAGS="-O2 -fno-pic -fno-pie -include $root/patches/astia_compat.h" \
 LDFLAGS="-nostdlib -nostartfiles -nodefaultlibs -static -Wl,-no-pie -Wl,-e,_start -Wl,--image-base=$image_base $crt0" \
-LIBS="$build/astia_compat.o $sysroot/lib/libastia_libc.a $builtins" \
+LIBS="$build/astia_compat.o $extra_libs $sysroot/lib/libastia_libc.a $builtins" \
 "$source/configure" \
     --build=x86_64-pc-linux-gnu --host="$config_host" \
     --without-ensurepip --disable-test-modules \
