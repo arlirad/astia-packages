@@ -10,6 +10,8 @@ jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
 build=$WORK/build
 
 arch=${ASTIA_ARCH:-x86_64}
+platform=virt
+boot=virt
 generic=
 toolchain=
 ldflags=
@@ -25,10 +27,22 @@ elif [ "$arch" = armv7 ]; then
     if libgcc=$(arm-none-eabi-gcc -print-libgcc-file-name 2>/dev/null); then
         ldflags="-L$(dirname "$libgcc")"
     fi
+elif [ "$arch" = i686 ]; then
+    platform=pc
+    boot=pc
+    generic=-DASTIA_I686_GENERIC=ON
+    toolchain="-DCMAKE_TOOLCHAIN_FILE=$SOURCE/cmake/toolchain-i686-pc.cmake"
+    # The port links the host multilib's 32-bit libgcc for the 64-bit
+    # arithmetic helpers.  The toolchain normally adds that directory to the
+    # linker flags, but this build sets CMAKE_EXE_LINKER_FLAGS itself, which
+    # discards the toolchain's initial value - so hand it to the linker here.
+    if libgcc=$(gcc -m32 -print-libgcc-file-name 2>/dev/null); then
+        ldflags="-L$(dirname "$libgcc")"
+    fi
 fi
 
 cmake -S "$SOURCE" -B "$build" -G Ninja \
-    -DARCH="$arch" -DPLATFORM=virt -DBOOT=virt $generic $toolchain \
+    -DARCH="$arch" -DPLATFORM="$platform" -DBOOT="$boot" $generic $toolchain \
     -DASTIA_BUILD_TESTS=OFF \
     -DASTIA_BUILD_UKI=ON \
     -DCMAKE_BUILD_TYPE=Release \
@@ -38,10 +52,10 @@ cmake -S "$SOURCE" -B "$build" -G Ninja \
 
 # On AArch64 the bring-up self-test image fails to link: arch_aarch64 exports
 # ASTIA_AARCH64_GENERIC to everything that links it, but the bring-up image has
-# no scheduler.  On ARMv7 the bring-up image links -lgcc without a search path
-# for the bare-metal runtime directory.  Only the kernel image is packaged, so
-# build just that target on both.
-if [ "$arch" = aarch64 ] || [ "$arch" = armv7 ]; then
+# no scheduler.  On ARMv7 and i686 the bring-up image links -lgcc without a
+# search path for the bare-metal runtime directory.  Only the kernel image is
+# packaged, so build just that target on those architectures.
+if [ "$arch" = aarch64 ] || [ "$arch" = armv7 ] || [ "$arch" = i686 ]; then
     cmake --build "$build" --target astiakrn --parallel "$jobs"
 else
     cmake --build "$build" --parallel "$jobs"
