@@ -1,0 +1,18 @@
+name: hello
+version: "1.0.2"
+summary: "Hello world for Astia"
+license: MIT
+architectures: [x86_64, i686]
+binary: bin/hello
+upstream:
+  # The demo source lives in this repository under hello/.
+  kind: vendored
+  path: hello
+build_requires:
+  - libc >=0.1.35
+depends:
+  - libc >=0.1.35
+install:
+  - from: build/bin
+    to: bin
+    mode: "0755"
