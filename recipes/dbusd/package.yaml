@@ -1,7 +1,7 @@
 name: dbusd
 summary: "Astia D-Bus message bus"
 license: MIT
-architectures: [x86_64, aarch64, i686]
+architectures: [x86_64, aarch64, armv7, i686, sparc]
 binary: sbin/dbusd
 upstream:
   git: https://github.com/arlirad/dbusd.git
