@@ -27,6 +27,9 @@ elif [ "$arch" = armv7 ]; then
     if libgcc=$(arm-none-eabi-gcc -print-libgcc-file-name 2>/dev/null); then
         ldflags="-L$(dirname "$libgcc")"
     fi
+elif [ "$arch" = riscv64 ]; then
+    generic=-DASTIA_RISCV64_GENERIC=ON
+    toolchain="-DCMAKE_TOOLCHAIN_FILE=$SOURCE/cmake/toolchain-riscv64-virt.cmake"
 elif [ "$arch" = i686 ]; then
     platform=pc
     boot=pc
@@ -55,7 +58,8 @@ cmake -S "$SOURCE" -B "$build" -G Ninja \
 # no scheduler.  On ARMv7 and i686 the bring-up image links -lgcc without a
 # search path for the bare-metal runtime directory.  Only the kernel image is
 # packaged, so build just that target on those architectures.
-if [ "$arch" = aarch64 ] || [ "$arch" = armv7 ] || [ "$arch" = i686 ]; then
+if [ "$arch" = aarch64 ] || [ "$arch" = armv7 ] || [ "$arch" = i686 ] ||
+    [ "$arch" = riscv64 ]; then
     cmake --build "$build" --target astiakrn --parallel "$jobs"
 else
     cmake --build "$build" --parallel "$jobs"
