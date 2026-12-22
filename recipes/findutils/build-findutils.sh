@@ -41,6 +41,12 @@ case "$arch" in
         # include path, so force the declaration in.
         extra_prelude="-include $root/../common/compat/mbsstr.h"
         ;;
+    riscv64)
+        target=${ASTIA_TARGET:-riscv64-unknown-elf}
+        arch_flags="-march=rv64gc_zicsr_zifencei_zicntr -mabi=lp64d -mcmodel=medany -msmall-data-limit=0"
+        builtins_glob=libclang_rt.builtins-riscv64.a
+        link_flags="-fuse-ld=lld -Wl,--allow-shlib-undefined"
+        ;;
     *) echo "findutils: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
@@ -60,6 +66,10 @@ resource_dir=$("$clang" --target="$target" -print-resource-dir)
 builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit)
 if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = riscv64 ] &&
+    command -v riscv64-linux-gnu-gcc >/dev/null 2>&1; then
+    builtins=$(riscv64-linux-gnu-gcc -print-libgcc-file-name)
 fi
 if [ -z "$builtins" ] && [ "$arch" = armv7 ] &&
     command -v arm-none-eabi-gcc >/dev/null 2>&1; then
@@ -178,6 +188,13 @@ gl_cv_sys_struct_timeval_tv_sec=yes
 EOF
 fi
 
+# The prebuilt libc.so leaves the 128-bit long-double helpers to the
+# program; riscv64 links need them allowed unresolved.
+ld_extra=
+if [ "$arch" = riscv64 ]; then
+    ld_extra="-Wl,--allow-shlib-undefined"
+fi
+
 cd "$build"
 CONFIG_SITE="$build/config.site" \
     "$config_compat_dir/source/configure" \
@@ -189,7 +206,7 @@ CONFIG_SITE="$build/config.site" \
     --without-selinux \
     CC="$compiler_launcher" \
     CFLAGS='-O2' \
-    LDFLAGS="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib -L$config_compat_dir" \
+    LDFLAGS="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib -L$config_compat_dir $ld_extra" \
     LIBS="$build/shims.o $config_compat_dir/crt0.o $config_compat_dir/libclang_rt.builtins.a -Wl,--no-as-needed $sysroot/lib/libc.so ${extra_math:-} ${error_shim:-}"
 
 # "make all" also descends into gnulib-tests, which are not shipped.
