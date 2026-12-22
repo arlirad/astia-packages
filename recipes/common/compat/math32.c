@@ -154,11 +154,27 @@ double log(double x)
 
 double sqrt(double x)
 {
+#if defined(__i386__)
     double result;
 
     __asm__("fsqrt" : "=t"(result) : "0"(x));
 
     return result;
+#else
+    /* Portable Newton iteration for non-x86 32-bit targets. */
+    double result;
+    int i;
+
+    if (x <= 0.0)
+        return 0.0;
+
+    result = x > 1.0 ? x : 1.0;
+
+    for (i = 0; i < 32; i++)
+        result = 0.5 * (result + x / result);
+
+    return result;
+#endif
 }
 
 double pow(double x, double y)

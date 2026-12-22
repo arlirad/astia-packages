@@ -31,6 +31,16 @@ case "$arch" in
         # include path, so force the declaration in.
         extra_prelude="-include $root/../common/compat/mbsstr.h"
         ;;
+    armv7)
+        target=${ASTIA_TARGET:-armv7-linux-gnueabihf}
+        arch_flags="-march=armv7-a -marm -mfloat-abi=soft"
+        builtins_glob=libclang_rt.builtins-arm.a
+        # The armv7 libc exports no math functions yet.
+        extra_math=$build/math32.o
+        # gnulib compiles mbsstr() but its generated <string.h> is not on the
+        # include path, so force the declaration in.
+        extra_prelude="-include $root/../common/compat/mbsstr.h"
+        ;;
     *) echo "findutils: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
@@ -50,6 +60,10 @@ resource_dir=$("$clang" --target="$target" -print-resource-dir)
 builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit)
 if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = armv7 ] &&
+    command -v arm-none-eabi-gcc >/dev/null 2>&1; then
+    builtins=$(arm-none-eabi-gcc -print-libgcc-file-name)
 fi
 if [ -z "$builtins" ]; then
     echo "findutils: clang compiler builtins not found" >&2
@@ -101,7 +115,7 @@ fi
 
 # The i686 libc has no <error.h> or error()/error_at_line().
 error_shim=
-if [ "$arch" = i686 ]; then
+if [ "$arch" = i686 ] || [ "$arch" = armv7 ]; then
     error_shim=$build/error.o
     "$build/astia-cc" -c "$compat/error.c" -o "$error_shim"
 fi
@@ -151,8 +165,8 @@ ac_cv_header_utmpx_h=no
 ac_cv_prog_CC=${CC:-cc}
 EOF
 
-if [ "$arch" = i686 ]; then
-    # 32-bit i686: long, size_t, off_t and pointers are 4 bytes.  The libc's
+if [ "$arch" = i686 ] || [ "$arch" = armv7 ]; then
+    # 32-bit targets: long, size_t, off_t and pointers are 4 bytes.  The libc's
     # struct timeval.tv_sec is 32-bit long while time_t is 64-bit; accept the
     # ABI as it is instead of substituting an incompatible rpl_timeval.
     cat >>"$build/config.site" <<'EOF'
@@ -179,7 +193,7 @@ CONFIG_SITE="$build/config.site" \
     LIBS="$build/shims.o $config_compat_dir/crt0.o $config_compat_dir/libclang_rt.builtins.a -Wl,--no-as-needed $sysroot/lib/libc.so ${extra_math:-} ${error_shim:-}"
 
 # "make all" also descends into gnulib-tests, which are not shipped.
-if [ "$arch" = i686 ]; then
+if [ "$arch" = i686 ] || [ "$arch" = armv7 ]; then
     # The gnulib test programs are not part of the Astia package and some do
     # not compile against the Astia headers (e.g. pthread_rwlockattr_setkind_np).
     # Keep the real build order: gl generates the headers lib and find use.
