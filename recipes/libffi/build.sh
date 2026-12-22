@@ -73,6 +73,14 @@ case "$arch" in
         link_flags="-fuse-ld=$sparc_ld"
         bigendian=yes
         ;;
+    riscv64)
+        target=${ASTIA_TARGET:-riscv64-unknown-elf}
+        arch_flags="-march=rv64gc_zicsr_zifencei_zicntr -mabi=lp64d -mcmodel=medany -msmall-data-limit=0"
+        builtins_glob=libclang_rt.builtins-riscv64.a
+        link_flags="-fuse-ld=lld -Wl,--allow-shlib-undefined"
+        exe_link_flags="-Wl,--allow-shlib-undefined"
+        shared_link_flags=-Wl,--allow-shlib-undefined
+        ;;
     *)
         echo "libffi: ASTIA_ARCH '$arch' is not supported" >&2
         exit 1
@@ -91,6 +99,10 @@ fi
 source=$(CDPATH= cd -- "$source" && pwd)
 resource_dir=$("$clang" --target="$target" -print-resource-dir)
 builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit 2>/dev/null || true)
+if [ -z "$builtins" ] && [ "$arch" = riscv64 ] &&
+    command -v riscv64-linux-gnu-gcc >/dev/null 2>&1; then
+    builtins=$(riscv64-linux-gnu-gcc -print-libgcc-file-name)
+fi
 if [ -z "$builtins" ]; then
     # Clang only ships x86 builtins; borrow another compiler's runtime for
     # the targets that have one.

@@ -1,7 +1,7 @@
 name: libffi
 summary: "libffi: portable foreign function interface"
 license: MIT
-architectures: [x86_64, aarch64, armv7, i686, mips, sparc]
+architectures: [x86_64, aarch64, armv7, i686, mips, sparc, riscv64]
 library: lib/libffi.a
 file: lib/libffi.a
 upstream:
