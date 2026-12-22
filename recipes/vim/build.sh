@@ -44,6 +44,13 @@ case "$arch" in
         # The i686 libc exports no math functions yet.
         extra_math=$build/math32.o
         ;;
+    riscv64)
+        target=${ASTIA_TARGET:-riscv64-unknown-elf}
+        arch_flags="-march=rv64gc_zicsr_zifencei_zicntr -mabi=lp64d -mcmodel=medany -msmall-data-limit=0 -ftls-model=initial-exec -Wl,--allow-shlib-undefined"
+        builtins_glob=libclang_rt.builtins-riscv64.a
+        link_flags="-fuse-ld=lld -Wl,--allow-shlib-undefined"
+        strip_tool=riscv64-linux-gnu-strip
+        ;;
     *) echo "vim: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 
@@ -58,10 +65,41 @@ cp -a "$SOURCE"/. "$src"
 sed -i 's/^extern int[[:space:]]*setjmp(jmp_buf);$/\/\* setjmp is a macro on Astia. \*\//' \
     "$src/src/osdef1.h.in"
 
+# <sys/socket.h> pulls <astia/api/aio.h>, whose OP_NOP enumerator collides
+# with vim's OP_NOP macro; hide the macro around the include.
+python3 - "$src/src/channel.c" <<'PY'
+import sys
+
+path = sys.argv[1]
+text = open(path).read()
+old = "#else\n# include <netdb.h>"
+new = """#else
+# ifdef OP_NOP
+#  undef OP_NOP
+#  define VIM_RESTORE_OP_NOP
+# endif
+# include <netdb.h>"""
+assert old in text, old
+text = text.replace(old, new, 1)
+old = "# define fd_close(sd) close(sd)\n#endif"
+new = """# define fd_close(sd) close(sd)
+#endif
+#ifdef VIM_RESTORE_OP_NOP
+# undef VIM_RESTORE_OP_NOP
+# define OP_NOP 0
+#endif"""
+assert old in text, old
+open(path, "w").write(text.replace(old, new, 1))
+PY
+
 resource_dir=$("$clang" --target="$target" -print-resource-dir)
 builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit 2>/dev/null || true)
 if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = riscv64 ] &&
+    command -v riscv64-linux-gnu-gcc >/dev/null 2>&1; then
+    builtins=$(riscv64-linux-gnu-gcc -print-libgcc-file-name)
 fi
 if [ -z "$builtins" ] && [ "$arch" = armv7 ] &&
     command -v arm-none-eabi-gcc >/dev/null 2>&1; then
