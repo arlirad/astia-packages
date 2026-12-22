@@ -37,6 +37,16 @@ case "$arch" in
         # them is satisfied by the local headers and the ENOSYS stub.
         extra_include="-isystem $root/compat-i686"
         ;;
+    armv7)
+        target=${ASTIA_TARGET:-armv7-linux-gnueabihf}
+        arch_flags="-march=armv7-a -marm -mfloat-abi=soft"
+        builtins_glob=libclang_rt.builtins-arm.a
+        # The armv7 libc exports no math functions yet.
+        extra_runtime="$build/math32.o $build/syscall.o"
+        # The libc has no <syscall.h> or <linux/capability.h>; htop's use of
+        # them is satisfied by the local headers and the ENOSYS stub.
+        extra_include="-isystem $root/compat-i686"
+        ;;
     *) echo "htop: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
@@ -46,6 +56,10 @@ resource_dir=$("$clang" --target="$target" -print-resource-dir)
 builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit)
 if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = armv7 ] &&
+    command -v arm-none-eabi-gcc >/dev/null 2>&1; then
+    builtins=$(arm-none-eabi-gcc -print-libgcc-file-name)
 fi
 
 mkdir -p "$build"
@@ -68,7 +82,7 @@ SHIM
     "$build/astia-cc" -c "$build/floorf.c" -o "$build/floorf.o"
 fi
 
-if [ "$arch" = i686 ]; then
+if [ "$arch" = i686 ] || [ "$arch" = armv7 ]; then
     "$build/astia-cc" -c "$root/../common/compat/math32.c" -o "$build/math32.o"
     "$build/astia-cc" -c "$root/compat-i686/syscall.c" -o "$build/syscall.o"
     # ffsl() is not in the i686 libc; long is 32 bits there, so ffs() is the
