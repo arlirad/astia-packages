@@ -38,6 +38,12 @@ case "$arch" in
         arch_flags="-mstackrealign -ftls-model=initial-exec"
         builtins_glob=libclang_rt.builtins-i386.a
         ;;
+    riscv64)
+        target=${ASTIA_TARGET:-riscv64-unknown-elf}
+        arch_flags="-march=rv64gc_zicsr_zifencei_zicntr -mabi=lp64d -mcmodel=medany -msmall-data-limit=0 -ftls-model=initial-exec"
+        builtins_glob=libclang_rt.builtins-riscv64.a
+        link_flags="-fuse-ld=lld -Wl,--allow-shlib-undefined"
+        ;;
     *) echo "binutils: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 
@@ -52,6 +58,10 @@ resource_dir=$($clang --target="$target" -print-resource-dir)
 builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit)
 if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = riscv64 ] &&
+    command -v riscv64-linux-gnu-gcc >/dev/null 2>&1; then
+    builtins=$(riscv64-linux-gnu-gcc -print-libgcc-file-name)
 fi
 
 if [ -z "$builtins" ] && [ "$arch" = armv7 ] &&
@@ -93,7 +103,8 @@ base="$clang --target=$target -U__linux__ -ffreestanding -fno-builtin \\
 if [ "\$link" = 0 ]; then exec \$base "\$@"; fi
 if [ "\$reloc" = 1 ]; then exec \$base -nostdlib "\$@"; fi
 if [ "\$shared" = 1 ]; then
-    exec \$base -nostdlib -Wl,-Bdynamic -L"$ASTIA_SYSROOT/lib" "\$@" \\
+    exec \$base -nostdlib -Wl,-Bdynamic -Wl,--allow-shlib-undefined \\
+        -L"$ASTIA_SYSROOT/lib" "\$@" \\
         "$builtins" "$ASTIA_SYSROOT/lib/libc.so"
 fi
 # ld calls dlopen/dlsym/dlerror/dlclose only for -plugin; those symbols
@@ -105,7 +116,8 @@ for arg in "\$@"; do
         *ld-new*) unresolved="-Wl,--unresolved-symbols=ignore-all" ;;
     esac
 done
-exec \$base -nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start \\
+exec \$base -nostdlib -Wl,-Bdynamic -Wl,--allow-shlib-undefined \\
+    -Wl,-pie -Wl,-e,_start \\
     -Wl,--dynamic-linker=/lib/ld.astia.so \\
     -Wl,-rpath-link,"$ASTIA_SYSROOT/lib" -Wl,-z,noexecstack \\
     \$unresolved -L"$ASTIA_SYSROOT/lib" "\$@" \\
