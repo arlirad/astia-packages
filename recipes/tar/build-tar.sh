@@ -31,6 +31,12 @@ case "$arch" in
         builtins_glob=libclang_rt.builtins-i386.a
         link_flags=-fuse-ld=lld
         ;;
+    armv7)
+        target=${ASTIA_TARGET:-armv7-linux-gnueabihf}
+        arch_flags="-march=armv7-a -marm -mfloat-abi=soft"
+        builtins_glob=libclang_rt.builtins-arm.a
+        link_flags=-fuse-ld=lld
+        ;;
     *) echo "tar: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 
@@ -51,6 +57,10 @@ resource_dir=$("$clang" --target="$target" -print-resource-dir)
 builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit 2>/dev/null || true)
 if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = armv7 ] &&
+    command -v arm-none-eabi-gcc >/dev/null 2>&1; then
+    builtins=$(arm-none-eabi-gcc -print-libgcc-file-name)
 fi
 if [ -z "$builtins" ]; then
     echo "tar: clang compiler builtins not found" >&2
@@ -85,7 +95,8 @@ fi
 # renameatu.c includes <sys/syscall.h> whenever __linux__ is defined.  The
 # i686 libc does not ship that header, and without it SYS_renameat2 is simply
 # undefined, so the portable fallback is used.
-if [ "$arch" = i686 ] && [ ! -f "$sysroot/lib/include/sys/syscall.h" ]; then
+if { [ "$arch" = i686 ] || [ "$arch" = armv7 ]; } &&
+    [ ! -f "$sysroot/lib/include/sys/syscall.h" ]; then
     for file in "$source/gnu/renameatu.c" "$source/lib/renameatu.c"; do
         [ -f "$file" ] && sed -i '/# include <sys\/syscall.h>/d' "$file"
     done
@@ -140,10 +151,10 @@ ac_cv_func___fpending=yes
 gl_cv_func_strcasecmp_works=yes
 EOF
 
-if [ "$arch" = i686 ]; then
-    # 32-bit i686: long, size_t, off_t and pointers are 4 bytes.  The libc's
-    # struct timeval.tv_sec is 32-bit long while time_t is 64-bit; accept the
-    # ABI as it is instead of substituting an incompatible rpl_timeval.
+if [ "$arch" = i686 ] || [ "$arch" = armv7 ]; then
+    # 32-bit targets: long, size_t, off_t and pointers are 4 bytes.  The
+    # libc's struct timeval.tv_sec is time_t; accept the ABI as it is instead
+    # of substituting an incompatible rpl_timeval.
     cat >>"$build/config.site" <<'EOF'
 ac_cv_sizeof_long=4
 ac_cv_sizeof_size_t=4
