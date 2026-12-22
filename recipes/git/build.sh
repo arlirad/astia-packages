@@ -34,7 +34,9 @@ case "$arch" in
         ;;
     i686)
         target=${ASTIA_TARGET:-i686-linux-gnu}
-        arch_flags="-mstackrealign -fuse-ld=lld"
+        # Astia is not Linux; the -linux triple only selects the ABI.  Keep
+        # Linux-only code (sys/sendfile.h in the unit-test helpers) out.
+        arch_flags="-mstackrealign -fuse-ld=lld -U__linux__ -U__linux"
         builtins_glob=libclang_rt.builtins-i386.a
         # The Rust components need a 32-bit x86 target; the C side links the
         # staticlib into the Astia image.
