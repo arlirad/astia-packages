@@ -93,7 +93,7 @@ verbose_abort
 "
 
 flags="-D_LIBCPP_BUILDING_LIBRARY
--ffreestanding -fno-builtin -fno-pic -fno-pie -fno-stack-protector
+-ffreestanding -fno-builtin -fPIC -fno-stack-protector
 -fno-asynchronous-unwind-tables $arch_flags
 -std=c++23 -fno-exceptions -fno-rtti -fno-threadsafe-statics -O2
 -nostdinc -isystem $config

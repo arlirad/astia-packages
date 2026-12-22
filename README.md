@@ -104,6 +104,18 @@ repos:
 
 Then `pkg -s`, `pkg -i hello`, `pkg list`, `pkg remove hello`.
 
+## C++ standard library
+
+`libcxx` installs libc++ headers and a static runtime subset under
+`lib/include/c++/v1` and `lib/lib/libc++.a`.  The Astia configuration disables
+threads, localization (so `<iostream>` is unavailable), filesystem, random
+device and the timezone database, and narrows wide-character support to what
+astialibc implements.  The objects are built with `-fPIC`, so they link into
+both static and PIE executables.
+
+`libcxx 23.1.6` depends on `libc >=0.1.45`: publish that libc release for every
+architecture before publishing the libcxx package.
+
 ## Trust
 
 Packages are unsigned digests for now: HTTPS protects transport, not
