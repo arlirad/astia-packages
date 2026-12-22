@@ -33,6 +33,14 @@ case "$arch" in
         processor=aarch64
         base_flag=-Wl,--image-base=0x50000000
         ;;
+    armv7)
+        target=${ASTIA_TARGET:-armv7-linux-gnueabihf}
+        arch_flags="-march=armv7-a -marm -mfloat-abi=soft -ftls-model=initial-exec -U__linux__ -U__linux"
+        builtins_glob=libclang_rt.builtins-arm.a
+        link_flags=-fuse-ld=lld
+        processor=armv7
+        base_flag=-Wl,--image-base=0x00010000
+        ;;
     *) echo "cmake: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
@@ -47,14 +55,25 @@ builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit)
 if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
 fi
+if [ -z "$builtins" ] && [ "$arch" = armv7 ] &&
+    command -v arm-none-eabi-gcc >/dev/null 2>&1; then
+    builtins=$(arm-none-eabi-gcc -print-libgcc-file-name)
+fi
 [ -n "$builtins" ] || { echo "clang builtins archive missing" >&2; exit 1; }
 
 gcc_version=$(find "$sysroot/lib/include/c++" -mindepth 1 -maxdepth 1 -type d -print 2>/dev/null |
     sed 's|.*/||' | sort -V | tail -1)
 gcc_include=$sysroot/lib/include/c++/$gcc_version
 [ -d "$gcc_include" ] || { echo "libstdc++ headers missing under $sysroot" >&2; exit 1; }
-libstdcxx=$sysroot/lib/gcc/$target/$gcc_version/libstdc++.a
-libgcc=$sysroot/lib/gcc/$target/$gcc_version/libgcc.a
+# The gcc package names its target tree after the triple GCC was built for,
+# which on armv7 is not the clang triple used for the rest of the port.
+gcc_target=$target
+if [ "$arch" = armv7 ]; then
+    gcc_target=$(find "$sysroot/lib/gcc" -mindepth 1 -maxdepth 1 -type d -print 2>/dev/null |
+        sed 's|.*/||' | head -1)
+fi
+libstdcxx=$sysroot/lib/gcc/$gcc_target/$gcc_version/libstdc++.a
+libgcc=$sysroot/lib/gcc/$gcc_target/$gcc_version/libgcc.a
 crt0=$sysroot/lib/crt0.o
 libc=$sysroot/lib/libc.a
 for path in "$libstdcxx" "$libgcc" "$crt0" "$libc"; do
@@ -140,6 +159,20 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     text = text.replace(anchor, branch, 1)
 cmake_lists.write_text(text)
 
+# The bundled curl probes the socket call signatures against fixed lists of
+# candidate types.  Astia declares recv/send with an unsigned long length,
+# which is not in the list (size_t is unsigned int on 32-bit targets), so the
+# probe never finds a match and leaves the RECV_/SEND_TYPE macros undefined.
+other_tests = source / "Utilities/cmcurl/CMake/OtherTests.cmake"
+text = other_tests.read_text()
+for kind in ("recv", "send"):
+    old = f'foreach({kind}_arg3 "int" "size_t" "socklen_t" "unsigned int")'
+    new = (f'foreach({kind}_arg3 "int" "size_t" "socklen_t" '
+           f'"unsigned int" "unsigned long")')
+    if old in text:
+        text = text.replace(old, new, 1)
+other_tests.write_text(text)
+
 (cmlibuv / "src/unix/astia.c").write_text((recipe / "libuv/astia.c").read_text())
 print("cmake: libuv patched")
 PY
@@ -149,7 +182,7 @@ PY
 # ---------------------------------------------------------------------------
 common_includes="-isystem $compat/include -isystem $resource_dir/include"
 c_includes="-isystem $sysroot/lib/include"
-cxx_includes="-isystem $gcc_include -isystem $gcc_include/$target -isystem $sysroot/lib/include"
+cxx_includes="-isystem $gcc_include -isystem $gcc_include/$gcc_target -isystem $sysroot/lib/include"
 cxx_defines="-D_GLIBCXX11_USE_C99_MATH=1 -D_GLIBCXX98_USE_C99_MATH=1 -D_GLIBCXX_USE_C99_MATH_TR1=0"
 cxx_defines="$cxx_defines -D_GLIBCXX11_USE_C99_STDIO=1 -D_GLIBCXX98_USE_C99_STDIO=1"
 cxx_defines="$cxx_defines -D_GLIBCXX11_USE_C99_STDLIB=1 -D_GLIBCXX98_USE_C99_STDLIB=1"
