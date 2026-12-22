@@ -15,16 +15,33 @@ set -eu
 
 recipe_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 arch=${ASTIA_ARCH:-x86_64}
+target_configure_flags=
+target_code_flags=
 case "$arch" in
     x86_64)
         target=${ASTIA_TARGET:-x86_64-unknown-elf}
         target_tool_prefix=
         image_base=0x40000000
+        image_base_flag="-Wl,-Ttext-segment=$image_base"
         ;;
     aarch64)
         target=${ASTIA_TARGET:-aarch64-unknown-elf}
         target_tool_prefix=aarch64-linux-gnu-
         image_base=0x50000000
+        image_base_flag="-Wl,-Ttext-segment=$image_base"
+        ;;
+    armv7)
+        # Bare-metal ARM EABI: the Astia libc is the only C library.  The
+        # host-runnable ARM binutils (arm-none-eabi) assemble and link for
+        # the same armelf emulation the Astia binutils package uses;
+        # aapcs-linux keeps 32-bit enums, matching the libc build.
+        target=${ASTIA_TARGET:-armv7-unknown-eabi}
+        target_tool_prefix=arm-none-eabi-
+        image_base=0x00010000
+        image_base_flag="-Wl,--image-base=$image_base"
+        target_configure_flags="--with-arch=armv7-a --with-mode=arm --with-float=soft --with-abi=aapcs-linux"
+        # Astia has static TLS only: no dynamic TLS resolver in libc.
+        target_code_flags="-ftls-model=initial-exec"
         ;;
     *) echo "gcc: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
@@ -94,8 +111,8 @@ fi
 [ -f "$sysroot/lib/libg.a" ] || cp "$sysroot/lib/libm.a" "$sysroot/lib/libg.a"
 
 # ---------------------------------------------------------------------------
-# libstdc++ refuses an x86_64-unknown-elf target in its generated configure.
-# The generic ELF files are exactly what this target needs, so accept it.
+# libstdc++ refuses a bare-metal target in its generated configure.  The
+# generic ELF/EABI files are exactly what these targets need, so accept them.
 # ---------------------------------------------------------------------------
 python3 - "$SOURCE/libstdc++-v3/configure" <<'PY'
 import pathlib
@@ -103,14 +120,21 @@ import sys
 
 path = pathlib.Path(sys.argv[1])
 text = path.read_text()
-if "*-*-elf*)" not in text:
+extra = ""
+if "  *-*-elf*)\n" not in text:
+    extra += ("  *-*-elf*)\n"
+              "    # Bare-metal ELF uses the generic OS files.\n"
+              "    ;;\n")
+if "  *-*-eabi*)\n" not in text:
+    extra += ("  *-*-eabi*)\n"
+              "    # Bare-metal ARM EABI uses the generic OS files.\n"
+              "    ;;\n")
+if extra:
     anchor = "    ;;\n  *)\n    as_fn_error $? \"No support for this host/target combination.\" \"$LINENO\" 5\n"
-    insertion = ("    ;;\n  *-*-elf*)\n"
-                 "    # Bare-metal ELF uses the generic OS files.\n"
-                 "    ;;\n  *)\n"
-                 "    as_fn_error $? \"No support for this host/target combination.\" \"$LINENO\" 5\n")
     if anchor not in text:
         raise SystemExit("libstdc++ configure: target case anchor not found")
+    insertion = ("    ;;\n" + extra +
+                 "  *)\n    as_fn_error $? \"No support for this host/target combination.\" \"$LINENO\" 5\n")
     text = text.replace(anchor, insertion, 1)
 path.write_text(text)
 PY
@@ -166,6 +190,37 @@ PY
 fi
 
 # ---------------------------------------------------------------------------
+# The same for arm.h: -mcpu=native is advertised on any ARM host, but
+# driver-arm.cc reads /proc/cpuinfo and is only linked into Linux-hosted
+# compilers.  Astia has no /proc, so keep the spec to Linux hosts.
+# ---------------------------------------------------------------------------
+if [ "$arch" = armv7 ]; then
+python3 - "$SOURCE/gcc/config/arm/arm.h" <<'PY'
+import pathlib
+import sys
+
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+old = ("/* -mcpu=native handling only makes sense with compiler running on\n"
+       "   an ARM chip.  */\n"
+       "#if defined(__arm__)\n"
+       "extern const char *host_detect_local_cpu (int argc, const char **argv);\n"
+       "#define HAVE_LOCAL_CPU_DETECT\n")
+new = ("/* -mcpu=native handling only makes sense with compiler running on\n"
+       "   an ARM chip.  The driver behind it is Linux-only, so keep the\n"
+       "   spec to Linux hosts.  */\n"
+       "#if defined(__arm__) && defined(__linux__)\n"
+       "extern const char *host_detect_local_cpu (int argc, const char **argv);\n"
+       "#define HAVE_LOCAL_CPU_DETECT\n")
+if old not in text:
+    if "#if defined(__arm__) && defined(__linux__)" in text:
+        raise SystemExit(0)
+    raise SystemExit("arm.h: local_cpu_detect guard not found")
+path.write_text(text.replace(old, new, 1))
+PY
+fi
+
+# ---------------------------------------------------------------------------
 # libgcc treats a bare-metal ELF target as static-only.  Astia has a real
 # dynamic linker, so add the shared libgcc fragments: libgcc_s.so.1 with the
 # version script that exports _Unwind_*, shared by the C++ runtime and every
@@ -191,6 +246,20 @@ if arch == "aarch64":
            '\ttmake_file="${tmake_file} ${cpu_type}/t-aarch64"\n'
            '\ttmake_file="${tmake_file} ${cpu_type}/t-lse '
            't-slibgcc t-slibgcc-gld t-slibgcc-elf-ver"\n')
+elif arch == "armv7":
+    # The EABI target builds the ARM unwinder but no shared libgcc.  Add the
+    # ELF shared fragments *before* arm/t-bpabi: t-slibgcc-elf-ver assigns
+    # SHLIB_MAPFILES while t-bpabi appends the ARM unwinder symbols to it.
+    # Also build the PIC crt pieces the C++ runtime links with.
+    if "t-slibgcc-elf-ver arm/t-bpabi" not in text:
+        old = ('\t  tmake_file="${tmake_file} arm/t-bpabi arm/t-sync t-crtfm"\n'
+               '\t  extra_parts="crtbegin.o crtend.o crti.o crtn.o"\n')
+        new = ('\t  tmake_file="${tmake_file} t-slibgcc t-slibgcc-gld '
+               't-slibgcc-elf-ver arm/t-bpabi arm/t-sync t-crtfm t-crtstuff-pic"\n'
+               '\t  extra_parts="crtbegin.o crtend.o crti.o crtn.o crtbeginS.o crtendS.o"\n')
+        if old not in text:
+            raise SystemExit("libgcc config.host: armv7 eabi case not found")
+        path.write_text(text.replace(old, new, 1))
 else:
     old = ('x86_64-*-elf* | x86_64-*-rtems*)\n'
            '\ttmake_file="$tmake_file i386/t-crtstuff t-crtstuff-pic t-libgcc-pic"\n')
@@ -198,9 +267,9 @@ else:
            '\ttmake_file="$tmake_file i386/t-crtstuff t-crtstuff-pic t-libgcc-pic '
            't-slibgcc t-slibgcc-gld t-slibgcc-elf-ver"\n'
            '\textra_parts="crtbegin.o crtend.o crtbeginS.o crtendS.o"\n')
-if old not in text:
-    raise SystemExit(f"libgcc config.host: {arch} elf case not found")
-path.write_text(text.replace(old, new, 1))
+    if old not in text:
+        raise SystemExit(f"libgcc config.host: {arch} elf case not found")
+    path.write_text(text.replace(old, new, 1))
 PY
 
 # ---------------------------------------------------------------------------
@@ -221,7 +290,8 @@ log "configuring stage 1"
     --disable-bootstrap --disable-multilib --disable-libssp \
     --disable-libquadmath --disable-libatomic --disable-libgomp \
     --disable-libvtv --disable-libsanitizer --disable-libstdcxx-pch \
-    --without-zstd --disable-werror --enable-shared --disable-fixincludes
+    --without-zstd --disable-werror --enable-shared --disable-fixincludes \
+    $target_configure_flags
 fi
 
 log "building stage 1"
@@ -238,7 +308,8 @@ if ! grep -q '^build_libtool_libs=no' "$stage1_libtool"; then
     echo "gcc: could not force the static libstdc++ build" >&2
     exit 1
 fi
-make -j"$jobs" all-target-libstdc++-v3 CFLAGS_FOR_TARGET="-fPIC" CXXFLAGS_FOR_TARGET="-fPIC"
+make -j"$jobs" all-target-libstdc++-v3 CFLAGS_FOR_TARGET="-fPIC" \
+    CXXFLAGS_FOR_TARGET="-fPIC $target_code_flags"
 make install-gcc install-target-libgcc install-target-libstdc++-v3
 
 # With --enable-shared the unwinder lives in libgcc_eh.a and libgcc.a has no
@@ -417,11 +488,12 @@ CC_FOR_BUILD="$host_cc" CXX_FOR_BUILD="$host_cxx" \
     --disable-bootstrap --disable-multilib --disable-libssp \
     --disable-libquadmath --disable-libatomic --disable-libgomp \
     --disable-libvtv --disable-libsanitizer --disable-libstdcxx-pch \
-    --without-zstd --disable-werror --enable-shared --disable-fixincludes
+    --without-zstd --disable-werror --enable-shared --disable-fixincludes \
+    $target_configure_flags
 fi
 log "building stage 2 host tools"
 make -j"$jobs" all-gcc \
-    LDFLAGS="-static -Wl,-Bstatic -Wl,-Ttext-segment=$image_base -no-pie"
+    LDFLAGS="-static -Wl,-Bstatic $image_base_flag -no-pie"
 make install-gcc DESTDIR="$s2"
 
 # ---------------------------------------------------------------------------
@@ -530,7 +602,12 @@ elif [ -f "$s1/lib/gcc/$target/$gcc_version/crtbegin.o" ]; then
 fi
 
 # Astia defaults: position-independent executables with the Astia interpreter.
-cp "$recipe_dir/specs" "$gcc_version_dir/specs"
+if [ -n "$target_code_flags" ]; then
+    sed "s/^\(\*self_spec:.*\)$/\1 $target_code_flags/" \
+        "$recipe_dir/specs" > "$gcc_version_dir/specs"
+else
+    cp "$recipe_dir/specs" "$gcc_version_dir/specs"
+fi
 
 # LTO is outside the supported package surface, and the LTO binaries and the
 # duplicated driver names would push the payload over the repository's

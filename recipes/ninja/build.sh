@@ -29,6 +29,13 @@ case "$arch" in
         link_flags=-fuse-ld=lld
         base_flag=-Wl,--image-base=0x50000000
         ;;
+    armv7)
+        target=${ASTIA_TARGET:-armv7-linux-gnueabihf}
+        arch_flags="-march=armv7-a -marm -mfloat-abi=soft -ftls-model=initial-exec -U__linux__"
+        builtins_glob=libclang_rt.builtins-arm.a
+        link_flags=-fuse-ld=lld
+        base_flag=-Wl,--image-base=0x00010000
+        ;;
     *) echo "ninja: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 out=$WORK/out
@@ -43,13 +50,24 @@ builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit)
 if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
 fi
+if [ -z "$builtins" ] && [ "$arch" = armv7 ] &&
+    command -v arm-none-eabi-gcc >/dev/null 2>&1; then
+    builtins=$(arm-none-eabi-gcc -print-libgcc-file-name)
+fi
 [ -n "$builtins" ] || { echo "clang builtins archive missing" >&2; exit 1; }
 
 gcc_version=$(find "$sysroot/lib/include/c++" -mindepth 1 -maxdepth 1 -type d -print 2>/dev/null |
     sed 's|.*/||' | sort -V | tail -1)
 gcc_include=$sysroot/lib/include/c++/$gcc_version
-libstdcxx=$sysroot/lib/gcc/$target/$gcc_version/libstdc++.a
-libgcc=$sysroot/lib/gcc/$target/$gcc_version/libgcc.a
+# The gcc package names its target tree after the triple GCC was built for,
+# which on armv7 is not the clang triple used for the rest of the port.
+gcc_target=$target
+if [ "$arch" = armv7 ]; then
+    gcc_target=$(find "$sysroot/lib/gcc" -mindepth 1 -maxdepth 1 -type d -print 2>/dev/null |
+        sed 's|.*/||' | head -1)
+fi
+libstdcxx=$sysroot/lib/gcc/$gcc_target/$gcc_version/libstdc++.a
+libgcc=$sysroot/lib/gcc/$gcc_target/$gcc_version/libgcc.a
 crt0=$sysroot/lib/crt0.o
 libc=$sysroot/lib/libc.a
 for path in "$gcc_include" "$libstdcxx" "$libgcc" "$crt0" "$libc"; do
@@ -81,7 +99,7 @@ for argument in "\$@"; do
         *) args+=("\$argument") ;;
     esac
 done
-common=(--target=$target -D__astia__ -Drestrict=__restrict -fno-builtin -fno-pic -fno-pie -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags -nostdinc -nostdinc++ -isystem $compat/include -isystem $resource_dir/include -isystem $gcc_include -isystem $gcc_include/$target -isystem $sysroot/lib/include $extra -include $compat/clang-builtins.h)
+common=(--target=$target -D__astia__ -Drestrict=__restrict -fno-builtin -fno-pic -fno-pie -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags -nostdinc -nostdinc++ -isystem $compat/include -isystem $resource_dir/include -isystem $gcc_include -isystem $gcc_include/$gcc_target -isystem $sysroot/lib/include $extra -include $compat/clang-builtins.h)
 compile=0
 for argument in "\$@"; do
     case "\$argument" in
