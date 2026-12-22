@@ -32,6 +32,14 @@ case "$arch" in
         builtins_glob=libclang_rt.builtins-arm.a
         cargo_target=
         ;;
+    i686)
+        target=${ASTIA_TARGET:-i686-linux-gnu}
+        arch_flags="-mstackrealign -fuse-ld=lld"
+        builtins_glob=libclang_rt.builtins-i386.a
+        # The Rust components need a 32-bit x86 target; the C side links the
+        # staticlib into the Astia image.
+        cargo_target=i686-unknown-linux-gnu
+        ;;
     *) echo "git: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
