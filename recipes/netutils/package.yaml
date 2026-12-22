@@ -2,7 +2,7 @@ name: netutils
 summary: "netutils: Astia network utilities (ping, traceroute)"
 license: MIT
 static: true
-architectures: [x86_64, aarch64, armv7, i686]
+architectures: [x86_64, aarch64, armv7, i686, riscv64]
 binary: bin/ping
 upstream:
   git: https://github.com/arlirad/netutils.git
