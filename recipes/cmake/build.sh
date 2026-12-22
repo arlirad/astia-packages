@@ -41,6 +41,14 @@ case "$arch" in
         processor=armv7
         base_flag=-Wl,--image-base=0x00010000
         ;;
+    i686)
+        target=${ASTIA_TARGET:-i686-linux-gnu}
+        arch_flags="-mstackrealign -ftls-model=initial-exec -U__linux__ -U__linux"
+        builtins_glob=libclang_rt.builtins-i386.a
+        link_flags=-fuse-ld=lld
+        processor=i686
+        base_flag=-Wl,--image-base=0x08048000
+        ;;
     *) echo "cmake: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
@@ -66,12 +74,14 @@ gcc_version=$(find "$sysroot/lib/include/c++" -mindepth 1 -maxdepth 1 -type d -p
 gcc_include=$sysroot/lib/include/c++/$gcc_version
 [ -d "$gcc_include" ] || { echo "libstdc++ headers missing under $sysroot" >&2; exit 1; }
 # The gcc package names its target tree after the triple GCC was built for,
-# which on armv7 is not the clang triple used for the rest of the port.
+# which on armv7 and i686 is not the clang triple used for the rest of the port.
 gcc_target=$target
-if [ "$arch" = armv7 ]; then
-    gcc_target=$(find "$sysroot/lib/gcc" -mindepth 1 -maxdepth 1 -type d -print 2>/dev/null |
-        sed 's|.*/||' | head -1)
-fi
+case "$arch" in
+    armv7|i686)
+        gcc_target=$(find "$sysroot/lib/gcc" -mindepth 1 -maxdepth 1 -type d -print 2>/dev/null |
+            sed 's|.*/||' | head -1)
+        ;;
+esac
 libstdcxx=$sysroot/lib/gcc/$gcc_target/$gcc_version/libstdc++.a
 libgcc=$sysroot/lib/gcc/$gcc_target/$gcc_version/libgcc.a
 crt0=$sysroot/lib/crt0.o
