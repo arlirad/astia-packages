@@ -45,6 +45,11 @@ match = re.search(
 if match and 'arch" = riscv64' not in text:
     text = text[:match.end()] + fallback + text[match.end():]
 
+# The prebuilt libc.so leaves the 128-bit long-double helpers to the
+# program; every dynamic link needs them allowed unresolved.
+text = text.replace('-Wl,-Bdynamic',
+                    '-Wl,-Bdynamic -Wl,--allow-shlib-undefined')
+
 if not inserted:
     # No case statement to extend: retarget the single-architecture script.
     text = text.replace('target=${ASTIA_TARGET:-x86_64-unknown-elf}',
