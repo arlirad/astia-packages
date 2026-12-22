@@ -33,6 +33,12 @@ case "$arch" in
         arch_flags="-march=armv7-a -marm -mfloat-abi=soft -U__linux__ -U__linux"
         builtins_glob=libclang_rt.builtins-arm.a
         ;;
+    riscv64)
+        target=${ASTIA_TARGET:-riscv64-unknown-elf}
+        arch_flags="-march=rv64gc_zicsr_zifencei_zicntr -mabi=lp64d -mcmodel=medany -msmall-data-limit=0"
+        builtins_glob=libclang_rt.builtins-riscv64.a
+        link_flags="-fuse-ld=lld -Wl,--allow-shlib-undefined"
+        ;;
     *) echo "bash: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 
@@ -42,6 +48,10 @@ resource_dir=$("$clang" --target="$target" -print-resource-dir)
 builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit)
 if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = riscv64 ] &&
+    command -v riscv64-linux-gnu-gcc >/dev/null 2>&1; then
+    builtins=$(riscv64-linux-gnu-gcc -print-libgcc-file-name)
 fi
 if [ -z "$builtins" ] && [ "$arch" = armv7 ] &&
     command -v arm-none-eabi-gcc >/dev/null 2>&1; then
@@ -86,6 +96,11 @@ bash_cv_sys_named_pipes=present
 bash_cv_unusable_rtsigs=no
 bash_cv_func_sigsetjmp=present
 bash_cv_printf_a_format=yes
+# <sys/mman.h>'s PROT_*/MAP_* macros collide with the enums in
+# <astia/api/syscalls.h>; bash only needs mman for anonymous temp files.
+ac_cv_func_memfd_create=no
+ac_cv_func_shm_open=no
+ac_cv_func_shm_mkstemp=no
 SITE
 
 if [ "$arch" = i686 ] || [ "$arch" = armv7 ]; then
@@ -95,13 +110,20 @@ if [ "$arch" = i686 ] || [ "$arch" = armv7 ]; then
         "$source/lib/sh/getcwd.c"
 fi
 
+# The prebuilt libc.so leaves the 128-bit long-double helpers to the
+# program; riscv64 links need them allowed unresolved.
+ld_extra=
+if [ "$arch" = riscv64 ]; then
+    ld_extra="-Wl,--allow-shlib-undefined"
+fi
+
 cd "$build"
 CONFIG_SITE="$build/config.site" \
 CC="$build/astia-cc" \
 CC_FOR_BUILD="${CC_FOR_BUILD:-cc}" \
 CFLAGS_FOR_BUILD="-O1 -std=gnu17" \
 CFLAGS="-O2 -std=gnu17" \
-LDFLAGS="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib" \
+LDFLAGS="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib $ld_extra" \
 LIBS="$sysroot/lib/crt0.o $sysroot/lib/libc.so $builtins -lreadline -lncurses" \
     "$source/configure" \
         --host="$target" \
