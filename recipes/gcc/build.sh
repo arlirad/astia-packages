@@ -43,6 +43,19 @@ case "$arch" in
         # Astia has static TLS only: no dynamic TLS resolver in libc.
         target_code_flags="-ftls-model=initial-exec"
         ;;
+    i686)
+        # 32-bit x86 ELF: the host x86 binutils assemble and link the same
+        # i386 ELF machine as the Astia binutils package.  The bare i386 ELF
+        # target has no assembler or linker spec of its own, so the source
+        # patch below selects gas's 32-bit mode and the wrapper selects ld's
+        # elf_i386 emulation.
+        target=${ASTIA_TARGET:-i686-unknown-elf}
+        target_tool_prefix=
+        image_base=0x08048000
+        image_base_flag="-Wl,-Ttext-segment=$image_base"
+        # Astia has static TLS only: no dynamic TLS resolver in libc.
+        target_code_flags="-ftls-model=initial-exec"
+        ;;
     *) echo "gcc: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 # The compiler version used for the installed paths; the package version
@@ -58,6 +71,18 @@ ld_tool=$(command -v "${target_tool_prefix}ld")
 ar_tool=$(command -v "${target_tool_prefix}ar")
 ranlib_tool=$(command -v "${target_tool_prefix}ranlib")
 
+# The host ld is multi-target but defaults to the elf_x86_64 emulation.  The
+# bare i386 ELF target defines no LINK_SPEC, and i386elf.h is shared with
+# x86_64-elf (which relies on that default), so the 32-bit emulation comes
+# from a wrapper in the i686 build instead of a target header.
+if [ "$arch" = i686 ]; then
+    mkdir -p "$WORK/build-tools"
+    ld_emulation=$WORK/build-tools/ld-i686
+    printf '#!/bin/sh\nexec "%s" -m elf_i386 "$@"\n' "$ld_tool" > "$ld_emulation"
+    chmod +x "$ld_emulation"
+    ld_tool=$ld_emulation
+fi
+
 # Build-time target tools: on x86_64 the target is the same ELF machine as the
 # build host, so the host binutils serve directly; on AArch64 the host
 # aarch64-linux-gnu tools do.  GCC's target libraries invoke the tools by
@@ -70,6 +95,9 @@ ln -sf "$ar_tool" "$build_tools/ar"
 ln -sf "$ranlib_tool" "$build_tools/ranlib"
 for tool in as ld ar ranlib nm strip objcopy objdump readelf; do
     tool_path=$(command -v "${target_tool_prefix}$tool" || true)
+    if [ "$tool" = ld ]; then
+        tool_path=$ld_tool
+    fi
     if [ -n "$tool_path" ]; then
         ln -sf "$tool_path" "$WORK/target-bin/$target-$tool"
     fi
@@ -221,6 +249,39 @@ PY
 fi
 
 # ---------------------------------------------------------------------------
+# The bare i386 ELF target has no assembler spec, so on an x86-64 build host
+# gas defaults to 64-bit mode, where even the i686 function prologue
+# (pushl %ebp) does not assemble.  It also inherits GCC's LP64 defaults for
+# size_t and ptrdiff_t, while the Astia libc (clang i686-linux-gnu) uses the
+# i686 SysV ABI: size_t is unsigned int and ptrdiff_t is int.  The mismatch
+# gives the C++ runtime operator new(unsigned long), which no i686 caller
+# uses.  ASM_SPEC, SIZE_TYPE and PTRDIFF_TYPE are redefined by x86-64.h, so
+# this stays harmless for the x86_64-elf target that shares the header;
+# LINK_SPEC is not (the ld wrapper above covers the i686 link emulation).
+# ---------------------------------------------------------------------------
+if [ "$arch" = i686 ]; then
+python3 - "$SOURCE/gcc/config/i386/i386elf.h" <<'PY'
+import pathlib
+import sys
+
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+marker = '#define ENDFILE_SPEC "crtend.o%s"\n'
+addition = ('#define ASM_SPEC "--32"\n'
+            '\n'
+            '/* The i686 SysV ABI, matching the Astia libc.  */\n'
+            '#define SIZE_TYPE "unsigned int"\n'
+            '#define PTRDIFF_TYPE "int"\n'
+            '\n' + marker)
+if '#define ASM_SPEC "--32"' not in text:
+    if marker not in text:
+        raise SystemExit("i386elf.h: ENDFILE_SPEC marker not found")
+    text = text.replace(marker, addition, 1)
+    path.write_text(text)
+PY
+fi
+
+# ---------------------------------------------------------------------------
 # libgcc treats a bare-metal ELF target as static-only.  Astia has a real
 # dynamic linker, so add the shared libgcc fragments: libgcc_s.so.1 with the
 # version script that exports _Unwind_*, shared by the C++ runtime and every
@@ -260,6 +321,18 @@ elif arch == "armv7":
         if old not in text:
             raise SystemExit("libgcc config.host: armv7 eabi case not found")
         path.write_text(text.replace(old, new, 1))
+elif arch == "i686":
+    # The i386 ELF target builds libgcc but no shared libgcc.  Add the ELF
+    # shared fragments and the PIC crt pieces the C++ runtime links with.
+    old = ('i[34567]86-*-elf*)\n'
+           '\ttmake_file="$tmake_file i386/t-crtstuff t-crtstuff-pic t-libgcc-pic"\n')
+    new = ('i[34567]86-*-elf*)\n'
+           '\ttmake_file="$tmake_file i386/t-crtstuff t-crtstuff-pic t-libgcc-pic '
+           't-slibgcc t-slibgcc-gld t-slibgcc-elf-ver"\n'
+           '\textra_parts="crtbegin.o crtend.o crtbeginS.o crtendS.o"\n')
+    if old not in text:
+        raise SystemExit("libgcc config.host: i686 elf case not found")
+    path.write_text(text.replace(old, new, 1))
 else:
     old = ('x86_64-*-elf* | x86_64-*-rtems*)\n'
            '\ttmake_file="$tmake_file i386/t-crtstuff t-crtstuff-pic t-libgcc-pic"\n')
