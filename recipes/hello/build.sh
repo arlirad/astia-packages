@@ -22,6 +22,12 @@ case "$arch" in
         builtins_glob=libclang_rt.builtins-i386.a
         link_flags=-fuse-ld=lld
         ;;
+    riscv64)
+        target=${ASTIA_TARGET:-riscv64-unknown-elf}
+        arch_flags="-march=rv64gc_zicsr_zifencei_zicntr -mabi=lp64d -mcmodel=medany -msmall-data-limit=0"
+        builtins_glob=libclang_rt.builtins-riscv64.a
+        link_flags=-fuse-ld=lld
+        ;;
     *) echo "hello: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 
@@ -32,6 +38,9 @@ esac
 
 resource_dir=$("$clang" --target="$target" -print-resource-dir)
 builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit)
+if [ -z "$builtins" ] && [ "$arch" = riscv64 ]; then
+    builtins=$(riscv64-linux-gnu-gcc -print-libgcc-file-name)
+fi
 [ -n "$builtins" ] || {
     echo "hello: clang compiler builtins not found" >&2
     exit 1

@@ -48,6 +48,18 @@ case "$arch" in
         # libm alias); link the small compat archive built below.
         extra_lib=$build/stubs/libm32.a
         ;;
+    riscv64)
+        target=${ASTIA_TARGET:-riscv64-unknown-elf}
+        arch_flags="-march=rv64gc_zicsr_zifencei_zicntr -mabi=lp64d -mcmodel=medany -msmall-data-limit=0 -DHAVE_MREMAP=0 -ftls-model=initial-exec"
+        builtins_name=libgcc.a
+        # The prebuilt libc.so leaves the 128-bit long-double helpers to the
+        # program; allow them unresolved instead of failing every link.
+        link_flags="-fuse-ld=lld -Wl,--allow-shlib-undefined"
+        # Astia's mman.h does not declare mremap; the TLS slot needs
+        # initial-exec because libc has no __tls_get_addr.
+        ac_cv_func_mremap=no
+        export ac_cv_func_mremap
+        ;;
     *) echo "sqlite: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
@@ -60,6 +72,9 @@ if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
 fi
 if [ -z "$builtins" ] && [ "$arch" = armv7 ] && command -v arm-none-eabi-gcc >/dev/null 2>&1; then
     builtins=$(arm-none-eabi-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = riscv64 ]; then
+    builtins=$(riscv64-linux-gnu-gcc -print-libgcc-file-name)
 fi
 
 mkdir -p "$build" "$build/stubs"

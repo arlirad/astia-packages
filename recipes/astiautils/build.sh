@@ -37,6 +37,12 @@ case "$arch" in
         # clang defaults to PIE and lld refuses -shared together with -pie.
         patch_ld="-fuse-ld=lld -no-pie"
         ;;
+    riscv64)
+        patch_target=riscv64-unknown-elf
+        patch_flags="-march=rv64gc_zicsr_zifencei_zicntr -mabi=lp64d -mcmodel=medany -msmall-data-limit=0"
+        # clang defaults to PIE and lld refuses -shared together with -pie.
+        patch_ld="-fuse-ld=lld -no-pie"
+        ;;
     *)
         patch_target=
         ;;

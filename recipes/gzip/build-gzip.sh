@@ -35,6 +35,12 @@ case "$arch" in
         builtins_glob=libclang_rt.builtins-arm.a
         link_flags=-fuse-ld=lld
         ;;
+    riscv64)
+        target=${ASTIA_TARGET:-riscv64-unknown-elf}
+        arch_flags="-march=rv64gc_zicsr_zifencei_zicntr -mabi=lp64d -mcmodel=medany -msmall-data-limit=0"
+        builtins_glob=libclang_rt.builtins-riscv64.a
+        link_flags="-fuse-ld=lld -Wl,--allow-shlib-undefined"
+        ;;
     *) echo "gzip: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 
@@ -59,6 +65,9 @@ fi
 if [ -z "$builtins" ] && [ "$arch" = armv7 ] &&
     command -v arm-none-eabi-gcc >/dev/null 2>&1; then
     builtins=$(arm-none-eabi-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = riscv64 ]; then
+    builtins=$(riscv64-linux-gnu-gcc -print-libgcc-file-name)
 fi
 if [ -z "$builtins" ]; then
     echo "gzip: clang compiler builtins not found" >&2

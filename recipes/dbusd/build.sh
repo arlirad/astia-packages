@@ -32,6 +32,13 @@ case "$arch" in
         patch_ld=-fuse-ld=lld
         patch_builtins_cc=arm-none-eabi-gcc
         ;;
+    riscv64)
+        patch_target=riscv64-unknown-elf
+        patch_flags="-march=rv64gc_zicsr_zifencei_zicntr -mabi=lp64d -mcmodel=medany -msmall-data-limit=0"
+        patch_builtins_glob=libclang_rt.builtins-riscv64.a
+        patch_ld="-fuse-ld=lld -Wl,--allow-shlib-undefined"
+        patch_builtins_cc=riscv64-linux-gnu-gcc
+        ;;
     *)
         patch_target=
         ;;

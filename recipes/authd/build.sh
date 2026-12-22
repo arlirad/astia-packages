@@ -58,5 +58,57 @@ patch("-Wl,-shared", "-shared")
 PY
 fi
 
+
+# The upstream build.sh only knows the two 64-bit ports; add the riscv64
+# case (lp64d, lld) and the riscv64-linux-gnu libgcc fallback.  The prebuilt
+# libc.so leaves the 128-bit long-double helpers to the program, so allow
+# them unresolved on the executable link.
+if [ "${ASTIA_ARCH:-x86_64}" = riscv64 ]; then
+    python3 - "$SOURCE" <<'PATCH'
+import sys
+
+root = sys.argv[1]
+
+
+def patch(path, old, new):
+    full = root + "/" + path
+    text = open(full).read()
+    assert old in text, (path, old[:60])
+    open(full, "w").write(text.replace(old, new, 1))
+
+
+patch("build.sh",
+      """    *)
+        echo "authd: unknown ASTIA_ARCH '$arch'" >&2
+        exit 1
+        ;;
+esac""",
+      """    riscv64)
+        target=${ASTIA_TARGET:-riscv64-unknown-elf}
+        arch_flags="-march=rv64gc_zicsr_zifencei_zicntr -mabi=lp64d -mcmodel=medany -msmall-data-limit=0"
+        builtins_glob=libclang_rt.builtins-riscv64.a
+        ;;
+    *)
+        echo "authd: unknown ASTIA_ARCH '$arch'" >&2
+        exit 1
+        ;;
+esac""")
+
+patch("build.sh",
+      """if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
+    builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi""",
+      """if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
+    builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = riscv64 ]; then
+    builtins=$(riscv64-linux-gnu-gcc -print-libgcc-file-name)
+fi""")
+
+patch("build.sh", '-Wl,-rpath-link,"$sysroot/lib" \\',
+      '-Wl,-rpath-link,"$sysroot/lib" -Wl,--allow-shlib-undefined \\')
+PATCH
+fi
+
 ASTIA_ARCH=${ASTIA_ARCH:-x86_64} ASTIA_SYSROOT=$PREFIX \
     ASTIA_CRT0=$PREFIX/lib/crt0.o sh "$SOURCE/build.sh"

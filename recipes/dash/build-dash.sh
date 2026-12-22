@@ -54,7 +54,10 @@ case "$arch" in
         target=${ASTIA_TARGET:-riscv64-unknown-elf}
         arch_flags="-march=rv64gc_zicsr_zifencei_zicntr -mabi=lp64d -mcmodel=medany -msmall-data-limit=0"
         builtins_name=libclang_rt.builtins-riscv64.a
-        link_flags=-fuse-ld=lld
+        # The prebuilt libc.so leaves the 128-bit long-double helpers to the
+        # program; allow them unresolved in the link (they are never called
+        # by dash) instead of failing every configure probe.
+        link_flags="-fuse-ld=lld -Wl,--allow-shlib-undefined"
         ;;
     sparc64)
         target=${ASTIA_TARGET:-sparc64-linux-gnu}
