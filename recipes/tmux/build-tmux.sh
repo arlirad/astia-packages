@@ -34,6 +34,12 @@ case "$arch" in
         # The i686 libc exports no math functions yet.
         extra_math=$build/math32.o
         ;;
+    riscv64)
+        target=${ASTIA_TARGET:-riscv64-unknown-elf}
+        arch_flags="-march=rv64gc_zicsr_zifencei_zicntr -mabi=lp64d -mcmodel=medany -msmall-data-limit=0 -Wl,--allow-shlib-undefined"
+        builtins_glob=libclang_rt.builtins-riscv64.a
+        link_flags="-fuse-ld=lld -Wl,--allow-shlib-undefined"
+        ;;
     *) echo "tmux: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
@@ -49,6 +55,10 @@ resource_dir=$("$clang" --target="$target" -print-resource-dir)
 builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit)
 if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = riscv64 ] &&
+    command -v riscv64-linux-gnu-gcc >/dev/null 2>&1; then
+    builtins=$(riscv64-linux-gnu-gcc -print-libgcc-file-name)
 fi
 if [ -z "$builtins" ] && [ "$arch" = armv7 ] &&
     command -v arm-none-eabi-gcc >/dev/null 2>&1; then
@@ -135,6 +145,11 @@ CONFIG_SITE="$build/config.site" \
     LIBEVENT_CORE_LIBS="-L$sysroot/lib -levent_core" \
     LIBTINFO_CFLAGS="-I$sysroot/lib/include" \
     LIBTINFO_LIBS="-L$sysroot/lib -ltinfo"
+
+if [ "$arch" = riscv64 ]; then
+    # Astia's headers require C11; the release pins -std=gnu99.
+    sed -i 's/-std=gnu99/-std=gnu11/g' "$build/Makefile"
+fi
 
 make -C "$build" -j "$jobs"
 
