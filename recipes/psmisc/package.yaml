@@ -1,7 +1,7 @@
 name: psmisc
 summary: "psmisc: process utilities (killall)"
 license: GPL-2.0-or-later
-architectures: [x86_64, aarch64]
+architectures: [aarch64]
 version: "23.7.1"
 binary: bin/killall
 upstream:
