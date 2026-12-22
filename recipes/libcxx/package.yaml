@@ -1,12 +1,16 @@
 name: libcxx
-version: "23.1.5"
-summary: LLVM C++ standard library headers for Astia (freestanding subset)
+# 23.1.5 is the published headers-only package.  23.1.6 is the package
+# revision that adds the compiled library from the same LLVM release.
+version: "23.1.6"
+summary: LLVM C++ standard library for Astia (headers and static runtime subset, no iostream/localization)
 license: Apache-2.0 WITH LLVM-exception
 architectures: [x86_64, aarch64, armv7, i686]
-file: lib/include/c++/v1/__config
+file: lib/libc++.a
 upstream:
-  asset: 'https://github.com/llvm/llvm-project/releases/download/llvmorg-{version}/llvm-project-{version}.src.tar.xz'
+  asset: 'https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.5/llvm-project-23.1.5.src.tar.xz'
 build_requires:
   - libc >=0.1.44
 depends:
-  - libc >=0.1.44
+  # The C++ runtime shim (operator new, guards) is in libc main; the next
+  # release is the first installable one.
+  - libc >=0.1.45

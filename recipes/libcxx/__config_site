@@ -21,6 +21,8 @@
 #define _LIBCPP_ABI_FORCE_ITANIUM 0
 #define _LIBCPP_ABI_FORCE_MICROSOFT 0
 #define _LIBCPP_HAS_THREADS 0
+// libc++ rejects a monotonic clock without a thread API.  Revisit when a
+// poll timer gives userspace a reliable CLOCK_MONOTONIC.
 #define _LIBCPP_HAS_MONOTONIC_CLOCK 0
 #define _LIBCPP_HAS_MUSL_LIBC 0
 #define _LIBCPP_HAS_THREAD_API_PTHREAD 0
@@ -32,13 +34,17 @@
 #define _LIBCPP_HAS_RANDOM_DEVICE 0
 #define _LIBCPP_HAS_LOCALIZATION 0
 #define _LIBCPP_HAS_UNICODE 1
-#define _LIBCPP_HAS_WIDE_CHARACTERS 1
+// astialibc has basic wchar support but not the full wcstol/wcstod family
+// that libc++'s <string> instantiates.  Turn this back on when they exist.
+#define _LIBCPP_HAS_WIDE_CHARACTERS 0
 #define _LIBCPP_HAS_TIME_ZONE_DATABASE 0
 #define _LIBCPP_INSTRUMENTED_WITH_ASAN 0
 
 // Hardening.
 #define _LIBCPP_HARDENING_MODE_DEFAULT 2
 #define _LIBCPP_ASSERTION_SEMANTIC_DEFAULT 2
+
+#define _LIBCPP_PSTL_BACKEND_SERIAL 1
 
 // C libraries.
 #define _LIBCPP_LIBC_PICOLIBC 0
