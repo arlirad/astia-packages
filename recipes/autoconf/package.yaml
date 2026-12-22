@@ -1,7 +1,7 @@
 name: autoconf
 summary: "autoconf: generate configure scripts"
 license: GPL-3.0-or-later
-architectures: [x86_64, aarch64, armv7]
+architectures: [x86_64, aarch64, armv7, riscv64]
 binary: bin/autoconf
 script: true
 upstream:
