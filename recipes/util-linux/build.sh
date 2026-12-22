@@ -40,6 +40,16 @@ case "$arch" in
         builtins_name=libclang_rt.builtins-arm.a
         link_flags=-fuse-ld=lld
         ;;
+    i686)
+        target=${ASTIA_TARGET:-i686-linux-gnu}
+        # Like armv7: the clang triple stays Linux for lld, but configure
+        # must take the portable (non-Linux) paths - the Astia sysroot has
+        # no Linux kernel headers.
+        config_host=i686-unknown-elf
+        arch_flags="-mstackrealign -U__linux__ -U__linux"
+        builtins_name=libclang_rt.builtins-i386.a
+        link_flags=-fuse-ld=lld
+        ;;
     *)
         echo "util-linux: unknown ASTIA_ARCH '$arch'" >&2
         exit 1
@@ -49,7 +59,15 @@ config_host=${config_host:-$target}
 crt0=${ASTIA_CRT0:-$sysroot/lib/crt0.o}
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
 
-mkdir -p "$build"
+mkdir -p "$build/compat/linux"
+# util-linux includes <linux/version.h> when it thinks the kernel headers are
+# there; the Astia sysroot carries none, so give it a minimal stub.
+cat >"$build/compat/linux/version.h" <<'EOF'
+#ifndef ASTIA_COMPAT_LINUX_VERSION_H
+#define ASTIA_COMPAT_LINUX_VERSION_H
+#define LINUX_VERSION_CODE 0
+#endif
+EOF
 
 python3 - "$SOURCE" <<'PY'
 import sys
@@ -200,6 +218,25 @@ patch("configure",
     : ;; #(""")
 PY
 
+if [ "$arch" = i686 ]; then
+    # time_t is 64-bit on i686 while struct timeval keeps the kernel ABI's
+    # 32-bit long tv_sec; copy the field instead of passing its address.
+    python3 - "$SOURCE" <<'PY'
+import sys
+
+root = sys.argv[1]
+path = root + "/lib/timeutils.c"
+text = open(path).read()
+old = "localtime_r(&now->tv_sec, &tmnow);"
+new = ("{\n"
+       "\t\ttime_t now_sec = now->tv_sec;\n"
+       "\t\tlocaltime_r(&now_sec, &tmnow);\n"
+       "\t}")
+assert old in text, (path, old)
+open(path, "w").write(text.replace(old, new, 1))
+PY
+fi
+
 cat >"$build/astia-cc" <<WRAP
 #!/bin/sh
 prefix=$sysroot
@@ -219,11 +256,16 @@ case " \$* " in
   *" -shared "*) runtime="-nostdlib -Wl,-shared -Wl,--sysroot=\$prefix" ;;
   *) runtime="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,\$prefix/lib -Wl,--sysroot=\$prefix $crt0 \$builtins \$prefix/lib/libc.so" ;;
 esac
-exec "\$clang" --target="\$target" -Wno-unused-command-line-argument -D_GNU_SOURCE -D_POSIX_C_SOURCE=200809L -D_DEFAULT_SOURCE -ffreestanding -fno-builtin -fPIC -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags $link_flags -nostdinc -isystem "\$resource_dir/include" -isystem "\$prefix/lib/include" \$runtime -L"\$prefix/lib" "\$@"
+exec "\$clang" --target="\$target" -Wno-unused-command-line-argument -D_GNU_SOURCE -D_POSIX_C_SOURCE=200809L -D_DEFAULT_SOURCE -ffreestanding -fno-builtin -fPIC -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags $link_flags -I"$build/compat" -nostdinc -isystem "\$resource_dir/include" -isystem "\$prefix/lib/include" \$runtime -L"\$prefix/lib" "\$@"
 WRAP
 chmod +x "$build/astia-cc"
 
 cd "$build"
+if [ "$arch" = i686 ]; then
+    # The Linux probe wants <linux/version.h>, which the Astia sysroot does
+    # not carry; the port does not use the kernel's version macros.
+    export ac_cv_header_linux_version_h=yes
+fi
 CC="$build/astia-cc" PKG_CONFIG=false \
     NCURSES_CFLAGS="-I$sysroot/lib/include" \
     NCURSES_LIBS="-L$sysroot/lib -lncurses -ltinfo" \
