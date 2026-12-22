@@ -1,7 +1,7 @@
 name: git
 summary: "git: distributed version control"
 license: GPL-2.0-only
-architectures: [x86_64, aarch64]
+architectures: [x86_64, aarch64, armv7]
 binary: bin/git
 version: "2.56.3"
 upstream:
