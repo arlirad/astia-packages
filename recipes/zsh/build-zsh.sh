@@ -44,6 +44,12 @@ case "$arch" in
         builtins_glob=libclang_rt.builtins-i386.a
         ld_flag=-fuse-ld=lld
         ;;
+    riscv64)
+        target=${ASTIA_TARGET:-riscv64-unknown-elf}
+        arch_flags="-march=rv64gc_zicsr_zifencei_zicntr -mabi=lp64d -mcmodel=medany -msmall-data-limit=0"
+        builtins_glob=libclang_rt.builtins-riscv64.a
+        link_flags="-fuse-ld=lld -Wl,--allow-shlib-undefined"
+        ;;
     *) echo "zsh: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 clang_path=$(command -v "$clang")
@@ -51,6 +57,10 @@ resource_dir=$("$clang" --target="$target" -print-resource-dir)
 builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit)
 if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = riscv64 ] &&
+    command -v riscv64-linux-gnu-gcc >/dev/null 2>&1; then
+    builtins=$(riscv64-linux-gnu-gcc -print-libgcc-file-name)
 fi
 if [ -z "$builtins" ] && [ "$arch" = sparc ]; then
     builtins=$(sparc-elf-gcc -print-libgcc-file-name)
@@ -209,7 +219,7 @@ if [ ! -f "$build/Makefile" ] || [ ! -f "$build/.astia-config-key" ] ||
     --build=x86_64-pc-linux-gnu \
     CC="$compiler_launcher" \
     CFLAGS="-O0 $sparc_cflags" \
-    LDFLAGS='-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,'"$sysroot/lib" \
+    LDFLAGS='-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,'"$sysroot/lib"' -Wl,--allow-shlib-undefined' \
         LIBS="$config_compat_dir/crt0.o $config_compat_dir/libc.so $config_compat_dir/libclang_rt_builtins.a $extra_libs"
     printf '%s\n' "$config_key" >"$build/.astia-config-key"
 fi
