@@ -30,6 +30,14 @@ case "$arch" in
         builtins_glob=libclang_rt.builtins-i386.a
         link_flags=-fuse-ld=lld
         ;;
+    armv7)
+        target=${ASTIA_TARGET:-armv7-linux-gnueabihf}
+        # The libc termcap.h does not declare PC/BC/UP; -U__linux__ makes
+        # readline define them itself instead of assuming a Linux termcap.
+        arch_flags="-march=armv7-a -marm -mfloat-abi=soft -U__linux__ -U__linux"
+        builtins_glob=libclang_rt.builtins-arm.a
+        link_flags=-fuse-ld=lld
+        ;;
     *) echo "readline: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 
@@ -41,6 +49,10 @@ resource_dir=$("$clang" --target="$target" -print-resource-dir)
 builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit 2>/dev/null || true)
 if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = armv7 ] &&
+    command -v arm-none-eabi-gcc >/dev/null 2>&1; then
+    builtins=$(arm-none-eabi-gcc -print-libgcc-file-name)
 fi
 [ -n "$builtins" ] || { echo "clang builtins archive missing" >&2; exit 1; }
 
