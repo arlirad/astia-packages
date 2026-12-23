@@ -23,7 +23,11 @@ PermitRootLogin no
 HostbasedAuthentication no
 IgnoreRhosts yes
 MaxAuthTries 3
-LoginGraceTime 20
+# MITIGATION for astiakrn#718 (aarch64 SSH stall under host load), not a fix:
+# the monitor's grace timer can close the privsep socket during the post-auth
+# key handoff.  Keep OpenSSH's 120 s default; the previous 20 s is too short
+# for a TCG guest under load.
+LoginGraceTime 120
 
 UseDNS no
 StrictModes yes
