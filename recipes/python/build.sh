@@ -50,7 +50,15 @@ case "$arch" in
         builtins_glob=libclang_rt.builtins-riscv64.a
         link_flags="-fuse-ld=lld -Wl,--allow-shlib-undefined"
         ;;
-    *) echo "python: only x86_64, armv7 and i686 are supported (got '$arch')" >&2; exit 1 ;;
+    aarch64)
+        # Same ELF cross host as x86_64; the user image base follows the
+        # AArch64 port's user layout.
+        target=${ASTIA_TARGET:-aarch64-unknown-elf}
+        image_base=0x50000000
+        arch_flags="-mno-outline-atomics -mstrict-align -ftls-model=initial-exec -fuse-ld=lld"
+        builtins_glob=libclang_rt.builtins-aarch64.a
+        ;;
+    *) echo "python: only x86_64, aarch64, armv7, i686 and riscv64 are supported (got '$arch')" >&2; exit 1 ;;
 esac
 config_host=${config_host:-$target}
 image_base=${image_base:-0x40000000}
@@ -74,6 +82,10 @@ fi
 if [ -z "$builtins" ] && [ "$arch" = armv7 ] &&
     command -v arm-none-eabi-gcc >/dev/null 2>&1; then
     builtins=$(arm-none-eabi-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = aarch64 ] &&
+    command -v aarch64-linux-gnu-gcc >/dev/null 2>&1; then
+    builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
 fi
 if [ -z "$builtins" ]; then
     echo "python: clang compiler builtins not found" >&2
