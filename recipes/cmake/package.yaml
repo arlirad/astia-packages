@@ -1,7 +1,7 @@
 name: cmake
 summary: "CMake 3.13.5: cross-platform build system generator"
 license: BSD-3-Clause
-architectures: [x86_64, aarch64, armv7, i686]
+architectures: [x86_64, aarch64, armv7, i686, riscv64]
 version: "3.13.5"
 static: true
 binary: bin/cmake
