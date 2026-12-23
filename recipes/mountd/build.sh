@@ -112,6 +112,58 @@ patch("build.sh", '-nostdinc $includes -fuse-ld=lld \\',
 PY
 fi
 
+if [ "${ASTIA_ARCH:-x86_64}" = riscv64 ]; then
+    python3 - "$SOURCE" <<'PY'
+import sys
+
+root = sys.argv[1]
+
+
+def patch(path, old, new):
+    full = root + "/" + path
+    text = open(full).read()
+    assert old in text, (path, old[:60])
+    open(full, "w").write(text.replace(old, new, 1))
+
+
+patch("build.sh",
+      """    *)
+        echo "mountd: unknown ASTIA_ARCH '$arch'" >&2
+        exit 1
+        ;;
+esac""",
+      """    riscv64)
+        target=${ASTIA_TARGET:-riscv64-unknown-elf}
+        arch_flags=${ASTIA_ARCH_CFLAGS:--march=rv64gc_zicsr_zifencei_zicntr -mabi=lp64d -mcmodel=medany -msmall-data-limit=0}
+        # lld does not accept -Ttext-segment.
+        base_flag="-Wl,--image-base=${ASTIA_IMAGE_BASE:-0xFFFFFFC000000000}"
+        builtins_name=libclang_rt.builtins-riscv64.a
+        link_flags=-fuse-ld=lld
+        ;;
+    *)
+        echo "mountd: unknown ASTIA_ARCH '$arch'" >&2
+        exit 1
+        ;;
+esac""")
+
+patch("build.sh", 'case "$arch" in', 'link_flags=\ncase "$arch" in')
+
+patch("build.sh",
+      """if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
+    builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi""",
+      """if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
+    builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = riscv64 ]; then
+    builtins=$(riscv64-linux-gnu-gcc -print-libgcc-file-name)
+fi""")
+
+patch("build.sh", '-nostdinc $includes -fuse-ld=lld \\',
+      '-nostdinc $includes $link_flags \\')
+PY
+fi
+
 if [ "${ASTIA_ARCH:-x86_64}" = i686 ]; then
     python3 "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/../common/i686-upstream.py" \
         "$SOURCE/build.sh"

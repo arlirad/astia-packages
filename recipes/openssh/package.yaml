@@ -2,7 +2,7 @@ name: openssh
 version: "9.9p2"
 summary: "OpenSSH: secure shell client, server and key generator"
 license: BSD-2-Clause
-architectures: [x86_64, aarch64, armv7]
+architectures: [x86_64, aarch64, armv7, riscv64]
 binary: bin/ssh
 upstream:
   asset: 'https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-{version}.tar.gz'

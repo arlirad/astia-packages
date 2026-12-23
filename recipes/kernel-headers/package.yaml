@@ -1,7 +1,7 @@
 name: kernel-headers
 summary: "Astia kernel headers: the whole include/astia tree"
 license: MIT
-architectures: [x86_64, aarch64, armv7, i686]
+architectures: [x86_64, aarch64, armv7, i686, riscv64]
 file: lib/include/astia/api/syscalls.h
 upstream:
   git: https://github.com/arlirad/astiakrn.git

@@ -1,7 +1,7 @@
 name: ncurses
 summary: "ncurses: terminal handling library (wide-character, terminfo and tools)"
 license: X11
-architectures: [x86_64, aarch64, mips, sparc, armv7, i686]
+architectures: [x86_64, aarch64, mips, sparc, armv7, i686, riscv64]
 version: "6.6.6"
 build_requires:
   - libc >=0.1.35

@@ -47,6 +47,15 @@ case "$arch" in
         # them is satisfied by the local headers and the ENOSYS stub.
         extra_include="-isystem $root/compat-i686"
         ;;
+    riscv64)
+        target=${ASTIA_TARGET:-riscv64-unknown-elf}
+        arch_flags="-march=rv64gc_zicsr_zifencei_zicntr -mabi=lp64d -mcmodel=medany -msmall-data-limit=0 -Wl,--allow-shlib-undefined"
+        builtins_glob=libclang_rt.builtins-riscv64.a
+        link_flags="-fuse-ld=lld -Wl,--allow-shlib-undefined"
+        # The backend calls floorf for htop's float rounding; the Astia libc
+        # only has the double-precision floor(), so link a shim.
+        extra_runtime=$build/floorf.o
+        ;;
     *) echo "htop: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
@@ -56,6 +65,10 @@ resource_dir=$("$clang" --target="$target" -print-resource-dir)
 builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit)
 if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = riscv64 ] &&
+    command -v riscv64-linux-gnu-gcc >/dev/null 2>&1; then
+    builtins=$(riscv64-linux-gnu-gcc -print-libgcc-file-name)
 fi
 if [ -z "$builtins" ] && [ "$arch" = armv7 ] &&
     command -v arm-none-eabi-gcc >/dev/null 2>&1; then
@@ -74,7 +87,7 @@ exec $clang --target=$target -Wno-unused-command-line-argument -D_POSIX_C_SOURCE
 WRAP
 chmod +x "$build/astia-cc"
 
-if [ "$arch" = aarch64 ]; then
+if [ "$arch" = aarch64 ] || [ "$arch" = riscv64 ]; then
     cat >"$build/floorf.c" <<'SHIM'
 double floor(double);
 float floorf(float value) { return (float) floor((double) value); }
@@ -91,6 +104,10 @@ if [ "$arch" = i686 ] || [ "$arch" = armv7 ]; then
 fi
 
 cd "$source"
+if [ "$arch" = riscv64 ]; then
+    # Astia's headers require C11, but htop's header probes pin -std=c99.
+    sed -i 's/-std=c99/-std=gnu11/g' configure
+fi
 # Point configure at the package's narrow ncurses instead of letting the
 # host pkg-config pick its own libncursesw.
 CC="$build/astia-cc" PKG_CONFIG=false \

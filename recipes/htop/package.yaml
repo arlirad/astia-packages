@@ -1,7 +1,7 @@
 name: htop
 summary: "htop: interactive process viewer"
 license: GPL-2.0-or-later
-architectures: [x86_64, aarch64, armv7, i686]
+architectures: [x86_64, aarch64, armv7, i686, riscv64]
 binary: bin/htop
 upstream:
   kind: github-releases

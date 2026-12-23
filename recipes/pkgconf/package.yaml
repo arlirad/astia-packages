@@ -1,7 +1,7 @@
 name: pkgconf
 summary: "pkgconf: package compiler and linker metadata toolkit"
 license: ISC
-architectures: [x86_64, aarch64, armv7, i686]
+architectures: [x86_64, aarch64, armv7, i686, riscv64]
 binary: bin/pkgconf
 upstream:
   kind: listing

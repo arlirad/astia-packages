@@ -48,8 +48,20 @@ case "$arch" in
         builtins_glob=libclang_rt.builtins-i386.a
         link_flags=-fuse-ld=lld
         ;;
+    riscv64)
+        target=${ASTIA_TARGET:-riscv64-unknown-elf}
+        arch_flags="-march=rv64gc_zicsr_zifencei_zicntr -mabi=lp64d -mcmodel=medany -msmall-data-limit=0"
+        builtins_glob=libclang_rt.builtins-riscv64.a
+        link_flags="-fuse-ld=lld -Wl,--allow-shlib-undefined"
+        ;;
     *) echo "mbedtls: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
+# The bare-metal riscv64 driver ignores a plain -shared (it treats it as a
+# compile-only flag); pass it straight to lld there.
+shared_flag=-shared
+if [ "$arch" = riscv64 ]; then
+    shared_flag=-Wl,-shared
+fi
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
 tarball=$cache/mbedtls-$version.tar.bz2
 
@@ -153,6 +165,10 @@ builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit 2>/dev/null 
 if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
 fi
+if [ -z "$builtins" ] && [ "$arch" = riscv64 ] &&
+    command -v riscv64-linux-gnu-gcc >/dev/null 2>&1; then
+    builtins=$(riscv64-linux-gnu-gcc -print-libgcc-file-name)
+fi
 if [ -z "$builtins" ] && [ "$arch" = armv7 ] &&
     command -v arm-none-eabi-gcc >/dev/null 2>&1; then
     builtins=$(arm-none-eabi-gcc -print-libgcc-file-name)
@@ -233,7 +249,7 @@ link_shared() {
     # -shared must be a driver flag: on a Linux target triple the driver
     # defaults to PIE, and -Wl,-shared does not suppress that, so the linker
     # receives both -shared and -pie.
-    "$build/cc" -O2 -fPIC -nostdlib -shared -Wl,-soname,"$name" \
+    "$build/cc" -O2 -fPIC -nostdlib $shared_flag -Wl,-soname,"$name" \
         -o "$build/$name" -Wl,--whole-archive "$archive" \
         -Wl,--no-whole-archive -Wl,-Bdynamic "$@" "$builtins"
 }

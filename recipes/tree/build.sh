@@ -32,6 +32,12 @@ case "$arch" in
         builtins_name=libclang_rt.builtins-arm.a
         link_flags=-fuse-ld=lld
         ;;
+    riscv64)
+        target=${ASTIA_TARGET:-riscv64-unknown-elf}
+        arch_flags="-march=rv64gc_zicsr_zifencei_zicntr -mabi=lp64d -mcmodel=medany -msmall-data-limit=0"
+        builtins_glob=libclang_rt.builtins-riscv64.a
+        link_flags="-fuse-ld=lld -Wl,--allow-shlib-undefined"
+        ;;
     *) echo "tree: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 clang=${CLANG:-clang}
@@ -50,6 +56,10 @@ resource_dir=$("$clang" --target="$target" -print-resource-dir)
 builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit)
 if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = riscv64 ] &&
+    command -v riscv64-linux-gnu-gcc >/dev/null 2>&1; then
+    builtins=$(riscv64-linux-gnu-gcc -print-libgcc-file-name)
 fi
 if [ -z "$builtins" ] && [ "$arch" = armv7 ] &&
     command -v arm-none-eabi-gcc >/dev/null 2>&1; then
@@ -78,11 +88,18 @@ cd "$source"
 # startup object and libc resolve the objects' references.
 sed -i 's|^	\$(CC) \$(LDFLAGS) -o \$(TREE_DEST) \$(OBJS)$|	$(CC) -o $(TREE_DEST) $(OBJS) $(LDFLAGS)|' Makefile
 
+# The prebuilt libc.so leaves the 128-bit long-double helpers to the
+# program; riscv64 links need them allowed unresolved.
+ld_extra=
+if [ "$arch" = riscv64 ]; then
+    ld_extra=-Wl,--allow-shlib-undefined
+fi
+
 make -j"$jobs" tree CC="$build/astia-cc" \
     CFLAGS="-O2" \
     LDFLAGS="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start \
 -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib \
-$crt0 $sysroot/lib/libc.so $builtins -Wl,--no-as-needed -s"
+$crt0 $sysroot/lib/libc.so $builtins $ld_extra -Wl,--no-as-needed -s"
 
 test -x "$source/tree" || {
     echo "tree: build did not produce tree" >&2

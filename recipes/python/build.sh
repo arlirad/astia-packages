@@ -44,6 +44,12 @@ case "$arch" in
         arch_flags="-mstackrealign -U__linux__ -U__linux"
         builtins_glob=libclang_rt.builtins-i386.a
         ;;
+    riscv64)
+        target=${ASTIA_TARGET:-riscv64-unknown-elf}
+        arch_flags="-march=rv64gc_zicsr_zifencei_zicntr -mabi=lp64d -mcmodel=medany -msmall-data-limit=0 -ftls-model=initial-exec -DASTIA_HAS_TZ"
+        builtins_glob=libclang_rt.builtins-riscv64.a
+        link_flags="-fuse-ld=lld -Wl,--allow-shlib-undefined"
+        ;;
     *) echo "python: only x86_64, armv7 and i686 are supported (got '$arch')" >&2; exit 1 ;;
 esac
 config_host=${config_host:-$target}
@@ -61,6 +67,10 @@ crt0=$sysroot/lib/crt0.o
 source=$(CDPATH= cd -- "$SOURCE" && pwd)
 resource_dir=$("$clang" --target="$target" -print-resource-dir)
 builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit)
+if [ -z "$builtins" ] && [ "$arch" = riscv64 ] &&
+    command -v riscv64-linux-gnu-gcc >/dev/null 2>&1; then
+    builtins=$(riscv64-linux-gnu-gcc -print-libgcc-file-name)
+fi
 if [ -z "$builtins" ] && [ "$arch" = armv7 ] &&
     command -v arm-none-eabi-gcc >/dev/null 2>&1; then
     builtins=$(arm-none-eabi-gcc -print-libgcc-file-name)
