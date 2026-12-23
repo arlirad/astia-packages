@@ -181,5 +181,39 @@ patch('-Wl,-shared', '-shared')
 PATCH
 fi
 
+# i686: 32-bit x86 userspace.  The upstream script has no 32-bit x86 case;
+# add one with the kernel's i686 conventions (no SSE, no red zone, 32-bit API
+# sizes) and keep the shared PAM shim out of the Linux triple's PIE default.
+if [ "${ASTIA_ARCH:-x86_64}" = i686 ]; then
+    python3 - "$SOURCE" <<'PATCH'
+import sys
+
+root = sys.argv[1]
+path = root + "/build.sh"
+text = open(path).read()
+
+old = """    *)
+        echo "authd: unknown ASTIA_ARCH '$arch'" >&2
+        exit 1
+        ;;
+esac"""
+new = """    i686)
+        link_flags=
+        shared_link_flags=-no-pie
+        extra_libs=
+        target=${ASTIA_TARGET:-i686-unknown-elf}
+        arch_flags="-mno-red-zone -mstackrealign -mno-sse -DASTIA_API_32BIT -Wno-incompatible-function-pointer-types"
+        builtins_glob=libclang_rt.builtins-i386.a
+        ;;
+    *)
+        echo "authd: unknown ASTIA_ARCH '$arch'" >&2
+        exit 1
+        ;;
+esac"""
+assert old in text
+open(path, "w").write(text.replace(old, new, 1))
+PATCH
+fi
+
 ASTIA_ARCH=${ASTIA_ARCH:-x86_64} ASTIA_SYSROOT=$PREFIX \
     ASTIA_CRT0=$PREFIX/lib/crt0.o sh "$SOURCE/build.sh"

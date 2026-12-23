@@ -23,6 +23,16 @@ case "$arch" in
         arch_flags=-mno-red-zone
         builtins_glob=libclang_rt.builtins-x86_64.a
         ;;
+    i686)
+        target=${ASTIA_TARGET:-i686-unknown-elf}
+        # The kernel and userspace are built without SSE or a red zone; keep
+        # the 32-bit API sizes and realign the stack for the SysV entry.
+        arch_flags="-mno-red-zone -mstackrealign -mno-sse -DASTIA_API_32BIT -Wno-incompatible-function-pointer-types"
+        builtins_glob=libclang_rt.builtins-i386.a
+        # The i686 sysroot has no authd libpam yet; sshd falls back to the
+        # passwd path.  Use --with-pam once it ships.
+        pam_flag=--without-pam
+        ;;
     aarch64)
         target=${ASTIA_TARGET:-aarch64-unknown-elf}
         arch_flags="-mno-outline-atomics -mstrict-align"
