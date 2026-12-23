@@ -1,7 +1,7 @@
 name: pppctl
 summary: "pppctl: configure PPP interfaces over netlink"
 license: MIT
-architectures: [x86_64, armv7, i686, riscv64]
+architectures: [x86_64, aarch64, armv7, i686, riscv64]
 binary: bin/pppctl
 upstream:
   git: https://github.com/arlirad/pppctl.git
