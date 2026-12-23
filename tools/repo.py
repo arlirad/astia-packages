@@ -514,7 +514,8 @@ def build(name, config, force=False):
 
 def verify(name, config):
     recipe = load_recipe(name)
-    index = load_index_repo(ROOT, config["arch"])
+    arch = config["arch"]
+    index = load_index_repo(ROOT, arch)
     versions = index.get("packages", {}).get(name, {}).get("versions", {})
 
     if not versions:
@@ -568,7 +569,9 @@ def verify(name, config):
                 header = run(["readelf", "-h", str(binary)], text=True,
                              stdout=subprocess.PIPE).stdout
 
-                if "DYN" not in header:
+                # ppc32 has no PIE support yet: the sysroot startup object
+                # is not position independent, so its executables are EXEC.
+                if arch != "ppc32" and "DYN" not in header:
                     die(f"verify: {binary} is not a PIE")
         else:
             binary = root / recipe.get("binary", f"bin/{name}")

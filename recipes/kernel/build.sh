@@ -42,10 +42,22 @@ elif [ "$arch" = i686 ]; then
     if libgcc=$(gcc -m32 -print-libgcc-file-name 2>/dev/null); then
         ldflags="-L$(dirname "$libgcc")"
     fi
+elif [ "$arch" = ppc32 ]; then
+    # The package architecture is ppc32; the kernel tree calls the port ppc.
+    kernel_arch=ppc
+    platform=e500
+    boot=virt
+    generic=-DASTIA_PPC_GENERIC=ON
+    toolchain="-DCMAKE_TOOLCHAIN_FILE=$SOURCE/cmake/toolchain-ppc-e500.cmake"
+    # The bare-metal runtime supplies the 64-bit integer helpers; the
+    # toolchain does not add its directory to the linker search path.
+    if libgcc=$(powerpc-elf-gcc -print-libgcc-file-name 2>/dev/null); then
+        ldflags="-L$(dirname "$libgcc")"
+    fi
 fi
 
 cmake -S "$SOURCE" -B "$build" -G Ninja \
-    -DARCH="$arch" -DPLATFORM="$platform" -DBOOT="$boot" $generic $toolchain \
+    -DARCH="${kernel_arch:-$arch}" -DPLATFORM="$platform" -DBOOT="$boot" $generic $toolchain \
     -DASTIA_BUILD_TESTS=OFF \
     -DASTIA_BUILD_UKI=ON \
     -DCMAKE_BUILD_TYPE=Release \
@@ -59,7 +71,7 @@ cmake -S "$SOURCE" -B "$build" -G Ninja \
 # search path for the bare-metal runtime directory.  Only the kernel image is
 # packaged, so build just that target on those architectures.
 if [ "$arch" = aarch64 ] || [ "$arch" = armv7 ] || [ "$arch" = i686 ] ||
-    [ "$arch" = riscv64 ]; then
+    [ "$arch" = riscv64 ] || [ "$arch" = ppc32 ]; then
     cmake --build "$build" --target astiakrn --parallel "$jobs"
 else
     cmake --build "$build" --parallel "$jobs"

@@ -111,11 +111,16 @@ publishes only the packages that build, with `--allow-missing-groups` so the
 `astia` group carries the members available there.  A recipe declares
 `<arch>` in its `architectures` list once its package is published.
 
-`riscv64` (lp64d, `riscv64-unknown-elf` clang/lld) is the current bring-up
-port.  `libc` is seeded from the configured `ASTIA_SYSROOT` until an
-astialibc release carries the merged riscv64 port, and `repo.py --no-verify`
-skips the native `pkg` install check while the dependency closure (the
-riscv64 kernel package) is not published yet.
+`riscv64` (lp64d, `riscv64-unknown-elf` clang/lld) and `ppc32` (big-endian
+e500v2 soft-float, `powerpc-unknown-elf` clang/lld) are the bring-up ports.
+`libc` is seeded from the configured `ASTIA_SYSROOT` until an astialibc
+release carries the merged port, and `repo.py --no-verify` skips the native
+`pkg` install check while the dependency closure is not published yet.
+
+ppc32 executables are non-PIE for now: the startup object is not position
+independent.  They also link `lib/libsoftfp-ppc32.a` (installed by `libc`)
+because `libc.so` leaves the IBM double-double long-double helpers to the
+program.  `repo.py --verify` accepts a non-PIE executable for ppc32.
 
 ## C++ standard library
 

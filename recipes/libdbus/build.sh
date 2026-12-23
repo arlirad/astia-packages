@@ -50,6 +50,23 @@ case "$arch" in
         arch_flags="-march=rv64gc_zicsr_zifencei_zicntr -mabi=lp64d -mcmodel=medany -msmall-data-limit=0"
         link_flags="-fuse-ld=lld -no-pie"
         ;;
+    ppc32)
+        # Link through the Linux triple so clang invokes ld.lld directly
+        # instead of delegating to the host GCC; -U__linux__ keeps the
+        # freestanding Astia headers on their non-Linux paths.
+        target=powerpc-linux-gnu
+        arch_flags="-m32 -mbig-endian -mno-altivec -mno-vsx -msoft-float -mabi=ibmlongdouble -U__linux__ -U__linux"
+        link_flags="-fuse-ld=lld -no-pie"
+        # The DSO is linked with --no-undefined: supply the soft-float
+        # arithmetic and 64-bit integer helpers up front.
+        extra_libs="$sysroot/lib/libsoftfp-ppc32.a"
+        if libgcc=$(powerpc-elf-gcc -print-libgcc-file-name 2>/dev/null); then
+            extra_libs="$extra_libs $libgcc"
+        fi
+        # The prebuilt libc.so leaves its 64-bit atomic helpers to the
+        # program; libdbus does not call them, so allow them unresolved.
+        undefined_flag="-Wl,--no-undefined -Wl,--allow-shlib-undefined"
+        ;;
     *)
         echo "libdbus: unknown ASTIA_ARCH '$arch'" >&2
         exit 1
@@ -64,7 +81,8 @@ mkdir -p "$out/obj" "$out/lib"
 # 64-bit integer type; the checked-in copy assumes an LP64 host.  Materialise
 # the right one per architecture and install it from the work directory.
 mkdir -p "$WORK/arch-include/dbus"
-if [ "$arch" = sparc ] || [ "$arch" = armv7 ] || [ "$arch" = i686 ]; then
+if [ "$arch" = sparc ] || [ "$arch" = armv7 ] || [ "$arch" = i686 ] ||
+    [ "$arch" = ppc32 ]; then
     sed -e 's/typedef long dbus_int64_t;/typedef long long dbus_int64_t;/' \
         -e 's/typedef unsigned long dbus_uint64_t;/typedef unsigned long long dbus_uint64_t;/' \
         -e 's/#define DBUS_INT64_MODIFIER "l"/#define DBUS_INT64_MODIFIER "ll"/' \
@@ -97,5 +115,6 @@ done <"$root/sources.txt"
 
 # shellcheck disable=SC2086
 $clang --target="$target" -nostdlib $link_flags \
-    -Wl,-shared -Wl,-Bdynamic -Wl,-soname,libdbus-1.so.3 -Wl,--no-undefined \
+    -Wl,-shared -Wl,-Bdynamic -Wl,-soname,libdbus-1.so.3 \
+    ${undefined_flag:--Wl,--no-undefined} \
     -o "$out/lib/libdbus-1.so.3" $objects "$sysroot/lib/libc.so" $extra_libs

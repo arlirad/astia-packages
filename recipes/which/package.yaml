@@ -1,7 +1,7 @@
 name: which
 summary: "which: locate a command in PATH"
 license: GPL-3.0-or-later
-architectures: [x86_64, aarch64, armv7, i686, riscv64]
+architectures: [x86_64, aarch64, armv7, i686, riscv64, ppc32]
 version: "2.21"
 binary: bin/which
 upstream:

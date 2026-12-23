@@ -41,8 +41,24 @@ case "$arch" in
         builtins_glob=libclang_rt.builtins-riscv64.a
         link_flags="-fuse-ld=lld -Wl,--allow-shlib-undefined"
         ;;
+    ppc32)
+        # Link through the Linux triple so clang invokes ld.lld directly
+        # instead of delegating to the host GCC; -U__linux__ keeps the
+        # freestanding Astia headers on their non-Linux paths.
+        target=${ASTIA_TARGET:-powerpc-linux-gnu}
+        arch_flags="-m32 -mbig-endian -mno-altivec -mno-vsx -msoft-float -mabi=ibmlongdouble -U__linux__ -U__linux"
+        builtins_glob=libclang_rt.builtins-powerpc.a
+        link_flags="-fuse-ld=lld -Wl,--allow-shlib-undefined"
+        # The ppc32 crt0 is not position independent.
+        pie_flags=-Wl,--no-pie
+        # libc.so leaves the IBM double-double long double helpers to the
+        # program; the ppc32 softfp archive (installed by libc) provides them.
+        softfp=$sysroot/lib/libsoftfp-ppc32.a
+        ;;
     *) echo "gzip: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
+pie_flags=${pie_flags:--Wl,-pie}
+softfp=${softfp:-}
 
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
 
@@ -68,6 +84,9 @@ if [ -z "$builtins" ] && [ "$arch" = armv7 ] &&
 fi
 if [ -z "$builtins" ] && [ "$arch" = riscv64 ]; then
     builtins=$(riscv64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = ppc32 ]; then
+    builtins=$(powerpc-elf-gcc -print-libgcc-file-name)
 fi
 if [ -z "$builtins" ]; then
     echo "gzip: clang compiler builtins not found" >&2
@@ -185,8 +204,8 @@ CONFIG_SITE="$build/config.site" \
      \
     CC="$compiler_launcher" \
     CFLAGS='-O2' \
-    LDFLAGS="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib -L$config_compat_dir" \
-    LIBS="$build/shims.o $config_compat_dir/crt0.o $config_compat_dir/libclang_rt.builtins.a $sysroot/lib/libc.so"
+    LDFLAGS="-nostdlib -Wl,-Bdynamic $pie_flags -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib -L$config_compat_dir" \
+    LIBS="$build/shims.o $config_compat_dir/crt0.o $config_compat_dir/libclang_rt.builtins.a $sysroot/lib/libc.so $softfp"
 
 make -C "$build" -j "$jobs"
 

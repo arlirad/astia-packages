@@ -54,6 +54,15 @@ case "$arch" in
         builtins_glob=libclang_rt.builtins-riscv64.a
         link_flags="-fuse-ld=lld -Wl,--allow-shlib-undefined"
         ;;
+    ppc32)
+        # Link through the Linux triple so clang invokes ld.lld directly
+        # instead of delegating to the host GCC; -U__linux__ keeps the
+        # freestanding Astia headers on their non-Linux paths.
+        target=${ASTIA_TARGET:-powerpc-linux-gnu}
+        arch_flags="-m32 -mbig-endian -mno-altivec -mno-vsx -msoft-float -mabi=ibmlongdouble -U__linux__ -U__linux"
+        builtins_glob=libclang_rt.builtins-powerpc.a
+        link_flags="-fuse-ld=lld -Wl,--allow-shlib-undefined"
+        ;;
     *) echo "mbedtls: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 # The bare-metal riscv64 driver ignores a plain -shared (it treats it as a
@@ -172,6 +181,10 @@ fi
 if [ -z "$builtins" ] && [ "$arch" = armv7 ] &&
     command -v arm-none-eabi-gcc >/dev/null 2>&1; then
     builtins=$(arm-none-eabi-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = ppc32 ] &&
+    command -v powerpc-elf-gcc >/dev/null 2>&1; then
+    builtins=$(powerpc-elf-gcc -print-libgcc-file-name)
 fi
 if [ -z "$builtins" ]; then
     echo "mbedtls: compiler builtins not found" >&2

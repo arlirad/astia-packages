@@ -13,6 +13,9 @@ ln -sfn "$PREFIX/lib/include" "$sysroot/include"
 ln -sfn "$PREFIX/lib/libc.so" "$sysroot/lib/libc.so"
 ln -sfn "$PREFIX/lib/libastia_libc.a" "$sysroot/lib/libastia_libc.a"
 ln -sfn "$PREFIX/lib/libastiautils.so.1" "$sysroot/lib/libastiautils.so"
+if [ -f "$PREFIX/lib/libsoftfp-ppc32.a" ]; then
+    ln -sfn "$PREFIX/lib/libsoftfp-ppc32.a" "$sysroot/lib/libsoftfp-ppc32.a"
+fi
 # login links the PAM shim when the authd package provides it.
 if [ -f "$PREFIX/lib/libpam.so" ]; then
     ln -sfn "$PREFIX/lib/libpam.so" "$sysroot/lib/libpam.so"
@@ -55,6 +58,16 @@ case "$arch" in
         patch_builtins_name=libclang_rt.builtins-riscv64.a
         patch_ld=-fuse-ld=lld
         patch_builtins_cc=riscv64-linux-gnu-gcc
+        ;;
+    ppc32)
+        # Link through the Linux triple so clang invokes ld.lld directly
+        # instead of delegating to the host GCC; -U__linux__ keeps the
+        # freestanding Astia headers on their non-Linux paths.
+        patch_target=powerpc-linux-gnu
+        patch_flags="-m32 -mbig-endian -mno-altivec -mno-vsx -msoft-float -mabi=ibmlongdouble -U__linux__ -U__linux"
+        patch_builtins_name=libclang_rt.builtins-powerpc.a
+        patch_ld=-fuse-ld=lld
+        patch_builtins_cc=powerpc-elf-gcc
         ;;
     *)
         patch_target=
@@ -159,6 +172,16 @@ patch("src/factor.c",
     mul_wide(factor, context->modulus, &cross_lo, &cross_hi);
 #endif
 """)
+
+if arch == "ppc32":
+    # The ppc32 startup object is not position independent, and libc.so
+    # leaves its IBM double-double long-double helpers to the program.
+    patch("build.sh", '-Wl,-Bdynamic -Wl,-pie',
+          '-Wl,-Bdynamic -Wl,--no-pie')
+    patch("build.sh",
+          '"$sysroot/lib/libastiautils.so" "$sysroot/lib/libc.so" "$builtins"',
+          '"$sysroot/lib/libastiautils.so" "$sysroot/lib/libc.so" '
+          '"$sysroot/lib/libsoftfp-ppc32.a" "$builtins"')
 PY
 fi
 

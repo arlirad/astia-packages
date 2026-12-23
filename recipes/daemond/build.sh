@@ -13,6 +13,9 @@ ln -sfn "$PREFIX/lib/include" "$sysroot/include"
 ln -sfn "$PREFIX/lib/libc.so" "$sysroot/lib/libc.so"
 ln -sfn "$PREFIX/lib/libastia_libc.a" "$sysroot/lib/libastia_libc.a"
 ln -sfn "$PREFIX/lib/libastiautils.so.1" "$sysroot/lib/libastiautils.so"
+if [ -f "$PREFIX/lib/libsoftfp-ppc32.a" ]; then
+    ln -sfn "$PREFIX/lib/libsoftfp-ppc32.a" "$sysroot/lib/libsoftfp-ppc32.a"
+fi
 
 # The upstream build.sh knows the two 64-bit ports; SPARC needs its own case
 # and the GNU bfd linker (lld has no SPARC backend).  Patch the fetched
@@ -125,11 +128,42 @@ if [ "${ASTIA_ARCH:-x86_64}" = i686 ]; then
 fi
 
 
-if [ "${ASTIA_ARCH:-x86_64}" = riscv64 ]; then
-    python3 - "$SOURCE" <<'PY'
+arch=${ASTIA_ARCH:-x86_64}
+case "$arch" in
+    riscv64)
+        daemon_target=riscv64-unknown-elf
+        daemon_flags="-march=rv64gc_zicsr_zifencei_zicntr -mabi=lp64d -mcmodel=medany -msmall-data-limit=0"
+        daemon_image_base=0xFFFFFFC000000000
+        daemon_builtins_name=libclang_rt.builtins-riscv64.a
+        daemon_builtins_cc=riscv64-linux-gnu-gcc
+        daemon_softfp=
+        ;;
+    ppc32)
+        # Link through the Linux triple so clang invokes ld.lld directly
+        # instead of delegating to the host GCC; -U__linux__ keeps the
+        # freestanding Astia headers on their non-Linux paths.
+        daemon_target=powerpc-linux-gnu
+        daemon_flags="-m32 -mbig-endian -mno-altivec -mno-vsx -msoft-float -mabi=ibmlongdouble -U__linux__ -U__linux"
+        daemon_image_base=0x20000000
+        daemon_builtins_name=libclang_rt.builtins-powerpc.a
+        daemon_builtins_cc=powerpc-elf-gcc
+        # libc.a leaves the IBM double-double long double helpers to the
+        # program; the ppc32 softfp archive (installed by libc) provides them.
+        daemon_softfp=libsoftfp-ppc32.a
+        ;;
+    *)
+        daemon_target=
+        ;;
+esac
+
+if [ -n "$daemon_target" ]; then
+    python3 - "$SOURCE" "$arch" "$daemon_target" "$daemon_flags" \
+        "$daemon_image_base" "$daemon_builtins_name" "$daemon_builtins_cc" \
+        "$daemon_softfp" <<'PY'
 import sys
 
-root = sys.argv[1]
+(root, arch, target, flags, image_base, builtins_name,
+ builtins_cc, softfp) = sys.argv[1:9]
 
 
 def patch(path, old, new):
@@ -145,13 +179,13 @@ patch("build.sh",
         exit 1
         ;;
 esac""",
-      """    riscv64)
-        target=${ASTIA_TARGET:-riscv64-unknown-elf}
-        arch_flags=${ASTIA_ARCH_CFLAGS:--march=rv64gc_zicsr_zifencei_zicntr -mabi=lp64d -mcmodel=medany -msmall-data-limit=0}
-        image_base=${ASTIA_IMAGE_BASE:-0xFFFFFFC000000000}
+      f"""    {arch})
+        target=${{ASTIA_TARGET:-{target}}}
+        arch_flags=${{ASTIA_ARCH_CFLAGS:-{flags}}}
+        image_base=${{ASTIA_IMAGE_BASE:-{image_base}}}
         base_flag="-Wl,--image-base=$image_base"
         static_link_flags=-fuse-ld=lld
-        builtins_name=libclang_rt.builtins-riscv64.a
+        builtins_name={builtins_name}
         ;;
     *)
         echo "daemond: unknown ASTIA_ARCH '$arch'" >&2
@@ -166,12 +200,25 @@ patch("build.sh",
       """if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
 fi""",
-      """if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
+      f"""if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
 fi
-if [ -z "$builtins" ] && [ "$arch" = riscv64 ]; then
-    builtins=$(riscv64-linux-gnu-gcc -print-libgcc-file-name)
+if [ -z "$builtins" ] && [ "$arch" = {arch} ]; then
+    builtins=$({builtins_cc} -print-libgcc-file-name)
 fi""")
+
+if softfp:
+    full = root + "/build.sh"
+    text = open(full).read()
+    old = '"$sysroot/lib/libastia_libc.a" "$builtins"'
+    new = f'"$sysroot/lib/libastia_libc.a" "$sysroot/lib/{softfp}" "$builtins"'
+    assert old in text, old
+    text = text.replace(old, new)
+    # daemonctl is a normal dynamic program, but the ppc32 startup object is
+    # not position independent.
+    old = '-Wl,-Bdynamic -Wl,-pie'
+    assert old in text, old
+    open(full, "w").write(text.replace(old, '-Wl,-Bdynamic -Wl,--no-pie'))
 PY
 fi
 

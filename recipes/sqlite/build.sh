@@ -60,8 +60,31 @@ case "$arch" in
         ac_cv_func_mremap=no
         export ac_cv_func_mremap
         ;;
+    ppc32)
+        # Link through the Linux triple so clang invokes ld.lld directly
+        # instead of delegating to the host GCC; -U__linux__ keeps the
+        # freestanding Astia headers on their non-Linux paths.
+        target=${ASTIA_TARGET:-powerpc-linux-gnu}
+        arch_flags="-m32 -mbig-endian -mno-altivec -mno-vsx -msoft-float -mabi=ibmlongdouble -U__linux__ -U__linux -DHAVE_MREMAP=0 -ftls-model=initial-exec"
+        builtins_name=libgcc.a
+        # The prebuilt libc.so leaves its long-double and 64-bit atomic
+        # helpers to the program; allow them unresolved instead of failing
+        # every link.
+        link_flags="-fuse-ld=lld -Wl,--allow-shlib-undefined"
+        # The ppc32 crt0 is not position independent.
+        pie_flag=-Wl,--no-pie
+        # Astia's mman.h does not declare mremap; the TLS slot needs
+        # initial-exec because libc has no __tls_get_addr.
+        ac_cv_func_mremap=no
+        export ac_cv_func_mremap
+        # The ppc32 libc exports no math functions yet (only the empty libm
+        # alias), so link the compat archive built below, plus the IBM
+        # double-double helpers libc.so leaves to the program.
+        extra_lib="$build/stubs/libm32.a $sysroot/lib/libsoftfp-ppc32.a"
+        ;;
     *) echo "sqlite: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
+pie_flag=${pie_flag:--Wl,-pie}
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
 
 source=$(CDPATH= cd -- "$source" && pwd)
@@ -76,10 +99,14 @@ fi
 if [ -z "$builtins" ] && [ "$arch" = riscv64 ]; then
     builtins=$(riscv64-linux-gnu-gcc -print-libgcc-file-name)
 fi
+if [ -z "$builtins" ] && [ "$arch" = ppc32 ] &&
+    command -v powerpc-elf-gcc >/dev/null 2>&1; then
+    builtins=$(powerpc-elf-gcc -print-libgcc-file-name)
+fi
 
 mkdir -p "$build" "$build/stubs"
-if [ "$arch" = i686 ]; then
-    # Minimal math for the symbols the i686 libc does not export yet.
+if [ "$arch" = i686 ] || [ "$arch" = ppc32 ]; then
+    # Minimal math for the symbols the libc does not export yet.
     cat >"$build/math32.c" <<'C'
 double fabs(double x)
 {
@@ -106,7 +133,7 @@ cat >"$build/astia-cc" <<WRAP
 case " \$* " in
   *" -c "*|*" -E "*|*" -S "*) runtime="" ;;
   *" -shared "*) runtime="-nostdlib -Wl,-shared -Wl,--sysroot=$sysroot" ;;
-  *) runtime="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib -Wl,--sysroot=$sysroot $crt0 $builtins $sysroot/lib/libc.so $sysroot/lib/libm.so" ;;
+  *) runtime="-nostdlib -Wl,-Bdynamic $pie_flag -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib -Wl,--sysroot=$sysroot $crt0 $builtins $sysroot/lib/libc.so $sysroot/lib/libm.so" ;;
 esac
 exec $clang $link_flags --target=$target -Wno-unused-command-line-argument -D_POSIX_C_SOURCE=200809L -D_GNU_SOURCE -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags -nostdinc -isystem "$resource_dir/include" -isystem "$sysroot/lib/include" \$runtime -L"$sysroot/lib" "\$@" $extra_lib
 WRAP

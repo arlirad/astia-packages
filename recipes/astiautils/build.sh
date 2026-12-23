@@ -43,6 +43,14 @@ case "$arch" in
         # clang defaults to PIE and lld refuses -shared together with -pie.
         patch_ld="-fuse-ld=lld -no-pie"
         ;;
+    ppc32)
+        # Link through the Linux triple so clang invokes ld.lld directly
+        # instead of delegating to the host GCC; -U__linux__ keeps the
+        # freestanding Astia headers on their non-Linux paths.
+        patch_target=powerpc-linux-gnu
+        patch_flags="-m32 -mbig-endian -mno-altivec -mno-vsx -msoft-float -mabi=ibmlongdouble -U__linux__ -U__linux"
+        patch_ld="-fuse-ld=lld -no-pie"
+        ;;
     *)
         patch_target=
         ;;

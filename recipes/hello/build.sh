@@ -28,8 +28,24 @@ case "$arch" in
         builtins_glob=libclang_rt.builtins-riscv64.a
         link_flags=-fuse-ld=lld
         ;;
+    ppc32)
+        # Link through the Linux triple so clang invokes ld.lld directly
+        # instead of delegating to the host GCC; -U__linux__ keeps the
+        # freestanding Astia headers on their non-Linux paths.
+        target=${ASTIA_TARGET:-powerpc-linux-gnu}
+        arch_flags="-m32 -mbig-endian -mno-altivec -mno-vsx -msoft-float -mabi=ibmlongdouble -U__linux__ -U__linux"
+        builtins_glob=libclang_rt.builtins-powerpc.a
+        link_flags=-fuse-ld=lld
+        # The ppc32 crt0 is not position independent.
+        pie_flags=-Wl,--no-pie
+        # libc.so leaves the IBM double-double long double helpers to the
+        # program; the ppc32 softfp archive (installed by libc) provides them.
+        softfp=$sysroot/lib/libsoftfp-ppc32.a
+        ;;
     *) echo "hello: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
+pie_flags=${pie_flags:--Wl,-pie}
+softfp=${softfp:-}
 
 [ -f "$crt0" ] || {
     echo "hello: Astia startup object missing: $crt0" >&2
@@ -40,6 +56,9 @@ resource_dir=$("$clang" --target="$target" -print-resource-dir)
 builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit)
 if [ -z "$builtins" ] && [ "$arch" = riscv64 ]; then
     builtins=$(riscv64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = ppc32 ]; then
+    builtins=$(powerpc-elf-gcc -print-libgcc-file-name)
 fi
 [ -n "$builtins" ] || {
     echo "hello: clang compiler builtins not found" >&2
@@ -57,10 +76,10 @@ flags="--target=$target -ffreestanding -fno-builtin -fPIE \
 $clang $flags -c "$SOURCE/src/hello.c" -o "$build/hello.o"
 
 $clang $link_flags $flags -nostdlib -nostartfiles -nodefaultlibs \
-    -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so \
+    -Wl,-Bdynamic $pie_flags -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so \
     -Wl,-rpath-link,"$sysroot/lib" -Wl,--allow-shlib-undefined \
     -o "$build/bin/hello" \
-    "$crt0" "$build/hello.o" "$sysroot/lib/libc.so" "$builtins"
+    "$crt0" "$build/hello.o" "$sysroot/lib/libc.so" "$softfp" "$builtins"
 
 test -x "$build/bin/hello" || {
     echo "hello: expected binary missing" >&2
