@@ -49,8 +49,22 @@ case "$arch" in
         processor=i686
         base_flag=-Wl,--image-base=0x08048000
         ;;
+    riscv64)
+        # Astia riscv64 user space is the high canonical half of Sv39, so
+        # the medany code model and an explicit image base are required.
+        target=${ASTIA_TARGET:-riscv64-unknown-elf}
+        arch_flags="-march=rv64gc_zicsr_zifencei_zicntr -mabi=lp64d -mcmodel=medany -msmall-data-limit=0 -ftls-model=initial-exec"
+        builtins_glob=libclang_rt.builtins-riscv64.a
+        link_flags="-fuse-ld=lld -Wl,--allow-shlib-undefined"
+        processor=riscv64
+        base_flag="-Wl,-no-pie -Wl,--image-base=0xFFFFFFC000000000"
+        drop_libs="-ldl|-lrt|-lpthread|-lm"
+        ;;
     *) echo "cmake: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
+# Libraries the wrapper drops: the Astia libc carries them, and the
+# riscv64 libm stub is soft-float, which cannot join an lp64d link.
+: "${drop_libs:=-ldl|-lrt|-lpthread}"
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
 build=$WORK/build
 out=$WORK/out
@@ -66,6 +80,10 @@ fi
 if [ -z "$builtins" ] && [ "$arch" = armv7 ] &&
     command -v arm-none-eabi-gcc >/dev/null 2>&1; then
     builtins=$(arm-none-eabi-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = riscv64 ] &&
+    command -v riscv64-linux-gnu-gcc >/dev/null 2>&1; then
+    builtins=$(riscv64-linux-gnu-gcc -print-libgcc-file-name)
 fi
 [ -n "$builtins" ] || { echo "clang builtins archive missing" >&2; exit 1; }
 
@@ -210,7 +228,7 @@ args=()
 for argument in "\$@"; do
     case "\$argument" in
         -I/usr/include*|-I/usr/local/include*|-isystem/usr/include*|-isystem/usr/local/include*) ;;
-        -ldl|-lrt|-lpthread) ;;
+        ${drop_libs}) ;;
         *) args+=("\$argument") ;;
     esac
 done

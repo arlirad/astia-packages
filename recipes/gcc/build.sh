@@ -17,6 +17,10 @@ recipe_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 arch=${ASTIA_ARCH:-x86_64}
 target_configure_flags=
 target_code_flags=
+host_tool_cflags=
+host_tool_cxxflags=
+host_tool_ldflags=
+dep_extra_flags=
 case "$arch" in
     x86_64)
         target=${ASTIA_TARGET:-x86_64-unknown-elf}
@@ -56,6 +60,32 @@ case "$arch" in
         # Astia has static TLS only: no dynamic TLS resolver in libc.
         target_code_flags="-ftls-model=initial-exec"
         ;;
+    riscv64)
+        # RISC-V 64-bit bare ELF.  Astia user space is the high canonical
+        # half of Sv39 (0xFFFFFFC000000000), so every object needs the
+        # medany code model: medlow's lui-based absolute addressing cannot
+        # reach the high base.  The host riscv64-linux-gnu binutils assemble
+        # and archive the same elf64lriscv objects the Astia binutils
+        # package uses; the linker wrapper below gives both stages the
+        # bare elf64lriscv emulation.
+        target=${ASTIA_TARGET:-riscv64-unknown-elf}
+        target_tool_prefix=riscv64-linux-gnu-
+        image_base=0xFFFFFFC000000000
+        image_base_flag="-Wl,-Ttext-segment=$image_base"
+        target_configure_flags="--with-arch=rv64gc_zicsr_zifencei_zicntr --with-abi=lp64d"
+        # Astia has static TLS only: no dynamic TLS resolver in libc.
+        target_code_flags="-mcmodel=medany -ftls-model=initial-exec"
+        # The host tools are static non-PIE at the high base, so the
+        # compiler must not route extern thread_local accesses through the
+        # TLS init routine: the weak undefined _ZTH symbol cannot be
+        # addressed PC-relative from the high text segment.
+        host_tool_cflags="-g0 -fno-pie -fno-PIE -mcmodel=medany -ftls-model=initial-exec"
+        host_tool_cxxflags="$host_tool_cflags -fno-extern-tls-init"
+        # The static host tools are big; keep the BFD linker's footprint down.
+        host_tool_ldflags="-Wl,--no-keep-memory -Wl,--reduce-memory-overheads"
+        # GMP/MPFR/MPC are linked into the host tools; keep them medany too.
+        dep_extra_flags=-mcmodel=medany
+        ;;
     *) echo "gcc: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
 # The compiler version used for the installed paths; the package version
@@ -81,6 +111,19 @@ if [ "$arch" = i686 ]; then
     printf '#!/bin/sh\nexec "%s" -m elf_i386 "$@"\n' "$ld_tool" > "$ld_emulation"
     chmod +x "$ld_emulation"
     ld_tool=$ld_emulation
+fi
+
+# The Astia binutils package's riscv64 ld is an Astia binary and cannot run
+# on the build host, while the host riscv64-linux-gnu ld defaults to the
+# Linux emulation.  Use the host GNU ld with the bare elf64lriscv emulation
+# for both stages so the stage-1 target libraries and the stage-2 host tools
+# see the same linker.
+if [ "$arch" = riscv64 ]; then
+    mkdir -p "$WORK/build-tools"
+    ld_riscv=$WORK/build-tools/ld-riscv64
+    printf '#!/bin/sh\nexec "%s" -m elf64lriscv "$@"\n' "$ld_tool" > "$ld_riscv"
+    chmod +x "$ld_riscv"
+    ld_tool=$ld_riscv
 fi
 
 # Build-time target tools: on x86_64 the target is the same ELF machine as the
@@ -137,6 +180,67 @@ fi
 [ -f "$sysroot/lib/libm.a" ] || ar rcs "$sysroot/lib/libm.a"
 [ -f "$sysroot/lib/libpthread.a" ] || ar rcs "$sysroot/lib/libpthread.a"
 [ -f "$sysroot/lib/libg.a" ] || cp "$sysroot/lib/libm.a" "$sysroot/lib/libg.a"
+# The riscv ELF LIB_SPEC always adds -lgloss next to -lc; Astia's libc needs
+# no host I/O support, but the driver still asks for the archive.
+if [ "$arch" = riscv64 ] && [ ! -f "$sysroot/lib/libgloss.a" ]; then
+    ar rcs "$sysroot/lib/libgloss.a"
+fi
+
+# libstdc++ still compiles its C++98 sources with -std=gnu++98, while the
+# Astia libc headers are written for C++11 ([[noreturn]], static_assert).
+# Relax only the build-only sysroot copy; the libc package is untouched.
+if [ "$arch" = riscv64 ]; then
+python3 - "$sysroot/lib/include/astia/api/syscalls.h" \
+    "$sysroot/lib/include/astia/arch/signal_context.h" <<'PY'
+import pathlib
+import sys
+
+
+def patch(path, old, new, marker):
+    text = path.read_text()
+    if old in text:
+        path.write_text(text.replace(old, new, 1))
+    elif marker not in text:
+        raise SystemExit(f"{path.name}: C++98 guard anchor not found")
+
+
+patch(pathlib.Path(sys.argv[1]),
+      '#if defined(__cplusplus)\n'
+      '#if __cplusplus < 201103L\n'
+      '#error "astia/api/syscalls.h requires C++11 or later"\n'
+      '#endif\n',
+      '#if defined(__cplusplus)\n'
+      '#if __cplusplus < 201103L\n'
+      '/* build-only sysroot: libstdc++ C++98 sources include this header */\n'
+      '#endif\n',
+      'build-only sysroot')
+patch(pathlib.Path(sys.argv[1]),
+      '#if defined(__cplusplus)\n'
+      '#define ASTIA_NORETURN [[noreturn]]\n'
+      '#define ASTIA_STATIC_ASSERT(cond, msg) static_assert(cond, msg)\n',
+      '#if defined(__cplusplus) && __cplusplus >= 201103L\n'
+      '#define ASTIA_NORETURN [[noreturn]]\n'
+      '#define ASTIA_STATIC_ASSERT(cond, msg) static_assert(cond, msg)\n'
+      '#elif defined(__cplusplus)\n'
+      '#define ASTIA_NORETURN __attribute__((__noreturn__))\n'
+      '#define ASTIA_STATIC_ASSERT_CAT_(a, b) a##b\n'
+      '#define ASTIA_STATIC_ASSERT_CAT(a, b) ASTIA_STATIC_ASSERT_CAT_(a, b)\n'
+      '#define ASTIA_STATIC_ASSERT(cond, msg) \\\n'
+      '    typedef char ASTIA_STATIC_ASSERT_CAT(astia_static_assert_, __LINE__)[(cond) ? 1 : -1]\n',
+      '__attribute__((__noreturn__))')
+patch(pathlib.Path(sys.argv[2]),
+      '#if defined(__cplusplus)\n'
+      '#define ASTIA_RISCV64_SIGNAL_ASSERT(condition, message) static_assert(condition, message)\n',
+      '#if defined(__cplusplus) && __cplusplus >= 201103L\n'
+      '#define ASTIA_RISCV64_SIGNAL_ASSERT(condition, message) static_assert(condition, message)\n'
+      '#elif defined(__cplusplus)\n'
+      '#define ASTIA_RISCV64_SIGNAL_ASSERT_CAT_(a, b) a##b\n'
+      '#define ASTIA_RISCV64_SIGNAL_ASSERT_CAT(a, b) ASTIA_RISCV64_SIGNAL_ASSERT_CAT_(a, b)\n'
+      '#define ASTIA_RISCV64_SIGNAL_ASSERT(condition, message) \\\n'
+      '    typedef char ASTIA_RISCV64_SIGNAL_ASSERT_CAT(astia_signal_assert_, __LINE__)[(condition) ? 1 : -1]\n',
+      'astia_signal_assert_')
+PY
+fi
 
 # ---------------------------------------------------------------------------
 # libstdc++ refuses a bare-metal target in its generated configure.  The
@@ -249,6 +353,53 @@ PY
 fi
 
 # ---------------------------------------------------------------------------
+# libgcc's RISC-V division helpers branch from __divsi3 to the global
+# __divdi3.  In a shared libgcc that symbol is preemptible, and the linker
+# refuses a R_RISCV_BRANCH against it; use the hidden alias the file already
+# sets up for the other routines.
+# ---------------------------------------------------------------------------
+if [ "$arch" = riscv64 ]; then
+python3 - "$SOURCE/libgcc/config/riscv/div.S" <<'PY'
+import pathlib
+import sys
+
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+old = "  bne   a0, t0, __divdi3\n"
+new = "  bne   a0, t0, HIDDEN_JUMPTARGET(__divdi3)\n"
+if old in text:
+    text = text.replace(old, new, 1)
+elif new not in text:
+    raise SystemExit("div.S: __divdi3 branch not found")
+end = "FUNC_END (__divdi3)\n"
+if "HIDDEN_DEF (__divdi3)" not in text:
+    if end not in text:
+        raise SystemExit("div.S: __divdi3 end not found")
+    text = text.replace(end, end + "HIDDEN_DEF (__divdi3)\n", 1)
+path.write_text(text)
+PY
+
+# The driver's STARTFILE_SPEC always adds crt0.o, but libgcc's shared
+# library link runs the driver with -shared: crt0's non-PIC references
+# (__global_pointer$, environ) cannot be relocated in a shared object.
+# Shared links get their startup code from the C library they link against.
+python3 - "$SOURCE/gcc/config/riscv/elf.h" <<'PY'
+import pathlib
+import sys
+
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+old = '#define STARTFILE_SPEC "crt0%O%s crtbegin%O%s"\n'
+new = '#define STARTFILE_SPEC "%{!shared:crt0%O%s} crtbegin%O%s"\n'
+if old in text:
+    text = text.replace(old, new, 1)
+elif new not in text:
+    raise SystemExit("riscv/elf.h: STARTFILE_SPEC not found")
+path.write_text(text)
+PY
+fi
+
+# ---------------------------------------------------------------------------
 # The bare i386 ELF target has no assembler spec, so on an x86-64 build host
 # gas defaults to 64-bit mode, where even the i686 function prologue
 # (pushl %ebp) does not assemble.  It also inherits GCC's LP64 defaults for
@@ -333,6 +484,26 @@ elif arch == "i686":
     if old not in text:
         raise SystemExit("libgcc config.host: i686 elf case not found")
     path.write_text(text.replace(old, new, 1))
+elif arch == "riscv64":
+    # The bare RISC-V ELF target builds the unwinder but no shared libgcc.
+    # Add the ELF shared fragments *before* riscv/t-elf: t-slibgcc-elf-ver
+    # assigns SHLIB_MAPFILES while t-elf appends the RISC-V map, so both the
+    # unwinder and the bitint helpers stay exported.  Also build the PIC crt
+    # pieces the C++ runtime links with.
+    old = ('riscv*-*-*)\n'
+           '\ttmake_file="${tmake_file} riscv/t-softfp${host_address} t-softfp '
+           'riscv/t-elf riscv/t-elf${host_address}"\n'
+           '\textra_parts="$extra_parts crtbegin.o crtend.o crti.o crtn.o"\n')
+    new = ('riscv*-*-*)\n'
+           '\ttmake_file="${tmake_file} t-slibgcc t-slibgcc-gld '
+           't-slibgcc-elf-ver riscv/t-softfp${host_address} t-softfp '
+           'riscv/t-elf riscv/t-elf${host_address} t-crtstuff-pic"\n'
+           '\textra_parts="$extra_parts crtbegin.o crtend.o crti.o crtn.o '
+           'crtbeginS.o crtendS.o"\n')
+    if old in text:
+        path.write_text(text.replace(old, new, 1))
+    elif 't-slibgcc-elf-ver riscv/t-softfp' not in text:
+        raise SystemExit("libgcc config.host: riscv64 elf case not found")
 else:
     old = ('x86_64-*-elf* | x86_64-*-rtems*)\n'
            '\ttmake_file="$tmake_file i386/t-crtstuff t-crtstuff-pic t-libgcc-pic"\n')
@@ -447,7 +618,11 @@ cp "$libgcc_shared" "$s1/$target/lib/libgcc_s.so"
 
 shared_stdcpp=$WORK/libstdc++.so.6
 shared_extra=
-[ -f "$sysroot/lib/libm.so" ] && shared_extra="$sysroot/lib/libm.so"
+# The riscv64 libm stub is a soft-float object, which cannot be linked into
+# the lp64d C++ runtime; libstdc++'s math entry points resolve from libc.
+if [ "$arch" != riscv64 ] && [ -f "$sysroot/lib/libm.so" ]; then
+    shared_extra="$sysroot/lib/libm.so"
+fi
 "$ld_tool" -shared -soname libstdc++.so.6 -o "$shared_stdcpp" \
     "$crtbegin_s" \
     --whole-archive "$s1/$target/lib/libstdc++.a" --no-whole-archive \
@@ -486,7 +661,7 @@ for name in gmp mpfr mpc; do
     tar xf "$WORK/deps-src/$name.tar."* -C "$WORK/deps-src/$name" --strip-components=1
 done
 
-dep_cflags="-O2 -std=gnu99 -include stdio.h -D_GMP_H_HAVE_FILE=1"
+dep_cflags="-O2 -std=gnu99 -include stdio.h -D_GMP_H_HAVE_FILE=1 $dep_extra_flags"
 log "building GMP for $target"
 mkdir -p "$WORK/gmp-build"
 cd "$WORK/gmp-build"
@@ -546,9 +721,26 @@ s2=$WORK/stage2
 s2_build=$WORK/stage2-build
 mkdir -p "$s2_build"
 cd "$s2_build"
+# The host-tool flags belong to the Astia-side objects only.  They ride in
+# compiler wrappers instead of CFLAGS/CXXFLAGS: the top-level Makefile passes
+# the host flags down to the build-side libraries as well, where a flag like
+# -mcmodel=medany is meaningless to the x86_64 build compiler.  The wrapper
+# appends them after the caller's options so they win over makefile defaults.
+s2_cc=$s1_gcc
+s2_cxx=$s1_gxx
+if [ -n "$host_tool_cflags" ]; then
+    mkdir -p "$WORK/host-tools"
+    printf '#!/bin/sh\nexec "%s" "$@" %s\n' "$s1_gcc" "$host_tool_cflags" \
+        > "$WORK/host-tools/cc"
+    printf '#!/bin/sh\nexec "%s" "$@" %s\n' "$s1_gxx" "$host_tool_cxxflags" \
+        > "$WORK/host-tools/cxx"
+    chmod +x "$WORK/host-tools/cc" "$WORK/host-tools/cxx"
+    s2_cc=$WORK/host-tools/cc
+    s2_cxx=$WORK/host-tools/cxx
+fi
 if [ ! -f Makefile ]; then
 log "configuring stage 2"
-CC="$s1_gcc" CXX="$s1_gxx" \
+CC="$s2_cc" CXX="$s2_cxx" \
 CC_FOR_BUILD="$host_cc" CXX_FOR_BUILD="$host_cxx" \
 "$SOURCE/configure" \
     --build="$build_triple" --host="$target" --target="$target" \
@@ -566,7 +758,7 @@ CC_FOR_BUILD="$host_cc" CXX_FOR_BUILD="$host_cxx" \
 fi
 log "building stage 2 host tools"
 make -j"$jobs" all-gcc \
-    LDFLAGS="-static -Wl,-Bstatic $image_base_flag -no-pie"
+    LDFLAGS="-static -Wl,-Bstatic $image_base_flag $host_tool_ldflags -no-pie"
 make install-gcc DESTDIR="$s2"
 
 # ---------------------------------------------------------------------------
