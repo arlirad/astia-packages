@@ -1,7 +1,7 @@
 name: devd
 summary: "Astia device manager: loads kernel modules for unhandled devices"
 license: MIT
-architectures: [armv7]
+architectures: [x86_64, aarch64, armv7, i686, riscv64]
 binary: sbin/devd
 # No release tags yet: pin the archive to the main commit this port was built
 # from (06d878c) and bump version + URL together once upstream tags a release.
