@@ -1,7 +1,7 @@
 name: authd
 summary: "Astia authentication broker"
 license: MIT
-architectures: [x86_64, aarch64, armv7, riscv64]
+architectures: [x86_64, aarch64, armv7, riscv64, ppc32]
 binary: sbin/authd
 upstream:
   git: https://github.com/arlirad/authd.git

@@ -10,6 +10,7 @@ sysroot=${ASTIA_SYSROOT:?}
 crt0=${ASTIA_CRT0:-$sysroot/lib/crt0.o}
 clang=${CLANG:-clang}
 arch=${ASTIA_ARCH:-x86_64}
+pie_flags=-Wl,-pie
 case "$arch" in
     x86_64)
         target=${ASTIA_TARGET:-x86_64-unknown-elf}
@@ -79,11 +80,28 @@ case "$arch" in
         builtins_name=libclang_rt.builtins-powerpc64.a
         link_flags=-fuse-ld=lld
         ;;
+    ppc32)
+        # Link through the Linux triple so clang invokes ld.lld directly
+        # instead of delegating to the host GCC; -U__linux__ keeps the
+        # freestanding Astia headers on their non-Linux paths.
+        target=${ASTIA_TARGET:-powerpc-linux-gnu}
+        arch_flags="-m32 -mbig-endian -mno-altivec -mno-vsx -msoft-float -mabi=ibmlongdouble -U__linux__ -U__linux"
+        builtins_name=libclang_rt.builtins-powerpc.a
+        # The prebuilt libc.so leaves its 64-bit atomic helpers to the
+        # program; dash never calls them, so allow them unresolved.
+        link_flags="-fuse-ld=lld -Wl,--allow-shlib-undefined"
+        # The ppc32 crt0 is not position independent.
+        pie_flags=-Wl,--no-pie
+        # libc.so leaves the IBM double-double long double helpers to the
+        # program; the ppc32 softfp archive (installed by libc) provides them.
+        softfp=$sysroot/lib/libsoftfp-ppc32.a
+        ;;
     *)
         echo "dash: unknown ASTIA_ARCH '$arch'" >&2
         exit 1
         ;;
 esac
+softfp=${softfp:-}
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
 
 source=$(CDPATH= cd -- "$source" && pwd)
@@ -128,6 +146,10 @@ fi
 if [ -z "$builtins" ] && [ "$arch" = ppc64 ] &&
     command -v powerpc64-elf-gcc >/dev/null 2>&1; then
     builtins=$(powerpc64-elf-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = ppc32 ] &&
+    command -v powerpc-elf-gcc >/dev/null 2>&1; then
+    builtins=$(powerpc-elf-gcc -print-libgcc-file-name)
 fi
 if [ -z "$builtins" ]; then
     echo "dash: clang compiler builtins not found" >&2
@@ -203,7 +225,7 @@ EOF
 
 # config.site is shared by the ports: override the hardcoded little-endian
 # answer for the big-endian targets.
-if [ "$arch" = sparc ]; then
+if [ "$arch" = sparc ] || [ "$arch" = ppc32 ]; then
     echo ac_cv_c_bigendian=yes >>"$build/config.site"
 fi
 
@@ -216,8 +238,8 @@ CONFIG_SITE="$build/config.site" \
     --bindir=/usr/bin \
     CC="$compiler_launcher" \
     CFLAGS='-O2' \
-    LDFLAGS="$link_flags -nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib" \
-    LIBS="$build/optreset.o $build/dash_compat.o $config_compat_dir/crt0.o $config_compat_dir/libclang_rt.builtins.a $sysroot/lib/libc.so"
+    LDFLAGS="$link_flags -nostdlib -Wl,-Bdynamic $pie_flags -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib" \
+    LIBS="$build/optreset.o $build/dash_compat.o $config_compat_dir/crt0.o $config_compat_dir/libclang_rt.builtins.a $sysroot/lib/libc.so $softfp"
 
 make -C "$build" -j "$jobs"
 

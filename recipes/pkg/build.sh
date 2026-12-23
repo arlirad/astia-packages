@@ -35,6 +35,23 @@ if [ "${ASTIA_ARCH:-x86_64}" = riscv64 ]; then
         "$SOURCE/build.sh"
 fi
 
+if [ "${ASTIA_ARCH:-x86_64}" = ppc32 ]; then
+    # The ppc32 libc exports no math functions yet; sqlite's static archive
+    # references fabs, so link the compat shim right after it.
+    ppc_resource=$("${CLANG:-clang}" --target=powerpc-linux-gnu \
+        -print-resource-dir)
+    "${CLANG:-clang}" --target=powerpc-linux-gnu \
+        -m32 -mbig-endian -mno-altivec -mno-vsx -msoft-float \
+        -mabi=ibmlongdouble -U__linux__ -U__linux -ffreestanding \
+        -fno-builtin -fPIC -nostdinc -isystem "$ppc_resource/include" \
+        -isystem "$PREFIX/lib/include" \
+        -c "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/../common/compat/math32.c" \
+        -o "$WORK/math32.o"
+    llvm-ar rcs "$PREFIX/lib/libm32.a" "$WORK/math32.o"
+    python3 "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/../common/ppc32-upstream.py" \
+        "$SOURCE/build.sh"
+fi
+
 PKG_BUILD="$WORK/build" ASTIA_SYSROOT="$PREFIX" ASTIA_CRT0="$PREFIX/lib/crt0.o" \
 ASTIA_ARCH="${ASTIA_ARCH:-x86_64}" JOBS="${JOBS:-4}" \
     sh "$SOURCE/build.sh"

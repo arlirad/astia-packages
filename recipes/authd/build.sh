@@ -110,5 +110,76 @@ patch("build.sh", '-Wl,-rpath-link,"$sysroot/lib" \\',
 PATCH
 fi
 
+# ppc32: big-endian e500v2 soft-float.  The executable links libc.so, which
+# leaves its long-double and atomic helpers to the program, so allow them
+# unresolved and add the ppc32 softfp archive.  The startup object is not
+# position independent and the PAM shim must not combine -shared with the
+# Linux triple's PIE default.
+if [ "${ASTIA_ARCH:-x86_64}" = ppc32 ]; then
+    # The ppc32 libc exports no math functions yet; sqlite's static archive
+    # references fabs, so link the small compat shim right after it.
+    ppc_resource=$("${CLANG:-clang}" --target=powerpc-linux-gnu \
+        -print-resource-dir)
+    "${CLANG:-clang}" --target=powerpc-linux-gnu \
+        -m32 -mbig-endian -mno-altivec -mno-vsx -msoft-float \
+        -mabi=ibmlongdouble -U__linux__ -U__linux -ffreestanding \
+        -fno-builtin -fPIC -nostdinc -isystem "$ppc_resource/include" \
+        -isystem "$PREFIX/lib/include" \
+        -c "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/../common/compat/math32.c" \
+        -o "$WORK/math32.o"
+    llvm-ar rcs "$WORK/libm32.a" "$WORK/math32.o"
+    python3 - "$SOURCE" "$WORK/libm32.a" <<'PATCH'
+import sys
+
+root = sys.argv[1]
+math32 = sys.argv[2]
+
+
+def patch(old, new, every=False):
+    path = root + "/build.sh"
+    text = open(path).read()
+    assert old in text, old[:60]
+    open(path, "w").write(text.replace(old, new) if every
+                         else text.replace(old, new, 1))
+
+
+patch("""    *)
+        echo "authd: unknown ASTIA_ARCH '$arch'" >&2
+        exit 1
+        ;;
+esac""",
+      """    ppc32)
+        target=${ASTIA_TARGET:-powerpc-linux-gnu}
+        arch_flags="-m32 -mbig-endian -mno-altivec -mno-vsx -msoft-float -mabi=ibmlongdouble -U__linux__ -U__linux"
+        builtins_glob=libclang_rt.builtins-powerpc.a
+        ;;
+    *)
+        echo "authd: unknown ASTIA_ARCH '$arch'" >&2
+        exit 1
+        ;;
+esac""")
+
+patch("""if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
+    builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi""",
+      """if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
+    builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = ppc32 ]; then
+    builtins=$(powerpc-elf-gcc -print-libgcc-file-name)
+fi""")
+
+patch('-Wl,-rpath-link,"$sysroot/lib" \\',
+      '-Wl,-rpath-link,"$sysroot/lib" -Wl,--allow-shlib-undefined \\')
+patch('"$sysroot/lib/libsqlite3.a" "$sysroot/lib/libdbus-1.so.3"',
+      f'"$sysroot/lib/libsqlite3.a" "{math32}" "$sysroot/lib/libdbus-1.so.3"')
+patch('"$sysroot/lib/libc.so" "$builtins"',
+      '"$sysroot/lib/libc.so" "$sysroot/lib/libsoftfp-ppc32.a" "$builtins"',
+      every=True)
+patch('-Wl,-pie', '-Wl,--no-pie')
+patch('-Wl,-shared', '-shared')
+PATCH
+fi
+
 ASTIA_ARCH=${ASTIA_ARCH:-x86_64} ASTIA_SYSROOT=$PREFIX \
     ASTIA_CRT0=$PREFIX/lib/crt0.o sh "$SOURCE/build.sh"

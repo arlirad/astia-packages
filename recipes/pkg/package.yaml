@@ -1,7 +1,7 @@
 name: pkg
 summary: "Astia package manager"
 license: MIT
-architectures: [x86_64, aarch64, armv7, i686, riscv64]
+architectures: [x86_64, aarch64, armv7, i686, riscv64, ppc32]
 binary: bin/pkg
 upstream:
   git: https://github.com/arlirad/pkg.git

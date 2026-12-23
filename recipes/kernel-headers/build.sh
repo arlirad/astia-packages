@@ -9,11 +9,16 @@ set -eu
 test -f "$SOURCE/include/astia/api/syscalls.h"
 
 # The include/arch/<arch> overlay carries the target's ABI headers (the raw
-# syscall trap, the signal context); merge it over the shared tree.
+# syscall trap, the signal context); merge it over the shared tree.  The
+# kernel tree names the ppc32 port "ppc".
 arch=${ASTIA_ARCH:-x86_64}
-if [ -d "$SOURCE/include/arch/$arch/astia" ]; then
+kernel_arch=$arch
+if [ "$arch" = ppc32 ]; then
+    kernel_arch=ppc
+fi
+if [ -d "$SOURCE/include/arch/$kernel_arch/astia" ]; then
     mkdir -p "$WORK/arch/include"
-    cp -R "$SOURCE/include/arch/$arch/astia" "$WORK/arch/include/"
+    cp -R "$SOURCE/include/arch/$kernel_arch/astia" "$WORK/arch/include/"
 fi
 
 major=${VERSION%%.*}

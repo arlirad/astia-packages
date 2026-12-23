@@ -1,7 +1,7 @@
 name: daemond
 summary: "Astia service supervisor"
 license: MIT
-architectures: [x86_64, aarch64, armv7, i686, mips, sparc, riscv64]
+architectures: [x86_64, aarch64, armv7, i686, mips, sparc, riscv64, ppc32]
 static: true
 binary: sbin/daemond
 upstream:
