@@ -34,7 +34,7 @@ case "$arch" in
     i686)
         target=${ASTIA_TARGET:-i686-linux-gnu}
         perl_target=i686-linux-gnu
-        arch_flags="-mstackrealign"
+        arch_flags="-mstackrealign -ftls-model=initial-exec"
         builtins_glob=libclang_rt.builtins-i386.a
         # The i686 libc exports no math functions yet.
         extra_math=$build/math32.o
