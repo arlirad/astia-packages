@@ -12,6 +12,7 @@ groups:
     - authd
     - sessiond
     - mountd
+    - devd
     - ld
     - libc
     - astiautils
