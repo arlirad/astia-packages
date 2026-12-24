@@ -5,6 +5,8 @@ set -eu
 
 : "${SOURCE:?}" "${WORK:?}" "${PREFIX:?}"
 
+common=$(CDPATH= cd -- "$(dirname -- "$0")/../common" && pwd)
+. "$common/arch.sh"
 root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 build=${WORK:?}/build
 source=$SOURCE
@@ -56,13 +58,31 @@ case "$arch" in
         # only has the double-precision floor(), so link a shim.
         extra_runtime=$build/floorf.o
         ;;
+    ppc32)
+        target=${ASTIA_TARGET:-powerpc-unknown-elf}
+        link_target=powerpc-unknown-linux-gnu
+        arch_flags="-m32 -mbig-endian -mno-altivec -mno-vsx -msoft-float -mabi=ibmlongdouble -U__linux__ -U__linux -Wl,--allow-shlib-undefined"
+        builtins_glob=libclang_rt.builtins-powerpc.a
+        link_flags="-fuse-ld=lld -Wl,--allow-shlib-undefined"
+        # The backend calls floorf for htop's float rounding; the Astia libc
+        # only has the double-precision floor(), so link a shim.
+        extra_runtime=$build/math32.o
+        pie_flags=-Wl,--no-pie
+        softfp=$sysroot/lib/libsoftfp-ppc32.a
+        ;;
     *) echo "htop: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
+link_target=${link_target:-$target}
+softfp=${softfp:-}
+pie_flags=${pie_flags:--Wl,-pie}
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
 
 source=$(CDPATH= cd -- "$source" && pwd)
 resource_dir=$("$clang" --target="$target" -print-resource-dir)
-builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit)
+builtins=$(astia_builtins_archive "$resource_dir") || {
+    echo "htop: compiler runtime archive missing" >&2
+    exit 1
+}
 if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
 fi
@@ -79,11 +99,11 @@ mkdir -p "$build"
 cat >"$build/astia-cc" <<WRAP
 #!/bin/sh
 case " \$* " in
-  *" -c "*|*" -E "*|*" -S "*) runtime="" ;;
-  *" -shared "*) runtime="-nostdlib -Wl,-shared -Wl,--sysroot=$sysroot" ;;
-  *) runtime="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib -Wl,--sysroot=$sysroot $crt0 $builtins $extra_runtime $sysroot/lib/libc.so" ;;
+  *" -c "*|*" -E "*|*" -S "*) target_flag="--target=$target"; runtime="" ;;
+  *" -shared "*) target_flag="--target=$link_target"; runtime="-nostdlib -Wl,-shared -Wl,--sysroot=$sysroot" ;;
+  *) target_flag="--target=$link_target"; runtime="-nostdlib -Wl,-Bdynamic -Wl,-pie $pie_flags -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib -Wl,--sysroot=$sysroot $crt0 $builtins $extra_runtime $sysroot/lib/libc.so $softfp" ;;
 esac
-exec $clang --target=$target -Wno-unused-command-line-argument -D_POSIX_C_SOURCE=200809L -D_GNU_SOURCE -ffreestanding -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags -nostdinc -isystem "$resource_dir/include" -isystem "$sysroot/lib/include" ${extra_include:-} \$runtime -L"$sysroot/lib" "\$@"
+exec $clang \$target_flag -Wno-unused-command-line-argument -D_POSIX_C_SOURCE=200809L -D_GNU_SOURCE -ffreestanding -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags -nostdinc -isystem "$resource_dir/include" -isystem "$sysroot/lib/include" ${extra_include:-} \$runtime -L"$sysroot/lib" "\$@"
 WRAP
 chmod +x "$build/astia-cc"
 
@@ -93,6 +113,10 @@ double floor(double);
 float floorf(float value) { return (float) floor((double) value); }
 SHIM
     "$build/astia-cc" -c "$build/floorf.c" -o "$build/floorf.o"
+fi
+
+if [ "$arch" = ppc32 ]; then
+    "$build/astia-cc" -c "$root/../common/compat/math32.c" -o "$build/math32.o"
 fi
 
 if [ "$arch" = i686 ] || [ "$arch" = armv7 ]; then

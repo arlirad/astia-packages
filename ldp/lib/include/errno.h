@@ -23,6 +23,10 @@
 
 #include <astia/api/errno.h>
 
+#ifndef ENOTBLK
+#define ENOTBLK ENOTBLK
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #if __cplusplus >= 201103L

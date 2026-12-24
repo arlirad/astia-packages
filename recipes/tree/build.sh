@@ -4,6 +4,9 @@ set -eu
 
 : "${SOURCE:?}" "${WORK:?}" "${PREFIX:?}"
 
+common=$(CDPATH= cd -- "$(dirname -- "$0")/../common" && pwd)
+. "$common/arch.sh"
+root=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 source=$(CDPATH= cd -- "$SOURCE" && pwd)
 sysroot=${PREFIX:?}
 crt0=$sysroot/lib/crt0.o
@@ -38,8 +41,21 @@ case "$arch" in
         builtins_glob=libclang_rt.builtins-riscv64.a
         link_flags="-fuse-ld=lld -Wl,--allow-shlib-undefined"
         ;;
+    ppc32)
+        target=${ASTIA_TARGET:-powerpc-unknown-elf}
+        link_target=powerpc-unknown-linux-gnu
+        arch_flags="-m32 -mbig-endian -mno-altivec -mno-vsx -msoft-float -mabi=ibmlongdouble -U__linux__ -U__linux"
+        builtins_glob=libclang_rt.builtins-powerpc.a
+        link_flags="-fuse-ld=lld -Wl,--allow-shlib-undefined"
+        pie_flags=-Wl,--no-pie
+        softfp=$sysroot/lib/libsoftfp-ppc32.a
+        ;;
     *) echo "tree: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
+link_target=${link_target:-$target}
+link_flags=${link_flags:-}
+softfp=${softfp:-}
+pie_flags=${pie_flags:--Wl,-pie}
 clang=${CLANG:-clang}
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
 
@@ -53,7 +69,10 @@ jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
 }
 
 resource_dir=$("$clang" --target="$target" -print-resource-dir)
-builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit)
+builtins=$(astia_builtins_archive "$resource_dir") || {
+    echo "tree: compiler runtime archive missing" >&2
+    exit 1
+}
 if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
 fi
@@ -76,7 +95,11 @@ mkdir -p "$build"
 
 cat >"$build/astia-cc" <<WRAP
 #!/bin/sh
-exec $clang --target=$target -D_POSIX_C_SOURCE=200809L -ffreestanding \
+case " \$* " in
+  *" -c "*|*" -E "*|*" -S "*) target=$target ;;
+  *) target=$link_target ;;
+esac
+exec $clang --target=\$target -D_POSIX_C_SOURCE=200809L -ffreestanding \
 -fno-builtin -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables \
 $arch_flags -nostdinc -isystem "$resource_dir/include" \
 -isystem "$sysroot/lib/include" -L"$sysroot/lib" "\$@"
@@ -97,9 +120,9 @@ fi
 
 make -j"$jobs" tree CC="$build/astia-cc" \
     CFLAGS="-O2" \
-    LDFLAGS="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start \
+    LDFLAGS="-nostdlib -Wl,-Bdynamic -Wl,-pie $pie_flags -Wl,-e,_start \
 -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,$sysroot/lib \
-$crt0 $sysroot/lib/libc.so $builtins $ld_extra -Wl,--no-as-needed -s"
+$crt0 $sysroot/lib/libc.so $softfp $builtins $link_flags $ld_extra -Wl,--no-as-needed -s"
 
 test -x "$source/tree" || {
     echo "tree: build did not produce tree" >&2
