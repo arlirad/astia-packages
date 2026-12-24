@@ -7,6 +7,9 @@ set -eu
 
 # Build against the installed libc package root rather than an external
 # sysroot; the package installs headers under lib/include.
+common=$(CDPATH= cd -- "$(dirname -- "$0")/../common" && pwd)
+. "$common/arch.sh"
+root=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 ASTIA_SYSROOT=$PREFIX
 ASTIA_CRT0=$PREFIX/lib/crt0.o
 
@@ -44,8 +47,19 @@ case "$arch" in
         builtins_glob=libclang_rt.builtins-riscv64.a
         link_flags="-fuse-ld=lld -Wl,--allow-shlib-undefined"
         ;;
+    ppc32)
+        target=${ASTIA_TARGET:-powerpc-unknown-elf}
+        link_target=powerpc-unknown-linux-gnu
+        arch_flags="-m32 -mbig-endian -mno-altivec -mno-vsx -msoft-float -mabi=ibmlongdouble -U__linux__ -U__linux -ftls-model=initial-exec"
+        builtins_glob=libclang_rt.builtins-powerpc.a
+        binutils_targets=powerpc-elf
+        link_flags="-fuse-ld=lld -Wl,--allow-shlib-undefined"
+        pie_flags=-Wl,--no-pie
+        ;;
     *) echo "binutils: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
+link_target=${link_target:-$target}
+pie_flags=${pie_flags:--Wl,-pie}
 
 : "${binutils_target:=$target}"
 : "${binutils_targets:=$arch-elf}"
@@ -55,7 +69,10 @@ host_cc=${CC_FOR_BUILD:-cc}
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
 
 resource_dir=$($clang --target="$target" -print-resource-dir)
-builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit)
+builtins=$(astia_builtins_archive "$resource_dir") || {
+    echo "binutils: compiler runtime archive missing" >&2
+    exit 1
+}
 if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
 fi
@@ -90,14 +107,22 @@ cat >"$cc" <<WRAPPER
 link=1
 shared=0
 reloc=0
+input=0
 for arg in "\$@"; do
     case "\$arg" in
         -c|-S|-E|-M|-MM|-fsyntax-only) link=0 ;;
         -shared) shared=1 ;;
         -r) reloc=1 ;;
+        -*) ;;
+        *) if [ -e "\$arg" ]; then input=1; fi ;;
     esac
 done
-base="$clang --target=$target -U__linux__ -ffreestanding -fno-builtin \\
+# Version probes (-v, -V, -qversion) carry no input file; do not turn them
+# into a link against the Astia startup object.
+if [ "\$input" = 0 ]; then link=0; fi
+driver_target=$target
+if [ "\$link" = 1 ]; then driver_target=$link_target; fi
+base="$clang --target=\$driver_target -U__linux__ -ffreestanding -fno-builtin \\
     -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags -fPIC \\
     -nostdinc -isystem $resource_dir/include -isystem $ASTIA_SYSROOT/lib/include"
 if [ "\$link" = 0 ]; then exec \$base "\$@"; fi
@@ -117,11 +142,11 @@ for arg in "\$@"; do
     esac
 done
 exec \$base -nostdlib -Wl,-Bdynamic -Wl,--allow-shlib-undefined \\
-    -Wl,-pie -Wl,-e,_start \\
+    -Wl,-pie $pie_flags -Wl,-e,_start \\
     -Wl,--dynamic-linker=/lib/ld.astia.so \\
     -Wl,-rpath-link,"$ASTIA_SYSROOT/lib" -Wl,-z,noexecstack \\
     \$unresolved -L"$ASTIA_SYSROOT/lib" "\$@" \\
-    "$ASTIA_CRT0" "$builtins" "$WORK/compat.o" "$ASTIA_SYSROOT/lib/libc.so"
+    "$ASTIA_CRT0" "$builtins" "$WORK/compat.o" "$WORK/math32.o" "$ASTIA_SYSROOT/lib/libc.so"
 WRAPPER
 chmod +x "$cc"
 
@@ -236,6 +261,8 @@ __attribute__((weak)) int getrusage(int who, struct rusage* usage) {
 COMPAT
 
 "$cc" -O2 -c "$WORK/compat.c" -o "$WORK/compat.o"
+# The Astia libm is a stub; the compat implementations cover what bfd probes.
+"$cc" -O2 -c "$common/compat/math32.c" -o "$WORK/math32.o"
 
 obj=$WORK/build
 mkdir -p "$obj"

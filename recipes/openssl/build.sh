@@ -6,6 +6,8 @@ set -eu
 
 : "${SOURCE:?}" "${STAGING:?}" "${WORK:?}" "${VERSION:?}" "${PREFIX:?}"
 
+common=$(CDPATH= cd -- "$(dirname -- "$0")/../common" && pwd)
+. "$common/arch.sh"
 clang=${CLANG:-clang}
 arch=${ASTIA_ARCH:-x86_64}
 case "$arch" in
@@ -49,13 +51,44 @@ case "$arch" in
         openssl_target=linux64-riscv64
         base_flag="-Wl,-no-pie -Wl,--image-base=0xFFFFFFC000000000"
         ;;
+    ppc32)
+        target=${ASTIA_TARGET:-powerpc-unknown-elf}
+        link_target=powerpc-unknown-linux-gnu
+        arch_flags="-m32 -mbig-endian -mno-altivec -mno-vsx -msoft-float -mabi=ibmlongdouble -U__linux__ -U__linux"
+        builtins_glob=libclang_rt.builtins-powerpc.a
+        link_flags="-fuse-ld=lld -Wl,--allow-shlib-undefined"
+        openssl_target=linux-ppc
+        base_flag="-Wl,-no-pie -Wl,--image-base=0xFFFFFFC000000000"
+        pie_flags=-Wl,--no-pie
+        ;;
     *) echo "openssl: unknown ASTIA_ARCH '$arch'" >&2; exit 1 ;;
 esac
+link_target=${link_target:-$target}
 
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
 
 resource_dir=$($clang --target="$target" -print-resource-dir)
-builtins=$(find "$resource_dir" -name "$builtins_glob" -print -quit 2>/dev/null || true)
+builtins=$(astia_builtins_archive "$resource_dir") || {
+    echo "openssl: compiler runtime archive missing" >&2
+    exit 1
+}
+pic_builtins=$builtins
+integer_builtins=
+if [ "$arch" = ppc32 ] && [ -f "$PREFIX/lib/libsoftfp-ppc32.a" ]; then
+    pic_builtins=$PREFIX/lib/libsoftfp-ppc32.a
+    integer_builtins=$WORK/libgcc-integer-ppc32.a
+    integer_dir=$WORK/libgcc-integer-ppc32
+    rm -rf "$integer_dir" "$integer_builtins"
+    mkdir -p "$integer_dir"
+    for member in _divdi3.o _moddi3.o _udivdi3.o _umoddi3.o; do
+        if ! ar t "$builtins" | grep -Fxq "$member"; then
+            echo "openssl: PPC libgcc is missing $member" >&2
+            exit 1
+        fi
+        ar p "$builtins" "$member" >"$integer_dir/$member"
+    done
+    ar rcs "$integer_builtins" "$integer_dir"/*.o
+fi
 if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
 fi
@@ -82,18 +115,21 @@ fi
 cc=$WORK/astia-cc
 cat >"$cc" <<EOF
 #!/bin/sh
-base="-L$WORK/stubs --target=$target -U__linux__ -U__linux -ffreestanding -fno-builtin -fno-stack-protector -fno-asynchronous-unwind-tables -ftls-model=initial-exec $arch_flags -nostdinc -isystem $resource_dir/include -isystem $PREFIX/lib/include"
+base="-L$WORK/stubs -U__linux__ -U__linux -ffreestanding -fno-builtin -fno-stack-protector -fno-asynchronous-unwind-tables -ftls-model=initial-exec $arch_flags -nostdinc -isystem $resource_dir/include -isystem $PREFIX/lib/include"
 pre=""
 libs=""
+target_flag="--target=$target"
 case " \$* " in
   *" -c "*|*" -E "*|*" -S "*) ;;
   *" -shared "*)
+    target_flag="--target=$link_target"
     # clang's bare-metal driver drops -shared and defaults to static archives.
     pre="-Wl,-Bdynamic -Wl,--as-needed"
-    libs="-Wl,-shared $builtins" ;;
-  *) libs="$PREFIX/lib/crt0.o $PREFIX/lib/libastia_libc.a $builtins $base_flag" ;;
+    libs="-Wl,-shared $pic_builtins $integer_builtins" ;;
+  *) target_flag="--target=$link_target"
+     libs="$PREFIX/lib/crt0.o $PREFIX/lib/libastia_libc.a $builtins $base_flag" ;;
 esac
-exec $clang $link_flags \$base -nostdlib \$pre "\$@" \$libs
+exec $clang $link_flags \$target_flag \$base -nostdlib \$pre "\$@" \$libs
 EOF
 chmod +x "$cc"
 
