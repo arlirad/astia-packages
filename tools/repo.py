@@ -57,6 +57,30 @@ def run(command, **kwargs):
     return result
 
 
+def retry_subprocess(command, attempts=4, delay=2, **kwargs):
+    result = None
+
+    for attempt in range(attempts):
+        result = subprocess.run(command, **kwargs)
+
+        if result.returncode == 0:
+            return result
+
+        if attempt + 1 < attempts:
+            time.sleep(delay * (attempt + 1))
+
+    return result
+
+
+def run_with_retry(command, **kwargs):
+    result = retry_subprocess(command, **kwargs)
+
+    if result.returncode != 0:
+        die(f"command failed ({result.returncode}): {' '.join(map(str, command))}")
+
+    return result
+
+
 def expand(value, environment):
     """Expand ${NAME:-default} against the environment."""
 
@@ -278,8 +302,8 @@ def load_index_repo(repo, arch):
 
 def upstream_tags(recipe):
     url = recipe["upstream"]["git"]
-    result = subprocess.run(["git", "ls-remote", "--tags", "--refs", url],
-                            text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    result = retry_subprocess(["git", "ls-remote", "--tags", "--refs", url],
+                              text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
     if result.returncode != 0:
         die(f"cannot list tags of {url}: {result.stderr.strip()}")
@@ -325,7 +349,7 @@ def github_releases(recipe, config):
         command += ["-H", f"Authorization: Bearer {token}"]
 
     command.append(api)
-    releases = json.loads(run(command, text=True, stdout=subprocess.PIPE).stdout)
+    releases = json.loads(run_with_retry(command, text=True, stdout=subprocess.PIPE).stdout)
 
     candidates = []
 
@@ -351,7 +375,8 @@ def github_releases(recipe, config):
 def listed_version(recipe):
     """Newest stable archive in an upstream directory listing."""
     upstream = recipe["upstream"]
-    page = run(["curl", "-fsSL", upstream["url"]], text=True, stdout=subprocess.PIPE).stdout
+    page = run_with_retry(["curl", "-fsSL", upstream["url"]],
+                          text=True, stdout=subprocess.PIPE).stdout
     pattern = re.compile(upstream["pattern"])
     candidates = []
 
@@ -420,7 +445,7 @@ def fetch(recipe, version, work):
     target = work / pathlib.PurePosixPath(url).name
 
     print(f"repo: fetching {url}")
-    run(["curl", "-fsSL", "--max-time", "300", "-o", str(target), url])
+    run_with_retry(["curl", "-fsSL", "--max-time", "300", "-o", str(target), url])
 
     digest = hashlib.sha256(target.read_bytes()).hexdigest()
     print(f"repo: sha256 {digest}  {target.name}")
