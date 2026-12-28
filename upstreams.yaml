@@ -45,6 +45,7 @@ recipes:
   - sqlite
   - ncurses
   - sysutils
+  - ukify
   - tar
   - wget
   - xz

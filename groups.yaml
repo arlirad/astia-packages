@@ -19,6 +19,7 @@ groups:
     - libstdc++
     - coreutils
     - sysutils
+    - ukify
     - util-linux
     - netctl
     - netutils
