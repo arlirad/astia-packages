@@ -1,0 +1,36 @@
+name: Publish package
+
+on:
+  workflow_call:
+    inputs:
+      repository:
+        description: GitHub repository full name (owner/name)
+        required: true
+        type: string
+      tag:
+        description: Release tag that was published
+        required: true
+        type: string
+    secrets:
+      ASTIA_PACKAGES_TOKEN:
+        required: true
+
+permissions: {}
+
+jobs:
+  trigger:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Ask astia-packages to build the release
+        env:
+          TOKEN: ${{ secrets.ASTIA_PACKAGES_TOKEN }}
+          REPOSITORY: ${{ inputs.repository }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          payload=$(python3 -c 'import json, os; print(json.dumps({"repository": os.environ["REPOSITORY"], "tag": os.environ["TAG"]}))')
+          curl -fsS --retry 5 --retry-delay 5 --retry-all-errors \
+            -X POST https://publish.astia.nodivia.pl/build \
+            -H "Authorization: Bearer ${TOKEN}" \
+            -H "Content-Type: application/json" \
+            --data "$payload"
