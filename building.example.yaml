@@ -1,8 +1,6 @@
 # Copy to building.yaml (git-ignored) and point at your local astia checkout.
 astia:
   root: /path/to/astia
-  sysroot: /path/to/astia/build/sysroot
-  crt0: /path/to/astia/build/crt0.o
   pkg: /path/to/astia/build/pkg_host
 
 # Optional: raises the GitHub API rate limit used to discover releases.
@@ -12,14 +10,19 @@ github:
 
 # Optional per-architecture build toolchains.
 # Each entry configures:
-#   cc:  clang command for the target (fallback: CLANG env, then clang)
-#   gcc: optional cross-GCC used by recipes for libgcc/builtins.  A path
-#        containing "/" contributes its parent directory to the build PATH;
-#        a bare name is resolved from PATH (and fails clearly if missing).
-#   bin: optional directory or list of directories prepended to PATH.
+#   cc:      clang command for the target (fallback: CLANG env, then clang)
+#   gcc:     optional cross-GCC used by recipes for libgcc/builtins.  A path
+#            containing "/" contributes its parent directory to the build PATH;
+#            a bare name is resolved from PATH (and fails clearly if missing).
+#   bin:     optional directory or list of directories prepended to PATH.
+#   sysroot: optional seeded sysroot for this architecture; omitted means the
+#            dependencies installed into the build prefix are the sysroot.
+#   crt0:    optional startup object; omitted means <prefix>/lib/crt0.o.
 toolchains:
   x86_64:
     cc: clang
+    sysroot: /path/to/astia/build/sysroot
+    crt0: /path/to/astia/build/crt0.o
   aarch64:
     cc: clang
     gcc: aarch64-linux-gnu-gcc
@@ -31,9 +34,11 @@ toolchains:
   riscv64:
     cc: clang
     gcc: riscv64-linux-gnu-gcc
+    sysroot: /path/to/prebuilt/riscv64/sysroot
   ppc32:
     cc: clang
     gcc: /path/to/cross/powerpc-elf/install/bin/powerpc-elf-gcc
+    sysroot: /path/to/prebuilt/ppc32/sysroot
   mips:
     cc: clang
     gcc: /path/to/cross/mips-elf/install/bin/mips-elf-gcc

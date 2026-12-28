@@ -138,10 +138,8 @@ def load_config():
 
     config["toolchains"] = validate_toolchains(config.get("toolchains", {}))
 
-    # Recipes reference these as ${ASTIA_ROOT} etc.; keep one source of truth.
+    # Recipes reference this as ${ASTIA_ROOT}; keep one source of truth.
     os.environ.setdefault("ASTIA_ROOT", config["astia"]["root"])
-    os.environ.setdefault("ASTIA_SYSROOT", config["astia"]["sysroot"])
-    os.environ.setdefault("ASTIA_CRT0", config["astia"]["crt0"])
 
     return config
 
@@ -160,11 +158,11 @@ def validate_toolchains(value):
         if not isinstance(entry, dict):
             die(f"building.yaml: toolchain for {arch} must be a mapping")
 
-        unknown = sorted(set(entry) - {"cc", "gcc", "bin"})
+        unknown = sorted(set(entry) - {"cc", "gcc", "bin", "sysroot", "crt0"})
         if unknown:
             die(f"building.yaml: toolchain for {arch} has unknown key(s): {', '.join(unknown)}")
 
-        for key in ("cc", "gcc"):
+        for key in ("cc", "gcc", "sysroot", "crt0"):
             item = entry.get(key)
             if item is not None and (not isinstance(item, str) or not item):
                 die(f"building.yaml: toolchain for {arch}: {key} must be a non-empty string")
@@ -224,7 +222,16 @@ def resolve_toolchain(arch, config):
         elif shutil.which(cc, path=effective_path) is None:
             die(f"toolchain {arch}: cc not found in PATH: {cc}")
 
-    return {"cc": cc, "gcc": gcc, "path": prefixes}
+    sysroot = entry.get("sysroot")
+    if sysroot is not None and not pathlib.Path(sysroot).is_dir():
+        die(f"toolchain {arch}: sysroot directory does not exist: {sysroot}")
+
+    crt0 = entry.get("crt0")
+    if crt0 is not None and not pathlib.Path(crt0).is_file():
+        die(f"toolchain {arch}: crt0 object does not exist: {crt0}")
+
+    return {"cc": cc, "gcc": gcc, "path": prefixes, "sysroot": sysroot,
+            "crt0": crt0}
 
 
 def load_recipe(name):
@@ -550,11 +557,12 @@ def build(name, config, force=False):
             "VERSION": version,
             "UPSTREAM_VERSION": upstream,
             "ASTIA_ROOT": config["astia"]["root"],
-            "ASTIA_SYSROOT": config["astia"]["sysroot"],
-            # building.yaml's crt0 belongs to the primary architecture's
-            # integration image; a cross build uses the libc it just installed.
-            "ASTIA_CRT0": config["astia"]["crt0"] if arch == "x86_64"
-                          else str(prefix / "lib/crt0.o"),
+            # A toolchain may name a seeded sysroot/startup object (the
+            # riscv64 and ppc32 libc seeds, or the x86_64 integration image);
+            # otherwise the dependencies installed into this prefix are the
+            # target sysroot and libc supplies its own crt0.
+            "ASTIA_SYSROOT": toolchain["sysroot"] or str(prefix),
+            "ASTIA_CRT0": toolchain["crt0"] or str(prefix / "lib/crt0.o"),
             "ASTIA_ARCH": arch,
             "CLANG": clang,
         })
