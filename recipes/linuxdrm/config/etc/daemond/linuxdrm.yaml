@@ -1,0 +1,7 @@
+description: DRM render node kernel module
+exec: /bin/sh
+args:
+  - -c
+  - '[ -e /dev/dri/renderD128 ] || /bin/modopen /mod/linuxdrm.km'
+restart: on-failure
+restart-limit: 2

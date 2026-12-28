@@ -13,6 +13,7 @@ groups:
     - sessiond
     - mountd
     - devd
+    - linuxdrm
     - ld
     - libc
     - astiautils
