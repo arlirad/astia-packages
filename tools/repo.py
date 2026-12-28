@@ -3,7 +3,8 @@
 
 Reads `upstreams.yaml`, resolves the newest upstream release for each recipe,
 cross-builds it against an Astia checkout, verifies the result with the native
-`pkg`, and publishes new packages with one commit per package.
+`pkg`, and publishes new packages with one commit per package listing the
+architectures that built and verified.
 
 Run it locally: this is deliberately not a CI job.  ``--dry-run`` stops before
 committing.
@@ -28,9 +29,12 @@ import yaml
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 
+class RepoError(Exception):
+    pass
+
+
 def die(message):
-    print(f"repo: {message}", file=sys.stderr)
-    sys.exit(1)
+    raise RepoError(message)
 
 
 def run(command, **kwargs):
@@ -707,24 +711,41 @@ def verify(name, config):
         shutil.rmtree(root, ignore_errors=True)
 
 
-def publish(name, config, dry_run=False):
-    index = load_index_repo(ROOT, config["arch"])
-    versions = index.get("packages", {}).get(name, {}).get("versions", {})
-    version = sorted(versions, key=semver_key)[-1]
-    arch = config["arch"]
+def publish(name, built, dry_run=False):
+    if not built:
+        return
 
-    message = f"pkg({name}): {version}"
+    versions = {version for _, version in built}
+    if len(versions) != 1:
+        die(f"cannot publish {name} with mixed versions: "
+            f"{', '.join(sorted(versions))}")
+
+    version = built[0][1]
+    arches = [arch for arch, _ in built]
+    message = f"pkg({name}): {version} {'/'.join(arches)}"
 
     if dry_run:
         print(f"repo: would commit {message} and push")
         return
 
-    run(["git", "-C", str(ROOT), "add", f"{arch}/{name}.{version}.tar.gz",
-         f"{arch}/index.json"])
+    paths = []
+    for arch in arches:
+        paths.append(f"{arch}/{name}.{version}.tar.gz")
+        paths.append(f"{arch}/index.json")
+
+    run(["git", "-C", str(ROOT), "add", *paths])
     run(["git", "-C", str(ROOT), "commit", "-m", message])
     run(["git", "-C", str(ROOT), "pull", "--rebase", "--autostash"])
     run(["git", "-C", str(ROOT), "push"])
     print(f"repo: published {message}")
+
+
+def rollback_arch(arch):
+    if not (ROOT / arch).is_dir():
+        return
+
+    run(["git", "-C", str(ROOT), "checkout", "--", arch])
+    run(["git", "-C", str(ROOT), "clean", "-f", "--", arch])
 
 
 def selected_arches(recipe, override=None):
@@ -778,7 +799,8 @@ def main():
     parser.add_argument("--verify", metavar="NAME")
     parser.add_argument("--publish", metavar="NAME",
                         help="build, verify and publish NAME for every "
-                             "architecture its recipe declares")
+                             "architecture its recipe declares in one commit; "
+                             "failed architectures are omitted")
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--arch", metavar="ARCH",
                         help="restrict the run to one architecture "
@@ -835,29 +857,50 @@ def main():
         parser.error("pick --plan, --build NAME, --all, --verify NAME or --publish NAME")
 
     lock_path = lock()
+    failed = []
 
     try:
         for name in names:
             recipe = load_recipe(name)
+            built = []
 
             for arch in selected_arches(recipe, arguments.arch):
                 config["arch"] = arch
-                built = build(name, config, arguments.force)
 
-                if built is None:
+                try:
+                    result = build(name, config, arguments.force)
+
+                    if result is None:
+                        continue
+
+                    if not arguments.no_verify:
+                        verify(name, config)
+                except RepoError as error:
+                    print(f"repo: {name} {arch} failed: {error}", file=sys.stderr)
+                    rollback_arch(arch)
+                    failed.append(f"{name}/{arch}")
                     continue
 
-                if not arguments.no_verify:
-                    verify(name, config)
+                built.append((arch, result["version"]))
 
-                if arguments.dry_run:
-                    print(f"repo: dry run, not publishing {name} "
-                          f"{built['version']} ({arch})")
-                else:
-                    publish(name, config)
+            if not built:
+                continue
+
+            if arguments.dry_run:
+                for arch, version in built:
+                    print(f"repo: dry run, not publishing {name} {version} ({arch})")
+            else:
+                publish(name, built)
     finally:
         lock_path.unlink(missing_ok=True)
 
+    if failed:
+        die(f"failed architectures: {' '.join(failed)}")
+
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except RepoError as error:
+        print(f"repo: {error}", file=sys.stderr)
+        sys.exit(1)
