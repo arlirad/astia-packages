@@ -208,6 +208,7 @@ def resolve_toolchain(arch, config):
             parent = str(path.parent)
             if parent not in prefixes:
                 prefixes.append(parent)
+            effective_path = os.pathsep.join(prefixes + [os.environ.get("PATH", "")])
         elif shutil.which(gcc, path=effective_path) is None:
             die(f"toolchain {arch}: gcc not found in PATH: {gcc}")
 
