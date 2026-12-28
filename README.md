@@ -92,6 +92,33 @@ Only the newest N archives of each package stay in the working tree; the
 index is regenerated from what remains.  `--orphans` also drops archives
 that no index entry references.  Run it after publishing (or from cron).
 
+## Dependency checks
+
+After `repo.py --publish` (or `--build`) publishes a package, it automatically
+checks every reverse dependent (any recipe naming the package in `depends` or
+`build_requires`).  For each published architecture, a temporary root syncs
+`file://<repo>` and installs every indexed dependent package with the
+configured `pkg_host`; `build_requires` constraints from recipes declaring that
+architecture are resolved against the index and installed as well.  Failures
+are printed as `repo: dependency check: ... FAILED: ...` lines and make
+`repo.py` exit non-zero after the publish completes.
+`--no-dependency-check` skips this automatic pass.
+
+Run the check manually:
+
+```sh
+tools/repo.py --check-dependents libc --arch x86_64
+tools/repo.py --check-dependents libc          # every architecture libc declares
+```
+
+Dependents that are not indexed for an architecture, or recipes that do not
+declare it, are skipped with `repo: dependency check: skip ...` lines.
+
+`tools/dependencies.py` provides a fast, toolchain-free check of recipe
+dependency names, constraint syntax and cycles; the `Recipe dependencies`
+workflow runs it and `python3 tools/test_dependencies.py` on pull requests and
+pushes to `main`.
+
 ## Consuming it
 
 `/etc/pkg.yaml` on the machine:

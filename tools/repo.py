@@ -11,6 +11,8 @@ committing.
 """
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 import hashlib
 import json
 import os
@@ -26,7 +28,16 @@ import time
 
 import yaml
 
+from dependencies import (
+    RecipeGraph,
+    load_recipes,
+    parse_version,
+    recipe_arches,
+    satisfies,
+)
+
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+DEPENDENCY_CHECK_WORKERS = 4
 
 
 class RepoError(Exception):
@@ -711,6 +722,203 @@ def verify(name, config):
         shutil.rmtree(root, ignore_errors=True)
 
 
+@dataclass(frozen=True)
+class DependencyCheckResult:
+    arch: str
+    dependent: str
+    status: str
+    detail: str = ""
+
+    def report(self):
+        if self.status == "skip":
+            if self.dependent:
+                return (f"repo: dependency check: skip {self.arch}/{self.dependent} "
+                        f"({self.detail})")
+            return f"repo: dependency check: skip {self.arch} ({self.detail})"
+        if self.status == "ok":
+            return (f"repo: dependency check: {self.arch}/{self.dependent} "
+                    f"ok ({self.detail})")
+        return (f"repo: dependency check: {self.arch}/{self.dependent} "
+                f"FAILED: {self.detail}")
+
+
+def _pkg_error(result):
+    text = (result.stderr or "").strip() or (result.stdout or "").strip()
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    message = " | ".join(lines)
+    return message[-500:] if len(message) > 500 else message
+
+
+def _pkg_check(config, root, arch, operands):
+    command = [config["astia"]["pkg"], "--root", str(root), "--arch", arch,
+               *operands]
+    try:
+        result = subprocess.run(command, text=True, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE)
+    except OSError as error:
+        return False, str(error)
+    if result.returncode != 0:
+        return False, _pkg_error(result) or f"pkg exited with status {result.returncode}"
+    return True, ""
+
+
+def _resolve_index_version(index, name, constraints):
+    versions = index.get("packages", {}).get(name, {}).get("versions", {})
+    constraints = [constraint for constraint in constraints if constraint]
+    candidates = []
+
+    for text in versions:
+        try:
+            version = parse_version(text)
+        except ValueError:
+            continue
+        try:
+            if all(satisfies(version, constraint) for constraint in constraints):
+                candidates.append((version, text))
+        except ValueError as error:
+            return None, f"invalid constraint: {error}"
+
+    if not candidates:
+        if constraints:
+            return None, (f"no version of {name} satisfies "
+                          f"{', '.join(constraints)}")
+        return None, f"{name} has no indexed versions"
+
+    return max(candidates, key=lambda item: item[0])[1], None
+
+
+def _check_dependent_arch(config, arch, dependent, name, build_requirements,
+                          installed, index):
+    checks = []
+    version = None
+    raw = ", ".join(sorted({requirement.raw
+                            for requirement in build_requirements}))
+
+    if build_requirements:
+        constraints = [requirement.constraint
+                       for requirement in build_requirements]
+        version, error = _resolve_index_version(index, name, constraints)
+        if error:
+            return DependencyCheckResult(
+                arch, dependent, "failed",
+                f"build_requires {raw!r}: {error}")
+        checks.append("build_requires")
+
+    if installed:
+        checks.append("depends")
+    else:
+        checks.append("package not indexed")
+
+    root = pathlib.Path(tempfile.mkdtemp(prefix=f"depcheck-{arch}-{dependent}-"))
+
+    try:
+        ok, error = _pkg_check(config, root, arch,
+                               ["-s", "--repo", f"file://{ROOT}"])
+        if not ok:
+            return DependencyCheckResult(
+                arch, dependent, "failed",
+                f"repository sync failed: {error}")
+
+        if version is not None:
+            ok, error = _pkg_check(config, root, arch, ["-i", name, version])
+            if not ok:
+                return DependencyCheckResult(
+                    arch, dependent, "failed",
+                    f"build_requires {raw!r} could not install "
+                    f"{name} {version}: {error}")
+
+        if installed:
+            ok, error = _pkg_check(config, root, arch, ["-i", dependent])
+            if not ok:
+                return DependencyCheckResult(
+                    arch, dependent, "failed",
+                    f"installing {dependent} failed: {error}")
+
+        return DependencyCheckResult(arch, dependent, "ok", ", ".join(checks))
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
+def check_dependents(name, config, override_arch=None, published_arches=None):
+    graph = RecipeGraph(load_recipes(ROOT))
+    dependents = graph.reverse_dependents(name)
+
+    if not dependents:
+        print(f"repo: dependency check: no reverse dependents of {name}")
+        return []
+
+    if override_arch:
+        arches = [override_arch]
+    elif published_arches is not None:
+        arches = sorted(set(published_arches))
+    else:
+        arches = selected_arches(load_recipe(name))
+
+    tasks = []
+    results = []
+
+    for arch in arches:
+        if not index_path(ROOT, arch).is_file():
+            results.append(DependencyCheckResult(
+                arch, "", "skip", f"{name} is not indexed (no index.json)"))
+            continue
+
+        index = load_index_repo(ROOT, arch)
+        if name not in index.get("packages", {}):
+            results.append(DependencyCheckResult(
+                arch, "", "skip", f"{name} is not indexed"))
+            continue
+
+        for dependent in dependents:
+            document = graph.recipes[dependent]
+            declared = arch in recipe_arches(document)
+            installed = dependent in index.get("packages", {})
+
+            if not declared and not installed:
+                continue
+
+            requirements = []
+            if declared:
+                requirements = [
+                    requirement
+                    for requirement in graph.requirements(dependent, "build_requires")
+                    if requirement.name == name
+                ]
+
+            if not installed and not requirements:
+                results.append(DependencyCheckResult(
+                    arch, dependent, "skip", "not indexed"))
+                continue
+
+            tasks.append((arch, dependent, requirements, installed, index))
+
+    if tasks:
+        workers = min(DEPENDENCY_CHECK_WORKERS, len(tasks))
+        with ThreadPoolExecutor(max_workers=workers) as executor:
+            futures = [
+                executor.submit(
+                    _check_dependent_arch, config, arch, dependent, name,
+                    requirements, installed, index)
+                for arch, dependent, requirements, installed, index in tasks
+            ]
+            for future in futures:
+                results.append(future.result())
+
+    results.sort(key=lambda result: (result.arch, result.dependent))
+    failures = []
+
+    for result in results:
+        print(result.report())
+        if result.status == "failed":
+            failures.append(f"{result.arch}/{result.dependent}")
+
+    checked = sum(1 for result in results if result.status == "ok")
+    print(f"repo: dependency check: {name}: {checked} dependent check(s), "
+          f"{len(failures)} failed")
+
+    return failures
+
+
 def publish(name, built, dry_run=False):
     if not built:
         return
@@ -797,6 +1005,9 @@ def main():
     parser.add_argument("--build", metavar="NAME")
     parser.add_argument("--all", action="store_true")
     parser.add_argument("--verify", metavar="NAME")
+    parser.add_argument("--check-dependents", metavar="NAME",
+                        help="verify the reverse dependents of NAME against "
+                             "the current repository index using pkg")
     parser.add_argument("--publish", metavar="NAME",
                         help="build, verify and publish NAME for every "
                              "architecture its recipe declares in one commit; "
@@ -813,12 +1024,22 @@ def main():
                         help="skip the native pkg install check after building "
                              "(a bring-up architecture may not publish its "
                              "whole dependency closure yet)")
+    parser.add_argument("--no-dependency-check", action="store_true",
+                        help="skip the automatic reverse-dependent check after "
+                             "publishing a package")
     arguments = parser.parse_args()
 
     config = load_config()
 
     if arguments.plan:
         plan(config, arguments.arch)
+        return
+
+    if arguments.check_dependents:
+        failures = check_dependents(arguments.check_dependents, config,
+                                    override_arch=arguments.arch)
+        if failures:
+            die(f"dependency check failed for: {' '.join(failures)}")
         return
 
     if arguments.verify:
@@ -858,6 +1079,7 @@ def main():
 
     lock_path = lock()
     failed = []
+    dependency_failures = []
 
     try:
         for name in names:
@@ -891,11 +1113,19 @@ def main():
                     print(f"repo: dry run, not publishing {name} {version} ({arch})")
             else:
                 publish(name, built)
+                if not arguments.no_dependency_check:
+                    dependency_failures.extend(
+                        check_dependents(
+                            name, config,
+                            published_arches=[arch for arch, _ in built]))
     finally:
         lock_path.unlink(missing_ok=True)
 
     if failed:
         die(f"failed architectures: {' '.join(failed)}")
+
+    if dependency_failures:
+        die(f"dependency check failed for: {' '.join(dependency_failures)}")
 
 
 if __name__ == "__main__":
