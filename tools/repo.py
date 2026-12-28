@@ -15,6 +15,7 @@ import json
 import os
 import pathlib
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -135,12 +136,94 @@ def load_config():
     config["arch"] = shared.get("arch", "x86_64")
     config["recipes"] = shared.get("recipes", [])
 
+    config["toolchains"] = validate_toolchains(config.get("toolchains", {}))
+
     # Recipes reference these as ${ASTIA_ROOT} etc.; keep one source of truth.
     os.environ.setdefault("ASTIA_ROOT", config["astia"]["root"])
     os.environ.setdefault("ASTIA_SYSROOT", config["astia"]["sysroot"])
     os.environ.setdefault("ASTIA_CRT0", config["astia"]["crt0"])
 
     return config
+
+
+def validate_toolchains(value):
+    """Validate the per-architecture toolchains mapping from building.yaml."""
+    toolchains = expand(value or {}, os.environ)
+
+    if not isinstance(toolchains, dict):
+        die("building.yaml: toolchains must be a mapping of architecture to toolchain")
+
+    for arch, entry in toolchains.items():
+        if not isinstance(arch, str) or not arch:
+            die("building.yaml: toolchains keys must be architecture names")
+
+        if not isinstance(entry, dict):
+            die(f"building.yaml: toolchain for {arch} must be a mapping")
+
+        unknown = sorted(set(entry) - {"cc", "gcc", "bin"})
+        if unknown:
+            die(f"building.yaml: toolchain for {arch} has unknown key(s): {', '.join(unknown)}")
+
+        for key in ("cc", "gcc"):
+            item = entry.get(key)
+            if item is not None and (not isinstance(item, str) or not item):
+                die(f"building.yaml: toolchain for {arch}: {key} must be a non-empty string")
+
+        extra = entry.get("bin")
+        if extra is not None:
+            if isinstance(extra, str):
+                pass
+            elif isinstance(extra, list):
+                if not extra or not all(isinstance(item, str) and item for item in extra):
+                    die(f"building.yaml: toolchain for {arch}: bin must be a path or list of paths")
+            else:
+                die(f"building.yaml: toolchain for {arch}: bin must be a path or list of paths")
+
+    return toolchains
+
+
+def resolve_toolchain(arch, config):
+    """Resolve and validate the toolchain configured for one architecture."""
+    entry = (config.get("toolchains") or {}).get(arch) or {}
+    prefixes = []
+
+    extra = entry.get("bin")
+    for directory in [extra] if isinstance(extra, str) else (extra or []):
+        path = pathlib.Path(directory)
+        if not path.is_dir():
+            die(f"toolchain {arch}: bin directory does not exist: {directory}")
+        if str(path) not in prefixes:
+            prefixes.append(str(path))
+
+    effective_path = os.pathsep.join(prefixes + [os.environ.get("PATH", "")])
+    gcc = entry.get("gcc")
+
+    if gcc:
+        if "/" in gcc:
+            path = pathlib.Path(gcc)
+            if not path.is_file():
+                die(f"toolchain {arch}: gcc not found: {gcc}")
+            if not os.access(path, os.X_OK):
+                die(f"toolchain {arch}: gcc is not executable: {gcc}")
+            parent = str(path.parent)
+            if parent not in prefixes:
+                prefixes.append(parent)
+        elif shutil.which(gcc, path=effective_path) is None:
+            die(f"toolchain {arch}: gcc not found in PATH: {gcc}")
+
+    cc = entry.get("cc") or os.environ.get("CLANG") or "clang"
+
+    if entry.get("cc"):
+        if "/" in cc:
+            path = pathlib.Path(cc)
+            if not path.is_file():
+                die(f"toolchain {arch}: cc not found: {cc}")
+            if not os.access(path, os.X_OK):
+                die(f"toolchain {arch}: cc is not executable: {cc}")
+        elif shutil.which(cc, path=effective_path) is None:
+            die(f"toolchain {arch}: cc not found in PATH: {cc}")
+
+    return {"cc": cc, "gcc": gcc, "path": prefixes}
 
 
 def load_recipe(name):
@@ -395,6 +478,8 @@ def build(name, config, force=False):
         print(f"repo: {name} does not support {arch}; skipping")
         return None
 
+    toolchain = resolve_toolchain(arch, config)
+
     index = load_index_repo(repo, arch)
     upstream, version, present = newest(recipe, index, config)
 
@@ -435,23 +520,27 @@ def build(name, config, force=False):
         # cannot ride in CLANG as extra words: hand them a wrapper instead.
         # It only adds the flag on link steps, which some builds run with
         # -Werror -Wunused-command-line-argument.
-        clang = os.environ.get("CLANG", "clang")
+        clang = toolchain["cc"]
         if arch != "x86_64":
             wrapper = work / "clang"
+            quoted = shlex.quote(clang)
             wrapper.write_text(
                 '#!/bin/sh\n'
                 'for arg in "$@"; do\n'
                 '    case "$arg" in\n'
                 '        -c|-E|-S|-M|-MM)\n'
-                f'            exec {clang} "$@" ;;\n'
+                f'            exec {quoted} "$@" ;;\n'
                 '    esac\n'
                 'done\n'
-                f'exec {clang} -fuse-ld=lld "$@"\n'
+                f'exec {quoted} -fuse-ld=lld "$@"\n'
             )
             wrapper.chmod(0o755)
             clang = str(wrapper)
 
         environment = os.environ.copy()
+        if toolchain["path"]:
+            environment["PATH"] = os.pathsep.join(
+                toolchain["path"] + [environment.get("PATH", "")])
         environment.update({
             "PREFIX": str(prefix),
             "SOURCE": str(source),
@@ -468,6 +557,8 @@ def build(name, config, force=False):
             "ASTIA_ARCH": arch,
             "CLANG": clang,
         })
+        if toolchain["gcc"]:
+            environment["ASTIA_GCC"] = toolchain["gcc"]
 
         run(["sh", str(recipe["directory"] / "build.sh")], env=environment)
 
@@ -676,7 +767,9 @@ def main():
     parser.add_argument("--build", metavar="NAME")
     parser.add_argument("--all", action="store_true")
     parser.add_argument("--verify", metavar="NAME")
-    parser.add_argument("--publish", metavar="NAME")
+    parser.add_argument("--publish", metavar="NAME",
+                        help="build, verify and publish NAME for every "
+                             "architecture its recipe declares")
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--arch", metavar="ARCH",
                         help="restrict the run to one architecture "
@@ -704,13 +797,6 @@ def main():
             verify(arguments.verify, config)
         return
 
-    if arguments.publish:
-        recipe = load_recipe(arguments.publish)
-        for arch in selected_arches(recipe, arguments.arch):
-            config["arch"] = arch
-            publish(arguments.publish, config, arguments.dry_run)
-        return
-
     if arguments.prune:
         if arguments.arch:
             arches = [arguments.arch]
@@ -727,7 +813,14 @@ def main():
             run(command)
         return
 
-    names = [arguments.build] if arguments.build else config["recipes"] if arguments.all else []
+    if arguments.build:
+        names = [arguments.build]
+    elif arguments.publish:
+        names = [arguments.publish]
+    elif arguments.all:
+        names = config["recipes"]
+    else:
+        names = []
 
     if not names:
         parser.error("pick --plan, --build NAME, --all, --verify NAME or --publish NAME")

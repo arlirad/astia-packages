@@ -9,3 +9,34 @@ astia:
 # The real value belongs in building.yaml, which is git-ignored.
 github:
   token: ""
+
+# Optional per-architecture build toolchains.
+# Each entry configures:
+#   cc:  clang command for the target (fallback: CLANG env, then clang)
+#   gcc: optional cross-GCC used by recipes for libgcc/builtins.  A path
+#        containing "/" contributes its parent directory to the build PATH;
+#        a bare name is resolved from PATH (and fails clearly if missing).
+#   bin: optional directory or list of directories prepended to PATH.
+toolchains:
+  x86_64:
+    cc: clang
+  aarch64:
+    cc: clang
+    gcc: aarch64-linux-gnu-gcc
+  armv7:
+    cc: clang
+    gcc: arm-none-eabi-gcc
+  i686:
+    cc: clang
+  riscv64:
+    cc: clang
+    gcc: riscv64-linux-gnu-gcc
+  ppc32:
+    cc: clang
+    gcc: /path/to/cross/powerpc-elf/install/bin/powerpc-elf-gcc
+  mips:
+    cc: clang
+    gcc: /path/to/cross/mips-elf/install/bin/mips-elf-gcc
+  sparc:
+    cc: clang
+    gcc: /path/to/cross/sparc-elf/install/bin/sparc-elf-gcc
