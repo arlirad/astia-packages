@@ -29,6 +29,9 @@ groups:
     - netctl
     - netutils
     - dhcpcd
+    - modip
+    - modtcp
+    - modudp
     - pkg
     - cacerts
     - pv
