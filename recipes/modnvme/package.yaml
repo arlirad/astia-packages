@@ -3,11 +3,18 @@ summary: "Astia NVMe loadable kernel module"
 license: MIT
 architectures: [x86_64]
 file: mod/nvme.km
-drives_from: modules/nvme/module.yaml
+drives_from: module.yaml
+build_requires:
+  - kernel-headers >=0.1.13
 upstream:
-  git: https://github.com/arlirad/astiakrn.git
+  git: https://github.com/arlirad/astiamod-nvme.git
   tag: '^v(?P<version>[0-9]+\.[0-9]+\.[0-9]+)$'
-  asset: 'https://github.com/arlirad/astiakrn/archive/refs/tags/v{version}.tar.gz'
+  asset: 'https://github.com/arlirad/astiamod-nvme/archive/refs/tags/v{version}.tar.gz'
 install:
-  - from: build/modules/nvme/nvme.km
+  - from: nvme.km
     to: mod/nvme.km
+    mode: "0644"
+  - from: module.yaml
+    to: mod/nvme.yaml
+    mode: "0644"
+    base: source

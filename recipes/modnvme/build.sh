@@ -1,4 +1,16 @@
 #!/bin/sh
+# Build nvme.km against the kernel-headers package in PREFIX.
 set -eu
-MODULE_DIR=nvme MODULE_TARGET=nvme_module MODULE_FILE=nvme.km \
-    sh "$(dirname "$0")/../common/build-kernel-module.sh"
+
+: "${SOURCE:?}" "${WORK:?}" "${PREFIX:?}"
+
+kernel=$WORK/kernel
+mkdir -p "$kernel/include"
+cp -R "$PREFIX/lib/include/astia" "$kernel/include/astia"
+
+out=$WORK/out
+ASTIA_KERNEL_SOURCE_DIR="$kernel" NVME_BUILD="$out" \
+    CXX="${CXX:-${CLANG:-clang++}}" LD="${LD:-ld.lld}" \
+    sh "$SOURCE/build.sh"
+
+cp "$out/nvme.km" "$WORK/nvme.km"

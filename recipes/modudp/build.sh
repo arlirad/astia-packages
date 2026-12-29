@@ -1,4 +1,16 @@
 #!/bin/sh
+# Build udp.km against the kernel-headers package in PREFIX.
 set -eu
-MODULE_DIR=udp MODULE_TARGET=udp_module MODULE_FILE=udp.km \
-    sh "$(dirname "$0")/../common/build-kernel-module.sh"
+
+: "${SOURCE:?}" "${WORK:?}" "${PREFIX:?}"
+
+kernel=$WORK/kernel
+mkdir -p "$kernel/include"
+cp -R "$PREFIX/lib/include/astia" "$kernel/include/astia"
+
+out=$WORK/out
+ASTIA_KERNEL_SOURCE_DIR="$kernel" UDP_BUILD="$out" \
+    CXX="${CXX:-${CLANG:-clang++}}" LD="${LD:-ld.lld}" \
+    sh "$SOURCE/build.sh"
+
+cp "$out/udp.km" "$WORK/udp.km"

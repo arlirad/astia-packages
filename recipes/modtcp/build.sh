@@ -1,4 +1,16 @@
 #!/bin/sh
+# Build tcp.km against the kernel-headers package in PREFIX.
 set -eu
-MODULE_DIR=tcp MODULE_TARGET=tcp_module MODULE_FILE=tcp.km \
-    sh "$(dirname "$0")/../common/build-kernel-module.sh"
+
+: "${SOURCE:?}" "${WORK:?}" "${PREFIX:?}"
+
+kernel=$WORK/kernel
+mkdir -p "$kernel/include"
+cp -R "$PREFIX/lib/include/astia" "$kernel/include/astia"
+
+out=$WORK/out
+ASTIA_KERNEL_SOURCE_DIR="$kernel" TCP_BUILD="$out" \
+    CXX="${CXX:-${CLANG:-clang++}}" LD="${LD:-ld.lld}" \
+    sh "$SOURCE/build.sh"
+
+cp "$out/tcp.km" "$WORK/tcp.km"
