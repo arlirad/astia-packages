@@ -17,6 +17,8 @@ recipes:
   - libc
   - libcxx
   - libdrm
+  - wayland
+  - wayland-protocols
   - vulkan-headers
   - vulkan-loader
   - mesa

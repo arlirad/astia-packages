@@ -121,9 +121,9 @@ done
 if [ "\$link" -eq 0 ]; then
     common="-ffreestanding -fno-builtin -fPIC -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags -nostdinc -isystem \$compat/include -include \$compat/astia_mesa_compat.h -isystem \$resource/include -isystem \$prefix/lib/include"
 elif [ "\$shared" -eq 1 ]; then
-    common="-nostdlib -Wl,-shared -Wl,-Bdynamic -Wl,--sysroot=\$prefix -L\$prefix/lib \$builtins"
+    common="-nostdlib -Wl,-shared -Wl,-Bdynamic -Wl,--sysroot=\$prefix -L\$prefix/lib -Wl,--allow-shlib-undefined \$builtins"
 else
-    common="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,\$prefix/lib -Wl,--sysroot=\$prefix -L\$prefix/lib \$prefix/lib/crt0.o \$builtins \$prefix/lib/libc.so"
+    common="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,\$prefix/lib -Wl,--sysroot=\$prefix -L\$prefix/lib -Wl,--allow-shlib-undefined \$prefix/lib/crt0.o \$builtins \$prefix/lib/libc.so"
 fi
 exec \$clang --target=$target -D__linux__ -D__ASTIA__=1 -D_POSIX_C_SOURCE=200809L -D_GNU_SOURCE \$common "\$@"
 WRAP
@@ -151,9 +151,9 @@ done
 if [ "\$link" -eq 0 ]; then
     common="-ffreestanding -fno-builtin -fPIC -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags -fno-exceptions -fno-rtti -nostdinc -isystem \$compat/include -include \$compat/astia_mesa_compat.h -isystem \$resource/include -isystem \$prefix/lib/include"
 elif [ "\$shared" -eq 1 ]; then
-    common="-nostdlib -Wl,-shared -Wl,-Bdynamic -Wl,--sysroot=\$prefix -L\$prefix/lib \$builtins"
+    common="-nostdlib -Wl,-shared -Wl,-Bdynamic -Wl,--sysroot=\$prefix -L\$prefix/lib -Wl,--allow-shlib-undefined \$builtins"
 else
-    common="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,\$prefix/lib -Wl,--sysroot=\$prefix -L\$prefix/lib \$prefix/lib/crt0.o \$builtins \$prefix/lib/libc.so"
+    common="-nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,\$prefix/lib -Wl,--sysroot=\$prefix -L\$prefix/lib -Wl,--allow-shlib-undefined \$prefix/lib/crt0.o \$builtins \$prefix/lib/libc.so"
 fi
 exec \$clang --target=$target -D__linux__ -D__ASTIA__=1 -D_POSIX_C_SOURCE=200809L -D_GNU_SOURCE \$common "\$@"
 WRAP
@@ -196,6 +196,35 @@ cpu = 'x86_64'
 endian = 'little'
 CROSS
 
+wayland_scanner=$(command -v wayland-scanner 2>/dev/null || true)
+if [ -z "$wayland_scanner" ]; then
+    echo "mesa: wayland-scanner not found in PATH" >&2
+    exit 1
+fi
+wayland_version=$(PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig" \
+    PKG_CONFIG_SYSROOT_DIR="$PREFIX" pkg-config --modversion wayland-client)
+scanner_version=$("$wayland_scanner" --version 2>&1 | awk '{ print $NF }')
+if [ "$scanner_version" != "$wayland_version" ]; then
+    echo "mesa: wayland-scanner $scanner_version does not match wayland-client $wayland_version" >&2
+    exit 1
+fi
+mkdir -p "$PREFIX/usr/bin"
+cat >"$PREFIX/usr/bin/wayland-scanner" <<WRAP
+#!/bin/sh
+exec $wayland_scanner "\$@"
+WRAP
+chmod +x "$PREFIX/usr/bin/wayland-scanner"
+cat >"$PREFIX/lib/pkgconfig/wayland-scanner.pc" <<PC
+prefix=/usr
+datarootdir=\${prefix}/share
+pkgdatadir=\${datarootdir}/wayland
+wayland_scanner=/usr/bin/wayland-scanner
+
+Name: Wayland Scanner
+Description: Wayland scanner
+Version: $wayland_version
+PC
+
 PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig" \
 PKG_CONFIG_SYSROOT_DIR="$PREFIX" \
 meson setup "$WORK/build" "$SOURCE" \
@@ -208,7 +237,7 @@ meson setup "$WORK/build" "$SOURCE" \
     --sysconfdir=etc \
     -Db_lundef=false \
     -Dbuildtype=release \
-    -Dplatforms= \
+    -Dplatforms=wayland \
     -Dgallium-drivers= \
     -Dvulkan-drivers=virtio \
     -Dopengl=false \
@@ -250,4 +279,5 @@ test -f "$lib"
 test -f "$json"
 readelf -d "$lib" | grep -q 'SONAME.*libvulkan_virtio\.so'
 readelf -d "$lib" | grep -q 'NEEDED.*libdrm\.so\.2'
+readelf -d "$lib" | grep -q 'NEEDED.*libwayland-client\.so\.0'
 echo "mesa: built $lib"

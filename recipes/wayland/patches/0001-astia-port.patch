@@ -1,0 +1,151 @@
+--- a/src/connection.c
++++ b/src/connection.c
+@@ -40,7 +40,6 @@
+ #include <sys/types.h>
+ #include <sys/socket.h>
+ #include <time.h>
+-#include <ffi.h>
+ 
+ #include "wayland-util.h"
+ #include "wayland-private.h"
+@@ -1149,10 +1148,12 @@
+ 	return 0;
+ }
+ 
++extern void
++astia_closure_call(void *function, uint64_t *args, uint32_t count);
++
+ static void
+-convert_arguments_to_ffi(const char *signature, uint32_t flags,
+-			 union wl_argument *args,
+-			 int count, ffi_type **ffi_types, void** ffi_args)
++convert_arguments_to_values(const char *signature, uint32_t flags,
++			    union wl_argument *args, int count, uint64_t *values)
+ {
+ 	int i;
+ 	const char *sig_iter;
+@@ -1162,43 +1163,33 @@
+ 	for (i = 0; i < count; i++) {
+ 		sig_iter = get_next_argument(sig_iter, &arg);
+ 
+-		switch(arg.type) {
++		switch (arg.type) {
+ 		case WL_ARG_INT:
+-			ffi_types[i] = &ffi_type_sint32;
+-			ffi_args[i] = &args[i].i;
++			values[i] = (uint64_t) (int64_t) args[i].i;
+ 			break;
+ 		case WL_ARG_UINT:
+-			ffi_types[i] = &ffi_type_uint32;
+-			ffi_args[i] = &args[i].u;
++			values[i] = args[i].u;
+ 			break;
+ 		case WL_ARG_FIXED:
+-			ffi_types[i] = &ffi_type_sint32;
+-			ffi_args[i] = &args[i].f;
++			values[i] = (uint64_t) (int64_t) args[i].f;
+ 			break;
+ 		case WL_ARG_STRING:
+-			ffi_types[i] = &ffi_type_pointer;
+-			ffi_args[i] = &args[i].s;
++			values[i] = (uint64_t) (uintptr_t) args[i].s;
+ 			break;
+ 		case WL_ARG_OBJECT:
+-			ffi_types[i] = &ffi_type_pointer;
+-			ffi_args[i] = &args[i].o;
++			values[i] = (uint64_t) (uintptr_t) args[i].o;
+ 			break;
+ 		case WL_ARG_NEW_ID:
+-			if (flags & WL_CLOSURE_INVOKE_CLIENT) {
+-				ffi_types[i] = &ffi_type_pointer;
+-				ffi_args[i] = &args[i].o;
+-			} else {
+-				ffi_types[i] = &ffi_type_uint32;
+-				ffi_args[i] = &args[i].n;
+-			}
++			if (flags & WL_CLOSURE_INVOKE_CLIENT)
++				values[i] = (uint64_t) (uintptr_t) args[i].o;
++			else
++				values[i] = args[i].n;
+ 			break;
+ 		case WL_ARG_ARRAY:
+-			ffi_types[i] = &ffi_type_pointer;
+-			ffi_args[i] = &args[i].a;
++			values[i] = (uint64_t) (uintptr_t) args[i].a;
+ 			break;
+ 		case WL_ARG_FD:
+-			ffi_types[i] = &ffi_type_sint32;
+-			ffi_args[i] = &args[i].h;
++			values[i] = (uint64_t) (int64_t) args[i].h;
+ 			break;
+ 		default:
+ 			wl_abort("unknown type\n");
+@@ -1212,23 +1203,16 @@
+ 		  struct wl_object *target, uint32_t opcode, void *data)
+ {
+ 	int count;
+-	ffi_cif cif;
+-	ffi_type *ffi_types[WL_CLOSURE_MAX_ARGS + 2];
+-	void * ffi_args[WL_CLOSURE_MAX_ARGS + 2];
++	uint64_t values[WL_CLOSURE_MAX_ARGS + 2];
+ 	void (* const *implementation)(void);
+ 
+ 	count = arg_count_for_signature(closure->message->signature);
+ 
+-	ffi_types[0] = &ffi_type_pointer;
+-	ffi_args[0] = &data;
+-	ffi_types[1] = &ffi_type_pointer;
+-	ffi_args[1] = &target;
+-
+-	convert_arguments_to_ffi(closure->message->signature, flags, closure->args,
+-				 count, ffi_types + 2, ffi_args + 2);
++	values[0] = (uint64_t) (uintptr_t) data;
++	values[1] = (uint64_t) (uintptr_t) target;
+ 
+-	ffi_prep_cif(&cif, FFI_DEFAULT_ABI,
+-		     count + 2, &ffi_type_void, ffi_types);
++	convert_arguments_to_values(closure->message->signature, flags,
++				    closure->args, count, values + 2);
+ 
+ 	implementation = target->implementation;
+ 	if (!implementation) {
+@@ -1240,7 +1224,7 @@
+ 		wl_abort("listener function for opcode %u of %s is NULL\n",
+ 			 opcode, target->interface->name);
+ 	}
+-	ffi_call(&cif, implementation[opcode], NULL, ffi_args);
++	astia_closure_call((void *) implementation[opcode], values, count + 2);
+ 
+ 	wl_closure_clear_fds(closure);
+ }
+--- a/src/wayland-os.c
++++ b/src/wayland-os.c
+@@ -36,6 +36,7 @@
+ #include <sys/epoll.h>
+ #include <sys/mman.h>
+ #include <sys/un.h>
++#include <poll.h>
+ #ifdef HAVE_SYS_UCRED_H
+ #include <sys/ucred.h>
+ #endif
+@@ -178,6 +179,20 @@
+ ssize_t
+ wl_os_recvmsg_cloexec(int sockfd, struct msghdr *msg, int flags)
+ {
++#ifdef __ASTIA__
++	/* Astia's socket recvmsg does not implement MSG_DONTWAIT for streams. */
++	if (flags & MSG_DONTWAIT) {
++		struct pollfd pfd = { .fd = sockfd, .events = POLLIN };
++		int ready = poll(&pfd, 1, 0);
++
++		if (ready < 0)
++			return -1;
++		if (ready == 0) {
++			errno = EAGAIN;
++			return -1;
++		}
++	}
++#endif
+ #if HAVE_BROKEN_MSG_CMSG_CLOEXEC
+ 	/*
+ 	 * FreeBSD had a broken implementation of MSG_CMSG_CLOEXEC between 2015

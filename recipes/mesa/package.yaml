@@ -10,9 +10,12 @@ build_requires:
   - libc >=0.1.46
   - libdrm >=2.4.134
   - vulkan-headers >=1.4.363
+  - wayland >=1.26.0
+  - wayland-protocols >=1.49.0
 depends:
   - libc >=0.1.46
   - libdrm >=2.4.134
+  - wayland >=1.26.0
 install:
   - from: out/lib/libvulkan_virtio.so
     to: lib/libvulkan_virtio.so
