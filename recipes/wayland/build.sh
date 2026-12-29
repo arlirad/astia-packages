@@ -40,12 +40,13 @@ cat >"$SOURCE/config.h" <<'CONFIG'
 #define HAVE_STRNDUP 1
 #define HAVE_BROKEN_MSG_CMSG_CLOEXEC 0
 #define HAVE_XUCRED_CR_PID 0
+#define HAVE_LIBXML 0
 CONFIG
 
 gen=$WORK/gen
 obj=$WORK/obj
 out=$WORK/out
-mkdir -p "$gen" "$obj" "$out/lib/include" "$out/lib/pkgconfig" "$out/share/wayland"
+mkdir -p "$gen" "$obj" "$out/bin" "$out/lib/include" "$out/lib/pkgconfig" "$out/share/wayland"
 
 wayland-scanner client-header "$SOURCE/protocol/wayland.xml" \
     "$gen/wayland-client-protocol.h"
@@ -81,12 +82,39 @@ $clang --target="$target" -nostdlib -Wl,-shared \
 
 cp "$out/lib/libwayland-client.so.0" "$out/lib/libwayland-client.so"
 
+# wayland-scanner is a target utility for generating protocol bindings.  The
+# scanner links expat statically so the wayland package has no runtime expat
+# dependency.
+scanner_cflags="$cc_cflags -D_GNU_SOURCE -include $SOURCE/config.h"
+$clang --target="$target" -D__linux__ -D__ASTIA__=1 -D_POSIX_C_SOURCE=200809L \
+    $scanner_cflags -c "$SOURCE/src/scanner.c" -o "$obj/scanner.o"
+$clang --target="$target" -D__linux__ -D__ASTIA__=1 -D_POSIX_C_SOURCE=200809L \
+    $scanner_cflags -c "$SOURCE/src/wayland-util.c" -o "$obj/scanner-util.o"
+$clang --target="$target" -nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start \
+    -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,"$PREFIX/lib" \
+    -Wl,--sysroot="$PREFIX" -L"$PREFIX/lib" \
+    -o "$out/bin/wayland-scanner" "$PREFIX/lib/crt0.o" "$builtins" \
+    "$obj/scanner.o" "$obj/scanner-util.o" "$PREFIX/lib/libexpat.a" \
+    "$PREFIX/lib/libc.so"
+
 for header in wayland-client.h wayland-client-core.h wayland-util.h; do
     cp "$SOURCE/src/$header" "$out/lib/include/$header"
 done
 
 cp "$gen/wayland-client-protocol.h" "$gen/wayland-version.h" "$out/lib/include/"
 cp "$SOURCE/protocol/wayland.xml" "$out/share/wayland/wayland.xml"
+
+cat >"$out/lib/pkgconfig/wayland-scanner.pc" <<PC
+prefix=/
+bindir=\${prefix}/bin
+datarootdir=\${prefix}/share
+pkgdatadir=\${datarootdir}/wayland
+wayland_scanner=\${bindir}/wayland-scanner
+
+Name: Wayland Scanner
+Description: Wayland scanner
+Version: 1.26.0
+PC
 
 cat >"$out/lib/pkgconfig/wayland-client.pc" <<PC
 prefix=/
@@ -102,4 +130,6 @@ PC
 
 test -f "$out/lib/libwayland-client.so.0"
 readelf -d "$out/lib/libwayland-client.so.0" | grep -q 'SONAME.*libwayland-client\.so\.0'
-echo "wayland: built $out/lib/libwayland-client.so.0"
+test -x "$out/bin/wayland-scanner"
+readelf -l "$out/bin/wayland-scanner" | grep -q '/lib/ld.astia.so'
+echo "wayland: built libwayland-client and wayland-scanner"
