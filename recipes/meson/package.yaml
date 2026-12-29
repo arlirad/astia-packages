@@ -1,0 +1,25 @@
+name: meson
+summary: "Meson 1.12.1: fast and user-friendly build system"
+license: Apache-2.0
+architectures: [x86_64]
+version: "1.12.1"
+binary: bin/meson
+script: true
+upstream:
+  asset: 'https://files.pythonhosted.org/packages/source/m/meson/meson-1.12.1.tar.gz'
+depends:
+  - python
+  - dash
+  - ninja
+install:
+  - from: bin/meson
+    to: bin/meson
+    mode: "0755"
+    base: recipe
+  - from: meson.py
+    to: lib/meson/meson.py
+    mode: "0644"
+    base: source
+  - from: mesonbuild
+    to: lib/meson/mesonbuild
+    base: source

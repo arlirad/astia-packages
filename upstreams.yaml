@@ -16,6 +16,10 @@ recipes:
   - libevent
   - libc
   - libcxx
+  - libdrm
+  - vulkan-headers
+  - vulkan-loader
+  - mesa
   - libcurl
   - m4
   - autoconf
@@ -27,6 +31,7 @@ recipes:
   - make
   - cmake
   - ninja
+  - meson
   - readline
   - bash
   - rsync

@@ -1,0 +1,255 @@
+--- a/meson.build
++++ b/meson.build
+@@ -2146,7 +2146,7 @@
+ endif
+ 
+ dep_elf = dependency('libelf', required : false)
+-if not with_platform_windows and not dep_elf.found()
++if not with_platform_windows and not dep_elf.found() and not (with_gallium_radeonsi or with_nouveau_vk or with_freedreno_vk)
+   dep_elf = cc.find_library('elf', required : false)
+ endif
+ if dep_elf.found()
+--- a/src/util/meson.build
++++ b/src/util/meson.build
+@@ -15,6 +15,7 @@
+ files_mesa_util = files(
+   'anon_file.h',
+   'anon_file.c',
++  'astia_compat.c',
+   'bigmath.h',
+   'bitscan.c',
+   'bitscan.h',
+@@ -123,11 +124,8 @@
+   'strndup.h',
+   'strtod.c',
+   'strtod.h',
+-  'texcompress_astc_luts.cpp',
+   'texcompress_astc_luts.h',
+-  'texcompress_astc_luts_wrap.cpp',
+   'texcompress_astc_luts_wrap.h',
+-  'texcompress_astc.cpp',
+   'texcompress_astc.h',
+   'timespec.h',
+   'u_atomic.c',
+--- a/src/util/u_qsort.cpp
++++ b/src/util/u_qsort.cpp
+@@ -22,10 +22,11 @@
+  */
+ 
+ #include "u_qsort.h"
+-#include <thread>
++#include <pthread.h>
+ 
+-thread_local int (*tl_qsort_r_compar)(const void *, const void *, void *);
+-thread_local void *tl_qsort_r_arg;
++static pthread_mutex_t qsort_lock = PTHREAD_MUTEX_INITIALIZER;
++static int (*tl_qsort_r_compar)(const void *, const void *, void *);
++static void *tl_qsort_r_arg;
+ 
+ static int
+ qsort_r_compar(const void *a, const void *b)
+@@ -38,9 +39,11 @@
+                  int (*compar)(const void *, const void *, void *),
+                  void *arg)
+ {
++   pthread_mutex_lock(&qsort_lock);
+    tl_qsort_r_compar = compar;
+    tl_qsort_r_arg = arg;
+-   return qsort(base, nmemb, size, qsort_r_compar);
++   qsort(base, nmemb, size, qsort_r_compar);
++   pthread_mutex_unlock(&qsort_lock);
+ }
+ 
+ int
+--- a/src/util/u_call_once.c
++++ b/src/util/u_call_once.c
+@@ -5,26 +5,41 @@
+ 
+ #include "u_call_once.h"
+ 
++#include <pthread.h>
++
+ struct util_call_once_context_t
+ {
+    const void *data;
+    util_call_once_data_func func;
+ };
+ 
+-static thread_local struct util_call_once_context_t call_once_context;
++static pthread_key_t context_key;
++static pthread_once_t context_key_once = PTHREAD_ONCE_INIT;
++
++static void
++make_context_key(void)
++{
++   (void) pthread_key_create(&context_key, NULL);
++}
+ 
+ static void
+ util_call_once_data_slow_once(void)
+ {
+-   struct util_call_once_context_t *once_context = &call_once_context;
+-   once_context->func(once_context->data);
++   struct util_call_once_context_t *context = pthread_getspecific(context_key);
++   context->func(context->data);
+ }
+ 
+ void
+ util_call_once_data_slow(once_flag *once, util_call_once_data_func func, const void *data)
+ {
+-   struct util_call_once_context_t *once_context = &call_once_context;
+-   once_context->data = data;
+-   once_context->func = func;
++   struct util_call_once_context_t context = {
++      .data = data,
++      .func = func,
++   };
++
++   pthread_once(&context_key_once, make_context_key);
++   void *previous = pthread_getspecific(context_key);
++   (void) pthread_setspecific(context_key, &context);
+    call_once(once, util_call_once_data_slow_once);
++   (void) pthread_setspecific(context_key, previous);
+ }
+--- a/src/util/u_debug.c
++++ b/src/util/u_debug.c
+@@ -408,8 +408,8 @@
+ const char *
+ debug_dump_flags(const struct debug_named_value *names, uint64_t value)
+ {
+-   static thread_local char output[4096];
+-   static thread_local char rest[256];
++   static char output[4096];
++   static char rest[256];
+    int first = 1;
+ 
+    output[0] = '\0';
+--- a/src/util/build_id.h
++++ b/src/util/build_id.h
+@@ -26,7 +26,7 @@
+ 
+ #include "detect_os.h"
+ 
+-#if defined(HAVE_DL_ITERATE_PHDR) || DETECT_OS_APPLE
++#if (defined(HAVE_DL_ITERATE_PHDR) || DETECT_OS_APPLE) && !defined(__ASTIA__)
+ #define HAVE_BUILD_ID 1
+ #else
+ #define HAVE_BUILD_ID 0
+--- a/src/util/os_misc.c
++++ b/src/util/os_misc.c
+@@ -367,7 +367,10 @@
+ bool
+ os_get_total_physical_memory(uint64_t *size)
+ {
+-#if HAVE_SYSCONF && HAVE_SC_PHYS_PAGES
++#if defined(__ASTIA__)
++   (void)size;
++   return false;
++#elif HAVE_SYSCONF && HAVE_SC_PHYS_PAGES
+    const long phys_pages = sysconf(_SC_PHYS_PAGES);
+    const long page_size = sysconf(_SC_PAGESIZE);
+ 
+@@ -495,7 +498,10 @@
+ bool
+ os_get_page_size(uint64_t *size)
+ {
+-#if HAVE_SYSCONF
++#if defined(__ASTIA__)
++   *size = 4096;
++   return true;
++#elif HAVE_SYSCONF
+    const long page_size = sysconf(_SC_PAGESIZE);
+ 
+    if (page_size <= 0)
+--- a/src/util/log.c
++++ b/src/util/log.c
+@@ -150,9 +150,9 @@
+          char log_file[512];
+          int fd;
+ 
+-         snprintf(log_file, sizeof(log_file), "/tmp/mesa_%s_%d_XXXXXX.log", util_get_process_name(),
++         snprintf(log_file, sizeof(log_file), "/tmp/mesa_%s_%d_XXXXXX", util_get_process_name(),
+                   getpid());
+-         fd = mkstemps(log_file, 4);
++         fd = mkstemp(log_file);
+          if (fd >= 0)
+             fp = fdopen(fd, "w");
+       } else {
+--- a/src/util/os_file.c
++++ b/src/util/os_file.c
+@@ -243,7 +243,9 @@
+    if (fd1 == fd2)
+       return 0;
+ 
+-#if DETECT_OS_LINUX
++#if defined(__ASTIA__)
++   return -1;
++#elif DETECT_OS_LINUX
+    /* Use F_DUPFD_QUERY if available. */
+    int r = fcntl(fd1, F_DUPFD_QUERY, fd2);
+ 
+--- a/src/util/os_file_notify.c
++++ b/src/util/os_file_notify.c
+@@ -8,7 +8,7 @@
+ #include "log.h"
+ #include "u_thread.h"
+ 
+-#if DETECT_OS_LINUX
++#if DETECT_OS_LINUX && !defined(__ASTIA__)
+ #include <sys/eventfd.h>
+ #include <sys/inotify.h>
+ 
+--- a/src/util/u_cpu_detect.c
++++ b/src/util/u_cpu_detect.c
+@@ -67,10 +67,12 @@
+ #endif
+ 
+ #if DETECT_OS_LINUX
++#if !defined(__ASTIA__)
+ #include <sys/auxv.h>
++#include <elf.h>
++#endif
+ #include <signal.h>
+ #include <fcntl.h>
+-#include <elf.h>
+ #endif
+ 
+ #if DETECT_OS_POSIX
+--- a/src/util/fossilize_db.h
++++ b/src/util/fossilize_db.h
+@@ -37,7 +37,7 @@
+ #define FOZ_DB_UTIL 1
+ #endif
+ 
+-#ifdef HAVE_SYS_INOTIFY_H
++#if defined(HAVE_SYS_INOTIFY_H) && !defined(__ASTIA__)
+ #define FOZ_DB_UTIL_DYNAMIC_LIST 1
+ #endif
+ 
+--- a/src/virtio/vulkan/vn_ring.c
++++ b/src/virtio/vulkan/vn_ring.c
+@@ -475,18 +475,13 @@
+ 
+    *seqno = submit->seqno;
+ 
+-   /* Notify renderer to wake up idle ring if at least VN_RING_IDLE_TIMEOUT_NS
+-    * has passed since the last sent notification to avoid excessive wake up
+-    * calls (non-trivial since submitted via virtio-gpu kernel).
++   /* Always notify the renderer when the ring is idle.  The upstream
++    * VN_RING_IDLE_TIMEOUT_NS rate limit compares guest and host clocks and can
++    * skip the wakeup when the host has already gone idle, leaving the ring
++    * asleep forever.
+     */
+-   if (status & VK_RING_STATUS_IDLE_BIT_MESA) {
+-      const int64_t now = os_time_get_nano();
+-      if (os_time_timeout(ring->last_notify, ring->next_notify, now)) {
+-         ring->last_notify = now;
+-         ring->next_notify = now + VN_RING_IDLE_TIMEOUT_NS;
+-         return true;
+-      }
+-   }
++   if (status & VK_RING_STATUS_IDLE_BIT_MESA)
++      return true;
+    return false;
+ }
+ 

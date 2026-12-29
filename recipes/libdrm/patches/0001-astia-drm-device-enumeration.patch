@@ -1,0 +1,110 @@
+--- a/xf86drm.c
++++ b/xf86drm.c
+@@ -4794,6 +4794,70 @@
+  * \note Unlike drmGetDevice it does not retrieve the pci device revision field
+  * unless the DRM_DEVICE_GET_PCI_REVISION \p flag is set.
+  */
++#if defined(__ASTIA__)
++static drmDevicePtr astia_make_drm_device(const char *node, const char *name,
++                                          int node_type)
++{
++    char *ptr = NULL;
++    drmDevicePtr dev = drmDeviceAlloc(node_type, node,
++                                      sizeof(drmPlatformBusInfo), 0, &ptr);
++    if (!dev)
++        return NULL;
++
++    dev->bustype = DRM_BUS_PLATFORM;
++    dev->businfo.platform = (drmPlatformBusInfoPtr)ptr;
++    strncpy(dev->businfo.platform->fullname, name,
++            sizeof(dev->businfo.platform->fullname) - 1);
++    dev->businfo.platform->fullname[sizeof(dev->businfo.platform->fullname) - 1] = '\0';
++    return dev;
++}
++
++static int astia_scan_drm_devices(uint32_t flags, drmDevicePtr devices[],
++                                  int max_devices, dev_t match_rdev,
++                                  drmDevicePtr *matched)
++{
++    int total = 0;
++    for (int minor = 128; minor < 192; minor++) {
++        char name[32];
++        int named = snprintf(name, sizeof(name), "renderD%d", minor);
++        if (named < 0 || named >= (int)sizeof(name))
++            continue;
++
++        char node[PATH_MAX + 1];
++        int written = snprintf(node, sizeof(node), "%s/%s", DRM_DIR_NAME, name);
++        if (written < 0 || written >= (int)sizeof(node))
++            continue;
++
++        struct stat sbuf;
++        if (stat(node, &sbuf) != 0 || !S_ISCHR(sbuf.st_mode))
++            continue;
++
++        if (matched != NULL) {
++            if (sbuf.st_rdev != match_rdev)
++                continue;
++            *matched = astia_make_drm_device(node, name, DRM_NODE_RENDER);
++            return *matched != NULL ? 0 : -ENOMEM;
++        }
++
++        if (devices != NULL && total < max_devices) {
++            drmDevicePtr dev = astia_make_drm_device(node, name, DRM_NODE_RENDER);
++            if (dev == NULL) {
++                for (int i = 0; i < total; i++)
++                    drmFreeDevice(&devices[i]);
++                return -ENOMEM;
++            }
++            devices[total] = dev;
++        }
++        total++;
++    }
++
++    if (matched != NULL)
++        return -ENODEV;
++    (void)flags;
++    return devices != NULL ? MIN2(total, max_devices) : total;
++}
++#endif
++
+ drm_public int drmGetDevice2(int fd, uint32_t flags, drmDevicePtr *device)
+ {
+     struct stat sbuf;
+@@ -4807,7 +4871,18 @@
+     if (!S_ISCHR(sbuf.st_mode))
+         return -EINVAL;
+ 
++#if defined(__ASTIA__)
++    if (device == NULL)
++        return -EINVAL;
++    drmDevicePtr matched = NULL;
++    int ret = astia_scan_drm_devices(flags, NULL, 0, sbuf.st_rdev, &matched);
++    if (ret != 0)
++        return ret;
++    *device = matched;
++    return 0;
++#else
+     return drmGetDeviceFromDevId(sbuf.st_rdev, flags, device);
++#endif
+ }
+ 
+ /**
+@@ -4843,6 +4918,9 @@
+ drm_public int drmGetDevices2(uint32_t flags, drmDevicePtr devices[],
+                               int max_devices)
+ {
++#if defined(__ASTIA__)
++    return astia_scan_drm_devices(flags, devices, max_devices, 0, NULL);
++#else
+     drmDevicePtr local_devices[MAX_DRM_NODES];
+     drmDevicePtr device;
+     DIR *sysdir;
+@@ -4894,6 +4972,7 @@
+         return MIN2(device_count, max_devices);
+ 
+     return device_count;
++#endif
+ }
+ 
+ /**

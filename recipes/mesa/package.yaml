@@ -1,0 +1,23 @@
+name: mesa
+summary: "Mesa Vulkan virtio-gpu Venus driver (libvulkan_virtio)"
+license: MIT
+architectures: [x86_64]
+version: "26.3.1"
+library: lib/libvulkan_virtio.so
+upstream:
+  asset: 'https://archive.mesa3d.org/mesa-{version}.tar.xz'
+build_requires:
+  - libc >=0.1.46
+  - libdrm >=2.4.134
+  - vulkan-headers >=1.4.363
+depends:
+  - libc >=0.1.46
+  - libdrm >=2.4.134
+install:
+  - from: out/lib/libvulkan_virtio.so
+    to: lib/libvulkan_virtio.so
+    mode: "0755"
+  - from: out/share/vulkan/icd.d/virtio_icd.x86_64.json
+    to: etc/vulkan/icd.d/virtio_icd.x86_64.json
+    mode: "0644"
+    config: true

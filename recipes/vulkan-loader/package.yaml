@@ -1,0 +1,23 @@
+name: vulkan-loader
+summary: "Khronos Vulkan loader"
+license: Apache-2.0
+architectures: [x86_64]
+version: "1.4.363"
+library: lib/libvulkan.so.1
+upstream:
+  asset: 'https://github.com/KhronosGroup/Vulkan-Loader/archive/refs/tags/v{version}.tar.gz'
+build_requires:
+  - libc >=0.1.46
+  - vulkan-headers >=1.4.363
+depends:
+  - libc >=0.1.46
+install:
+  - from: out/lib/libvulkan.so.1
+    to: lib/libvulkan.so.1
+    mode: "0755"
+  - from: out/lib/libvulkan.so
+    to: lib/libvulkan.so
+    mode: "0755"
+  - from: out/lib/pkgconfig/vulkan.pc
+    to: lib/pkgconfig/vulkan.pc
+    mode: "0644"

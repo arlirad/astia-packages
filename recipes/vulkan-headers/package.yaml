@@ -1,0 +1,13 @@
+name: vulkan-headers
+summary: "Khronos Vulkan headers and CMake package"
+license: Apache-2.0
+architectures: [x86_64]
+version: "1.4.363"
+file: lib/include/vulkan/vulkan.h
+upstream:
+  asset: 'https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/v{version}.tar.gz'
+install:
+  - from: out/lib/include
+    to: lib/include
+  - from: out/lib/cmake/VulkanHeaders
+    to: lib/cmake/VulkanHeaders
