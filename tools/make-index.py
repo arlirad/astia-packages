@@ -10,6 +10,8 @@ import sys
 import tarfile
 import time
 
+from drives import DriveError, normalize_drives
+
 try:
     import yaml
 except ImportError:  # pragma: no cover - the bot environment ships PyYAML
@@ -84,6 +86,7 @@ def main():
         fail(f"missing architecture directory: {directory}")
 
     packages = {}
+    drive_owners = {}
     for entry in sorted(os.listdir(directory)):
         if not entry.endswith(".tar.gz"):
             continue
@@ -96,12 +99,25 @@ def main():
         expected = f"{name}.{version}.tar.gz"
         if entry != expected:
             fail(f"{entry}: expected deterministic name {expected}")
-        packages.setdefault(name, {"versions": {}})["versions"][version] = {
+        try:
+            drives = normalize_drives(manifest.get("drives", []), f"{entry}: drives")
+        except DriveError as error:
+            fail(str(error))
+        for drive in drives:
+            key = json.dumps(drive, sort_keys=True, separators=(",", ":"))
+            previous = drive_owners.get(key)
+            if previous is not None and previous != name:
+                fail(f"{entry}: drive match {key} is already claimed by {previous}")
+            drive_owners[key] = name
+        record = {
             "compression": "gzip",
             "sha256": hashlib.sha256(payload).hexdigest(),
             "size": len(payload),
             "dependencies": manifest.get("dependencies", []),
         }
+        if drives:
+            record["drives"] = drives
+        packages.setdefault(name, {"versions": {}})["versions"][version] = record
 
     stamp = int(os.environ.get("SOURCE_DATE_EPOCH", str(int(time.time()))))
     groups = read_groups(args.repo, set(packages), args.allow_missing_groups)

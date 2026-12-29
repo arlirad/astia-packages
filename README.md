@@ -25,7 +25,7 @@ index is for that architecture by construction.
 - `package.json` is inside the archive: `format_schema`, `name`, `version`,
   `files[]` (`path`, `type`, `mode`, `size`, `sha256`), `dependencies[]`
   (`{name, constraint}` with a mini-parser: `1.2.3`, `>=1.2.0, <2.0.0`),
-  `provides`, `conflicts`.
+  `provides`, `conflicts`, and optional `drives[]` hardware matches.
 - Configuration files set `"config": true` and live under `etc/`. They are kept
   on remove and are not overwritten when edited.
 
@@ -77,6 +77,63 @@ groups:
 do.  Members must be packages published in this repository and a group may not
 share its name with one.  `make-index.py` fails instead of publishing a group
 that names an unknown package.
+
+## Hardware matches (`drives`)
+
+Driver packages can advertise the hardware they drive in the package index so
+an installer can match detected PCI/USB/platform devices to packages.  The
+entries use the same schema as a kernel module's `module.yaml` `match` list:
+
+```json
+"modrtl8188cu": {
+  "versions": {
+    "0.1.0": {
+      "compression": "gzip",
+      "sha256": "...",
+      "size": 12345,
+      "dependencies": [{"name": "modwifi"}],
+      "drives": [
+        {
+          "bus": "usb",
+          "vendor": "0x0bda",
+          "device": "0x8176",
+          "class": "0xff"
+        }
+      ]
+    }
+  }
+}
+```
+
+`drives` entries are alternatives; fields inside an entry are ANDed, omitted
+fields are wildcards, and `modalias` is exclusive with the structured fields.
+`tools/make-package.py --drive '<json>'` writes the entries into
+`package.json`; `tools/make-index.py` copies them into the version's index
+record and rejects an exact match claimed by two packages.
+
+Recipes normally extract the list from the module manifest instead of
+duplicating hardware IDs:
+
+```yaml
+name: modnvme
+# ...
+drives_from: modules/nvme/module.yaml
+```
+
+`tools/repo.py` reads `match` from the path relative to the unpacked source
+tree and normalizes the values to lowercase hexadecimal strings before calling
+`make-package.py`.  A hardware-free module (such as the `wifi` control plane)
+simply has no `match` entries and therefore no `drives` field in the index.
+
+## Kernel module packages
+
+Loadable kernel modules use package names prefixed with `mod` (`modnvme`,
+`modwifi`, ...).  Their `depends` mirror the module's `module.yaml` `depends`
+list translated to those package names, plus any bus or protocol modules the
+driver needs at runtime; for example `modintel8265` depends on `modwifi` and
+the network stack modules.  Driver packages declare `drives_from` so their
+hardware matches are extracted from `module.yaml` instead of duplicated, while
+control-plane or filesystem modules without hardware matches omit it.
 
 ## Pruning old versions
 

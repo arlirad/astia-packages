@@ -28,6 +28,8 @@ import time
 
 import yaml
 
+from drives import DriveError, normalize_drives
+
 from dependencies import (
     RecipeGraph,
     load_recipes,
@@ -260,6 +262,33 @@ def load_recipe(name):
     recipe.setdefault("architectures", ["x86_64"])
 
     return recipe
+
+
+def recipe_drives(recipe, source):
+    """Extract normalized `drives` matches from a module manifest."""
+    relative = recipe.get("drives_from")
+    if relative is None:
+        return []
+
+    if not isinstance(relative, str) or not relative:
+        die(f"{recipe['name']}: drives_from must be a relative path")
+
+    manifest_path = source / relative
+    if not manifest_path.is_file():
+        die(f"{recipe['name']}: drives_from manifest not found: {relative}")
+
+    try:
+        manifest = yaml.safe_load(manifest_path.read_text())
+    except yaml.YAMLError as error:
+        die(f"{recipe['name']}: cannot parse {relative}: {error}")
+
+    if not isinstance(manifest, dict):
+        die(f"{recipe['name']}: {relative} is not a mapping")
+
+    try:
+        return normalize_drives(manifest.get("match", []), f"{relative}: match")
+    except DriveError as error:
+        die(f"{recipe['name']}: {error}")
 
 
 def index_path(repo, arch):
@@ -586,6 +615,8 @@ def build(name, config, force=False):
 
         run(["sh", str(recipe["directory"] / "build.sh")], env=environment)
 
+        drives = recipe_drives(recipe, source)
+
         stage(recipe, work, source, staging)
 
         (repo / arch).mkdir(exist_ok=True)
@@ -600,6 +631,10 @@ def build(name, config, force=False):
 
         for requirement in recipe.get("depends", []):
             command += ["--dep", requirement]
+
+        for drive in drives:
+            command += ["--drive", json.dumps(drive, sort_keys=True,
+                                               separators=(",", ":"))]
 
         for user in recipe.get("users", []):
             spec = "{name}:{group}:{home}:{shell}".format(**user)
