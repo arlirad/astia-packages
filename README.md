@@ -117,7 +117,7 @@ duplicating hardware IDs:
 ```yaml
 name: modnvme
 # ...
-drives_from: modules/nvme/module.yaml
+drives_from: module.yaml
 ```
 
 `tools/repo.py` reads `match` from the path relative to the unpacked source
@@ -127,13 +127,16 @@ simply has no `match` entries and therefore no `drives` field in the index.
 
 ## Kernel module packages
 
-Loadable kernel modules use package names prefixed with `mod` (`modnvme`,
-`modwifi`, ...).  Their `depends` mirror the module's `module.yaml` `depends`
-list translated to those package names, plus any bus or protocol modules the
-driver needs at runtime; for example `modintel8265` depends on `modwifi` and
-the network stack modules.  Driver packages declare `drives_from` so their
-hardware matches are extracted from `module.yaml` instead of duplicated, while
-control-plane or filesystem modules without hardware matches omit it.
+Loadable kernel modules live in external `astiamod-*` repositories and use
+package names prefixed with `mod` (`modnvme`, `modwifi`, ...).  Recipes build
+the module from a tagged checkout and install both the `.km` file and its
+`module.yaml` metadata under `mod/`.  Their `depends` mirror the module's
+`module.yaml` `depends` list translated to those package names, plus any bus or
+protocol modules the driver needs at runtime; for example `modintel8265`
+depends on `modwifi` and the network stack modules.  Driver packages declare
+`drives_from: module.yaml` so their hardware matches are extracted from
+`module.yaml` instead of duplicated, while control-plane or filesystem modules
+without hardware matches omit it.
 
 ## Firmware packages
 

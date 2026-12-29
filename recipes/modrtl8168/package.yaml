@@ -3,16 +3,23 @@ summary: "Astia RTL8168 loadable kernel module"
 license: MIT
 architectures: [x86_64]
 file: mod/rtl8168.km
-drives_from: modules/rtl8168/module.yaml
+drives_from: module.yaml
 depends:
   - modeth
   - modip
   - modudp
   - modtcp
+build_requires:
+  - kernel-headers >=0.1.13
 upstream:
-  git: https://github.com/arlirad/astiakrn.git
+  git: https://github.com/arlirad/astiamod-rtl8168.git
   tag: '^v(?P<version>[0-9]+\.[0-9]+\.[0-9]+)$'
-  asset: 'https://github.com/arlirad/astiakrn/archive/refs/tags/v{version}.tar.gz'
+  asset: 'https://github.com/arlirad/astiamod-rtl8168/archive/refs/tags/v{version}.tar.gz'
 install:
-  - from: build/modules/rtl8168/rtl8168.km
+  - from: rtl8168.km
     to: mod/rtl8168.km
+    mode: "0644"
+  - from: module.yaml
+    to: mod/rtl8168.yaml
+    mode: "0644"
+    base: source
