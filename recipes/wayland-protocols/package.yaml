@@ -9,6 +9,8 @@ upstream:
 install:
   - from: out/share/wayland-protocols
     to: share/wayland-protocols
+  - from: out/lib/include/wayland-protocols
+    to: lib/include/wayland-protocols
   - from: out/lib/pkgconfig/wayland-protocols.pc
     to: lib/pkgconfig/wayland-protocols.pc
     mode: "0644"

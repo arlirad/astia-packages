@@ -208,17 +208,18 @@ if [ "$scanner_version" != "$wayland_version" ]; then
     echo "mesa: wayland-scanner $scanner_version does not match wayland-client $wayland_version" >&2
     exit 1
 fi
-mkdir -p "$PREFIX/usr/bin"
-cat >"$PREFIX/usr/bin/wayland-scanner" <<WRAP
+mkdir -p "$PREFIX/bin"
+cat >"$PREFIX/bin/wayland-scanner" <<WRAP
 #!/bin/sh
 exec $wayland_scanner "\$@"
 WRAP
-chmod +x "$PREFIX/usr/bin/wayland-scanner"
+chmod +x "$PREFIX/bin/wayland-scanner"
 cat >"$PREFIX/lib/pkgconfig/wayland-scanner.pc" <<PC
-prefix=/usr
+prefix=/
+bindir=\${prefix}/bin
 datarootdir=\${prefix}/share
 pkgdatadir=\${datarootdir}/wayland
-wayland_scanner=/usr/bin/wayland-scanner
+wayland_scanner=\${bindir}/wayland-scanner
 
 Name: Wayland Scanner
 Description: Wayland scanner

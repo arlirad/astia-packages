@@ -8,6 +8,7 @@ upstream:
   asset: 'https://gitlab.freedesktop.org/wayland/wayland/-/releases/{version}/downloads/wayland-{version}.tar.xz'
 build_requires:
   - libc >=0.1.46
+  - expat >=2.11.0
 depends:
   - libc >=0.1.46
 install:
@@ -19,8 +20,14 @@ install:
     mode: "0755"
   - from: out/lib/include
     to: lib/include
+  - from: out/bin/wayland-scanner
+    to: bin/wayland-scanner
+    mode: "0755"
   - from: out/lib/pkgconfig/wayland-client.pc
     to: lib/pkgconfig/wayland-client.pc
+    mode: "0644"
+  - from: out/lib/pkgconfig/wayland-scanner.pc
+    to: lib/pkgconfig/wayland-scanner.pc
     mode: "0644"
   - from: out/share/wayland/wayland.xml
     to: share/wayland/wayland.xml
