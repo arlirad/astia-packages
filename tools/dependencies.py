@@ -232,6 +232,36 @@ def recipe_arches(recipe):
     return recipe.get("architectures") or ["x86_64"]
 
 
+def recipe_depends(name, recipe, available):
+    """Return a recipe's ``depends`` plus its conventional firmware package.
+
+    A module recipe ``mod<name>`` automatically depends on ``firmware<name>``
+    when that firmware recipe exists in the repository.  An explicit mention
+    keeps its constraint and is never duplicated.
+    """
+    values = recipe.get("depends") or []
+    if not isinstance(values, list):
+        return values
+
+    result = list(values)
+    if not name.startswith("mod") or len(name) == 3:
+        return result
+
+    firmware = "firmware" + name[3:]
+    if firmware not in available:
+        return result
+
+    for value in result:
+        try:
+            if parse_requirement(value).name == firmware:
+                return result
+        except ValueError:
+            continue
+
+    result.append(firmware)
+    return result
+
+
 class RecipeGraph:
     """Dependency edges and validation results for a recipe tree."""
 
@@ -248,7 +278,10 @@ class RecipeGraph:
             document = recipes[recipe_name]
 
             for field in FIELDS:
-                values = document.get(field) or []
+                if field == "depends":
+                    values = recipe_depends(recipe_name, document, self.names)
+                else:
+                    values = document.get(field) or []
                 if not isinstance(values, list):
                     self._problems.append(
                         f"{recipe_name}: {field} must be a list")
