@@ -1,0 +1,26 @@
+name: firmwarertl8188cu
+summary: "Realtek RTL8188CU/RTL8192CU Wi-Fi firmware"
+license: LicenseRef-Realtek-rtlwifi-firmware
+architectures: [x86_64, aarch64, armv7, i686, riscv64, ppc32]
+version: "2026.11.24"
+file: mod/firmware/rtl8192cufw.bin
+upstream:
+  kind: files
+  # Pinned to the linux-firmware release: bump the version together with the
+  # URLs and SHA-256 checksums in this file.
+  files:
+    - name: rtl8192cufw.bin
+      url: https://gitlab.com/kernel-firmware/linux-firmware/-/raw/20261124/rtlwifi/rtl8192cufw.bin
+      sha256: 6327de71c544c27fe909d509a3d5605d46b94c102a3c27700f812b95cbe74254
+    - name: LICENCE.rtlwifi_firmware.txt
+      url: https://gitlab.com/kernel-firmware/linux-firmware/-/raw/20261124/LICENSES/LICENCE.rtlwifi_firmware.txt
+      sha256: a61351665b4f264f6c631364f85b907d8f8f41f8b369533ef4021765f9f3b62e
+install:
+  - from: rtl8192cufw.bin
+    to: mod/firmware/rtl8192cufw.bin
+    mode: "0644"
+    base: source
+  - from: LICENCE.rtlwifi_firmware.txt
+    to: usr/share/licenses/firmwarertl8188cu/LICENCE.rtlwifi_firmware.txt
+    mode: "0644"
+    base: source

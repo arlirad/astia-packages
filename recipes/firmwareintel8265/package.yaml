@@ -1,0 +1,26 @@
+name: firmwareintel8265
+summary: "Intel 8265 Wi-Fi firmware for the intel8265 driver"
+license: LicenseRef-Intel-iwlwifi-firmware
+architectures: [x86_64, aarch64, armv7, i686, riscv64, ppc32]
+version: "2026.11.24"
+file: mod/firmware/iwlwifi-8265-36.ucode
+upstream:
+  kind: files
+  # Pinned to the linux-firmware release: bump the version together with the
+  # URLs and SHA-256 checksums in this file.
+  files:
+    - name: iwlwifi-8265-36.ucode
+      url: https://gitlab.com/kernel-firmware/linux-firmware/-/raw/20261124/intel/iwlwifi/iwlwifi-8265-36.ucode
+      sha256: 1336afcd028ed094d1fe33893c84c273bb5711be52970040344a75a12f276d56
+    - name: LICENCE.iwlwifi_firmware
+      url: https://gitlab.com/kernel-firmware/linux-firmware/-/raw/20261124/LICENSES/LICENCE.iwlwifi_firmware
+      sha256: 16d5040c7cf851fc693b7542e20870935b99802533ea1bfd231c377a2305e5c5
+install:
+  - from: iwlwifi-8265-36.ucode
+    to: mod/firmware/iwlwifi-8265-36.ucode
+    mode: "0644"
+    base: source
+  - from: LICENCE.iwlwifi_firmware
+    to: usr/share/licenses/firmwareintel8265/LICENCE.iwlwifi_firmware
+    mode: "0644"
+    base: source

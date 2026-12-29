@@ -135,6 +135,37 @@ the network stack modules.  Driver packages declare `drives_from` so their
 hardware matches are extracted from `module.yaml` instead of duplicated, while
 control-plane or filesystem modules without hardware matches omit it.
 
+## Firmware packages
+
+Non-free firmware lives in separate data packages rather than in a driver's
+MIT module repository.  Firmware packages use names prefixed with `firmware`
+(`firmwareintel8265`, `firmwarertl8188cu`, ...) and install the unmodified
+upstream blobs under `mod/firmware/`, with the vendor licence text under
+`usr/share/licenses/<package>/`.
+
+A firmware recipe pins the linux-firmware release and every file checksum with
+`upstream.kind: files`:
+
+```yaml
+upstream:
+  kind: files
+  files:
+    - name: iwlwifi-8265-36.ucode
+      url: https://gitlab.com/kernel-firmware/linux-firmware/-/raw/20261124/intel/iwlwifi/iwlwifi-8265-36.ucode
+      sha256: 1336afcd028ed094d1fe33893c84c273bb5711be52970040344a75a12f276d56
+```
+
+`tools/repo.py` downloads each file into `source/` and fails on a checksum
+mismatch; the normal `install` entries (with `base: source`) place the files in
+the package payload.
+
+Module recipes get the firmware dependency automatically: when a recipe is
+named `mod<name>` and a `firmware<name>` recipe exists, `tools/repo.py` adds
+`firmware<name>` to the package `depends`, and `tools/dependencies.py` includes
+the inferred edge in its validation graph and reverse-dependent checks.  An
+explicit `depends` entry for the same firmware package is kept as written and
+is not duplicated.
+
 ## Pruning old versions
 
 `tools/prune.py` keeps a rolling window of versions per package:

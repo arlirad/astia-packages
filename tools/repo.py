@@ -35,6 +35,7 @@ from dependencies import (
     load_recipes,
     parse_version,
     recipe_arches,
+    recipe_depends,
     satisfies,
 )
 
@@ -457,6 +458,53 @@ def fetch(recipe, version, work):
     return target, digest
 
 
+def fetch_files(recipe, work):
+    """Download pinned raw files into source/ and verify their checksums."""
+    entries = recipe["upstream"].get("files")
+    if not isinstance(entries, list) or not entries:
+        die(f"{recipe['name']}: upstream.files must be a non-empty list")
+
+    destination = work / "source"
+    destination.mkdir(parents=True, exist_ok=True)
+    seen = set()
+    combined = hashlib.sha256()
+
+    for entry in entries:
+        if not isinstance(entry, dict):
+            die(f"{recipe['name']}: upstream.files entries must be mappings")
+
+        url = entry.get("url")
+        expected = entry.get("sha256")
+        name = entry.get("name") or (
+            pathlib.PurePosixPath(url).name if isinstance(url, str) else None)
+
+        if not isinstance(url, str) or not url:
+            die(f"{recipe['name']}: upstream.files entry needs a url")
+        if not isinstance(expected, str) or not re.fullmatch(r"[0-9a-f]{64}", expected):
+            die(f"{recipe['name']}: upstream.files entry needs a 64-digit sha256")
+        if (not isinstance(name, str) or not name or
+                "/" in name or name in (".", "..")):
+            die(f"{recipe['name']}: invalid upstream file name {name!r}")
+        if name in seen:
+            die(f"{recipe['name']}: duplicate upstream file name {name!r}")
+        seen.add(name)
+
+        target = destination / name
+        print(f"repo: fetching {url}")
+        run(["curl", "-fsSL", "--max-time", "300", "-o", str(target), url])
+
+        digest = hashlib.sha256(target.read_bytes()).hexdigest()
+        print(f"repo: sha256 {digest}  {name}")
+        if digest != expected:
+            die(f"{recipe['name']}: sha256 mismatch for {name}: "
+                f"{digest} (expected {expected})")
+
+        combined.update(name.encode())
+        combined.update(digest.encode())
+
+    return combined.hexdigest()
+
+
 def unpack(archive, work):
     destination = work / "source"
     destination.mkdir()
@@ -545,9 +593,13 @@ def build(name, config, force=False):
     staging.mkdir()
 
     try:
-        if recipe.get("upstream", {}).get("kind") == "vendored":
+        kind = recipe.get("upstream", {}).get("kind")
+        if kind == "vendored":
             digest = None
             source = pathlib.Path(expand(recipe["upstream"]["path"], os.environ))
+        elif kind == "files":
+            digest = fetch_files(recipe, work)
+            source = work / "source"
         else:
             archive, digest = fetch(recipe, upstream, work)
             source = unpack(archive, work)
@@ -629,7 +681,9 @@ def build(name, config, force=False):
         if recipe.get("license"):
             command += ["--license", recipe["license"]]
 
-        for requirement in recipe.get("depends", []):
+        known = {path.parent.name
+                 for path in (ROOT / "recipes").glob("*/package.yaml")}
+        for requirement in recipe_depends(name, recipe, known):
             command += ["--dep", requirement]
 
         for drive in drives:

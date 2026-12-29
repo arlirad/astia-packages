@@ -89,6 +89,57 @@ class GraphTests(unittest.TestCase):
         self.assertEqual(graph.reverse_dependents("libc"), ["buildtool", "tool"])
         self.assertEqual(graph.reverse_dependents("tool"), [])
 
+    def test_module_infers_matching_firmware_dependency(self):
+        write_recipe(self.root, "firmwarefoo", """
+            name: firmwarefoo
+            architectures: [x86_64]
+        """)
+        write_recipe(self.root, "modfoo", """
+            name: modfoo
+            architectures: [x86_64]
+            depends:
+              - modeth
+        """)
+        write_recipe(self.root, "modeth", """
+            name: modeth
+            architectures: [x86_64]
+        """)
+
+        graph, problems = dependencies.check_recipes(self.root)
+        self.assertEqual(problems, [])
+        self.assertEqual(graph.reverse_dependents("firmwarefoo"), ["modfoo"])
+        self.assertEqual(
+            [requirement.name for requirement in graph.requirements("modfoo", "depends")],
+            ["modeth", "firmwarefoo"])
+
+    def test_explicit_firmware_dependency_is_not_duplicated(self):
+        write_recipe(self.root, "firmwarefoo", """
+            name: firmwarefoo
+            architectures: [x86_64]
+        """)
+        write_recipe(self.root, "modfoo", """
+            name: modfoo
+            architectures: [x86_64]
+            depends:
+              - firmwarefoo >=1.0.0
+        """)
+
+        graph, problems = dependencies.check_recipes(self.root)
+        self.assertEqual(problems, [])
+        requirements = graph.requirements("modfoo", "depends")
+        self.assertEqual(len(requirements), 1)
+        self.assertEqual(requirements[0].constraint, ">=1.0.0")
+
+    def test_no_firmware_recipe_means_no_inferred_dependency(self):
+        write_recipe(self.root, "modfoo", """
+            name: modfoo
+            architectures: [x86_64]
+        """)
+
+        graph, problems = dependencies.check_recipes(self.root)
+        self.assertEqual(problems, [])
+        self.assertEqual(graph.requirements("modfoo", "depends"), ())
+
     def test_unknown_dependency(self):
         write_recipe(self.root, "tool", """
             name: tool
