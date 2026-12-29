@@ -67,8 +67,9 @@ fi
 
 # Mako drives venus-protocol's header generator.  Prefer the host's module;
 # fall back to the pinned pure-Python sdists when it is not installed.
-pydeps=$WORK/pydeps
+pydeps=''
 if ! python3 -c 'import mako' >/dev/null 2>&1; then
+    pydeps=$WORK/pydeps
     mkdir -p "$pydeps/mako" "$pydeps/markupsafe"
     curl -fsSL --retry 3 --retry-delay 5 --max-time 300 \
         -o "$WORK/mako.tar.gz" \
@@ -83,6 +84,13 @@ if ! python3 -c 'import mako' >/dev/null 2>&1; then
         sha256sum -c -
     tar -xzf "$WORK/markupsafe.tar.gz" -C "$pydeps/markupsafe" --strip-components=1
     pydeps="$pydeps/mako:$pydeps/markupsafe/src"
+fi
+
+# The header generator runs from ninja as well as meson setup, so keep the
+# fallback modules visible to every Python child process.
+if [ -n "$pydeps" ]; then
+    PYTHONPATH=$pydeps
+    export PYTHONPATH
 fi
 
 compat=$WORK/compat
@@ -188,7 +196,7 @@ cpu = 'x86_64'
 endian = 'little'
 CROSS
 
-PYTHONPATH=${pydeps:-} PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig" \
+PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig" \
 PKG_CONFIG_SYSROOT_DIR="$PREFIX" \
 meson setup "$WORK/build" "$SOURCE" \
     --cross-file "$WORK/cross.txt" \
