@@ -1,0 +1,40 @@
+--- a/CMakeLists.txt	2026-09-18 03:58:15.000000000 +0200
++++ b/CMakeLists.txt	2026-12-29 07:06:21.197334711 +0100
+@@ -41,7 +41,7 @@
+ 
+ add_subdirectory(scripts)
+ 
+-set(CMAKE_C_STANDARD 99)
++set(CMAKE_C_STANDARD 11)
+ set(CMAKE_C_STANDARD_REQUIRED ON)
+ set(CMAKE_C_EXTENSIONS OFF)
+ set(CMAKE_C_VISIBILITY_PRESET "hidden")
+--- a/loader/CMakeLists.txt	2026-09-18 03:58:15.000000000 +0200
++++ b/loader/CMakeLists.txt	2026-12-29 07:14:49.187065877 +0100
+@@ -441,7 +441,8 @@
+         VERSION "${VULKAN_LOADER_VERSION}"
+     )
+ 
+-    target_link_libraries(vulkan PRIVATE ${CMAKE_DL_LIBS} m Threads::Threads)
++    # Astia's libc provides dlopen/dlsym and libpthread; no separate libdl exists.
++    target_link_libraries(vulkan PRIVATE m Threads::Threads)
+ 
+     set_target_properties(vulkan PROPERTIES OUTPUT_NAME ${API_TYPE})
+ 
+--- a/loader/loader.c	2026-09-18 03:58:15.000000000 +0200
++++ b/loader/loader.c	2026-12-29 07:06:21.197587670 +0100
+@@ -598,11 +598,10 @@
+ VkResult get_library_path_of_dl_handle(const struct loader_instance *inst, loader_platform_dl_handle lib_handle,
+                                        PFN_vkGetInstanceProcAddr gipa, char **out_path) {
+ #if COMMON_UNIX_PLATFORMS
++    (void)inst;
+     (void)lib_handle;
+-    Dl_info dl_info = {0};
+-    if (dladdr(gipa, &dl_info) != 0 && NULL != dl_info.dli_fname) {
+-        return loader_copy_to_new_str(inst, dl_info.dli_fname, out_path);
+-    }
++    (void)gipa;
++    (void)out_path;
+     return VK_SUCCESS;
+ 
+ #elif defined(WIN32)

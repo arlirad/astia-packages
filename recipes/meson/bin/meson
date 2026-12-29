@@ -1,0 +1,2 @@
+#!/bin/sh
+exec /bin/python3 /lib/meson/meson.py "$@"

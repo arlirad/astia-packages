@@ -1,0 +1,32 @@
+name: libdrm
+summary: "libdrm: userspace interface to the kernel DRM subsystem (with libsync)"
+license: MIT
+architectures: [x86_64]
+version: "2.4.134"
+library: lib/libdrm.so.2
+upstream:
+  asset: 'https://dri.freedesktop.org/libdrm/libdrm-{version}.tar.xz'
+build_requires:
+  - libc >=0.1.46
+depends:
+  - libc >=0.1.46
+install:
+  - from: out/lib/libdrm.so.2
+    to: lib/libdrm.so.2
+    mode: "0755"
+  - from: out/lib/libdrm.so
+    to: lib/libdrm.so
+    mode: "0755"
+  - from: out/lib/include
+    to: lib/include
+  - from: out/lib/pkgconfig/libdrm.pc
+    to: lib/pkgconfig/libdrm.pc
+    mode: "0644"
+  # The Linux uapi headers libdrm's drm.h includes.  Astia's libc has no
+  # linux/ or asm/ tree, so carry the small type/ioctl shims with libdrm.
+  - from: include/linux
+    to: lib/include/linux
+    base: recipe
+  - from: include/asm
+    to: lib/include/asm
+    base: recipe
