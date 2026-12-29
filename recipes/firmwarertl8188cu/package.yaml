@@ -21,6 +21,6 @@ install:
     mode: "0644"
     base: source
   - from: LICENCE.rtlwifi_firmware.txt
-    to: usr/share/licenses/firmwarertl8188cu/LICENCE.rtlwifi_firmware.txt
+    to: mod/firmware/licenses/LICENCE.rtlwifi_firmware.txt
     mode: "0644"
     base: source

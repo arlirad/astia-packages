@@ -140,8 +140,8 @@ control-plane or filesystem modules without hardware matches omit it.
 Non-free firmware lives in separate data packages rather than in a driver's
 MIT module repository.  Firmware packages use names prefixed with `firmware`
 (`firmwareintel8265`, `firmwarertl8188cu`, ...) and install the unmodified
-upstream blobs under `mod/firmware/`, with the vendor licence text under
-`usr/share/licenses/<package>/`.
+upstream blobs under `mod/firmware/`, with the vendor licence texts under
+`mod/firmware/licenses/`.
 
 A firmware recipe pins the linux-firmware release and every file checksum with
 `upstream.kind: files`:
