@@ -1,0 +1,12 @@
+name: modtcp
+summary: "Astia TCP protocol loadable kernel module"
+license: MIT
+architectures: [x86_64]
+file: mod/tcp.km
+upstream:
+  git: https://github.com/arlirad/astiakrn.git
+  tag: '^v(?P<version>[0-9]+\.[0-9]+\.[0-9]+)$'
+  asset: 'https://github.com/arlirad/astiakrn/archive/refs/tags/v{version}.tar.gz'
+install:
+  - from: build/modules/tcp/tcp.km
+    to: mod/tcp.km

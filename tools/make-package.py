@@ -18,6 +18,8 @@ import stat
 import sys
 import tarfile
 
+from drives import DriveError, normalize_drives, parse_drive_json
+
 COMPRESSION_EXT = {"gzip": "gz", "zstd": "zst", "xz": "xz"}
 
 
@@ -93,6 +95,12 @@ def user_account(spec):
 def build(args):
     entries = walk(args.root)
 
+    try:
+        drives = normalize_drives(
+            [parse_drive_json(item) for item in args.drive], "drives")
+    except DriveError as error:
+        fail(str(error))
+
     patterns = [pattern.strip("/") for pattern in args.config]
 
     for pattern in patterns:
@@ -132,6 +140,8 @@ def build(args):
         manifest["summary"] = args.summary
     if args.license:
         manifest["license"] = args.license
+    if drives:
+        manifest["drives"] = drives
     if args.user:
         manifest["users"] = sorted(
             (user_account(spec) for spec in args.user),
@@ -177,6 +187,7 @@ def build(args):
         "sha256": hashlib.sha256(payload).hexdigest(),
         "size": len(payload),
         "dependencies": [dependency(item) for item in args.dependency],
+        "drives": drives,
     }, sort_keys=True, indent=2))
 
 
@@ -195,6 +206,8 @@ def main():
     parser.add_argument("--summary")
     parser.add_argument("--license")
     parser.add_argument("--dep", dest="dependency", action="append", default=[])
+    parser.add_argument("--drive", action="append", default=[],
+                        help="hardware match as a JSON object (repeatable)")
     parser.add_argument("--config", dest="config", action="append", default=[])
     parser.add_argument("--provides", action="append", default=[])
     parser.add_argument("--conflicts", action="append", default=[])
