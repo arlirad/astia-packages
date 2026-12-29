@@ -21,6 +21,6 @@ install:
     mode: "0644"
     base: source
   - from: LICENCE.iwlwifi_firmware
-    to: usr/share/licenses/firmwareintel8265/LICENCE.iwlwifi_firmware
+    to: mod/firmware/licenses/LICENCE.iwlwifi_firmware
     mode: "0644"
     base: source
