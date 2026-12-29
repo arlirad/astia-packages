@@ -1,0 +1,27 @@
+name: wayland
+version: "1.26.0"
+summary: "Wayland client library and core protocol headers"
+license: MIT
+architectures: [x86_64]
+library: lib/libwayland-client.so.0
+upstream:
+  asset: 'https://gitlab.freedesktop.org/wayland/wayland/-/releases/{version}/downloads/wayland-{version}.tar.xz'
+build_requires:
+  - libc >=0.1.46
+depends:
+  - libc >=0.1.46
+install:
+  - from: out/lib/libwayland-client.so.0
+    to: lib/libwayland-client.so.0
+    mode: "0755"
+  - from: out/lib/libwayland-client.so
+    to: lib/libwayland-client.so
+    mode: "0755"
+  - from: out/lib/include
+    to: lib/include
+  - from: out/lib/pkgconfig/wayland-client.pc
+    to: lib/pkgconfig/wayland-client.pc
+    mode: "0644"
+  - from: out/share/wayland/wayland.xml
+    to: share/wayland/wayland.xml
+    mode: "0644"

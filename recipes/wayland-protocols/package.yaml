@@ -1,0 +1,14 @@
+name: wayland-protocols
+version: "1.49.0"
+summary: "Wayland protocol XML definitions"
+license: MIT
+architectures: [x86_64]
+file: share/wayland-protocols/stable/presentation-time/presentation-time.xml
+upstream:
+  asset: 'https://gitlab.freedesktop.org/wayland/wayland-protocols/-/releases/1.49/downloads/wayland-protocols-1.49.tar.xz'
+install:
+  - from: out/share/wayland-protocols
+    to: share/wayland-protocols
+  - from: out/lib/pkgconfig/wayland-protocols.pc
+    to: lib/pkgconfig/wayland-protocols.pc
+    mode: "0644"
