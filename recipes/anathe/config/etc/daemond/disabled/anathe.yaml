@@ -1,0 +1,12 @@
+# Anathe DHCP server. Installed disabled: configure /etc/anathe/dhcp.cfg and
+# enable with `daemonctl enable anathe`.
+description: Anathe DHCP server
+exec: /bin/anathe
+args:
+  - --config
+  - /etc/anathe/dhcp.cfg
+  - --statics
+  - /etc/anathe/static.cfg
+  - --leases
+  - /var/lib/anathe/leases
+restart: on-failure

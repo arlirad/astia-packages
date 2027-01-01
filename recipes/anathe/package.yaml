@@ -21,3 +21,22 @@ install:
     to: share/anathe/example_dhcp.cfg
     mode: "0644"
     base: source
+  - from: config/etc/anathe/dhcp.cfg
+    to: etc/anathe/dhcp.cfg
+    mode: "0644"
+    base: recipe
+    config: true
+  - from: config/etc/anathe/static.cfg
+    to: etc/anathe/static.cfg
+    mode: "0644"
+    base: recipe
+    config: true
+  - from: config/etc/daemond/disabled/anathe.yaml
+    to: etc/daemond/disabled/anathe.yaml
+    mode: "0644"
+    base: recipe
+    config: true
+  - from: config/var/lib/anathe/.keep
+    to: var/lib/anathe/.keep
+    mode: "0644"
+    base: recipe
