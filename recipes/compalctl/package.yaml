@@ -1,0 +1,27 @@
+name: compalctl
+summary: "compalctl: manage Compal cable modem routers over their XML API"
+license: MIT
+architectures: [x86_64, aarch64, armv7, i686, riscv64]
+binary: bin/compalctl
+upstream:
+  git: https://github.com/arlirad/compalctl.git
+  tag: '^v(?P<version>[0-9]+\.[0-9]+\.[0-9]+)$'
+  asset: 'https://github.com/arlirad/compalctl/archive/refs/tags/v{version}.tar.gz'
+build_requires:
+  - libc >=0.1.45
+  - gcc
+  - libcurl
+  - yaml-cpp
+depends:
+  - libc >=0.1.45
+  - libstdc++ >=16.2.0
+  - libcurl >=8.24.0
+  - yaml-cpp >=0.9.0
+install:
+  - from: build/compalctl
+    to: bin/compalctl
+    mode: "0755"
+  - from: config.example.yaml
+    to: share/compalctl/config.example.yaml
+    mode: "0644"
+    base: source
