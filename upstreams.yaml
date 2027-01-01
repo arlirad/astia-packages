@@ -24,6 +24,7 @@ recipes:
   - mesa
   - libcurl
   - yaml-cpp
+  - compalctl
   - m4
   - autoconf
   - automake
