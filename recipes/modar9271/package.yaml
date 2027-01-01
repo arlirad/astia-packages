@@ -1,0 +1,28 @@
+name: modar9271
+summary: "Astia AR9271 USB Wi-Fi loadable kernel module"
+license: MIT
+architectures: [x86_64]
+file: mod/ar9271.km
+drives_from: module.yaml
+depends:
+  - modeth
+  - modip
+  - modudp
+  - modtcp
+  - modusb
+  - modwifi
+build_requires:
+  - kernel-headers >=0.1.15
+  - modwifi >=0.1.2
+upstream:
+  git: https://github.com/arlirad/astiamod-ar9271.git
+  tag: '^v(?P<version>[0-9]+\.[0-9]+\.[0-9]+)$'
+  asset: 'https://github.com/arlirad/astiamod-ar9271/archive/refs/tags/v{version}.tar.gz'
+install:
+  - from: ar9271.km
+    to: mod/ar9271.km
+    mode: "0644"
+  - from: module.yaml
+    to: mod/ar9271.yaml
+    mode: "0644"
+    base: source

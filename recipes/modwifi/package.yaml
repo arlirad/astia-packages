@@ -17,3 +17,7 @@ install:
     to: mod/wifi.yaml
     mode: "0644"
     base: source
+  - from: src/include/wifi.hpp
+    to: lib/include/astia/wifi/wifi.hpp
+    mode: "0644"
+    base: source
