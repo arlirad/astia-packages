@@ -25,6 +25,7 @@ recipes:
   - libcurl
   - yaml-cpp
   - compalctl
+  - anathe
   - m4
   - autoconf
   - automake
