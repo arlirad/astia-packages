@@ -1,0 +1,32 @@
+name: yaml-cpp
+version: "0.9.0"
+summary: "yaml-cpp: YAML parser and emitter for C++ (shared library)"
+license: MIT
+architectures: [x86_64, aarch64, armv7, i686, riscv64]
+library: lib/libyaml-cpp.so.0.9
+upstream:
+  kind: release
+  asset: 'https://github.com/jbeder/yaml-cpp/archive/refs/tags/yaml-cpp-{version}.tar.gz'
+build_requires:
+  - libc >=0.1.45
+  - gcc
+depends:
+  - libc >=0.1.45
+  - libstdc++ >=16.2.0
+install:
+  - from: out/lib/libyaml-cpp.so.0.9.0
+    to: lib/libyaml-cpp.so.0.9.0
+    mode: "0755"
+  - from: out/lib/libyaml-cpp.so.0.9
+    to: lib/libyaml-cpp.so.0.9
+    mode: "0755"
+  - from: out/lib/libyaml-cpp.so
+    to: lib/libyaml-cpp.so
+    mode: "0755"
+  - from: out/lib/include/yaml-cpp
+    to: lib/include/yaml-cpp
+  - from: out/lib/pkgconfig/yaml-cpp.pc
+    to: lib/pkgconfig/yaml-cpp.pc
+    mode: "0644"
+  - from: out/lib/cmake/yaml-cpp
+    to: lib/cmake/yaml-cpp

@@ -23,6 +23,7 @@ recipes:
   - vulkan-loader
   - mesa
   - libcurl
+  - yaml-cpp
   - m4
   - autoconf
   - automake
