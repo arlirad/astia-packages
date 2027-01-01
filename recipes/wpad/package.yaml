@@ -1,0 +1,16 @@
+name: wpad
+summary: "wpad: Wi-Fi supplicant for Astia"
+license: MIT
+architectures: [x86_64, aarch64]
+static: true
+binary: bin/wpad
+upstream:
+  git: https://github.com/arlirad/wpad.git
+  tag: '^v(?P<version>[0-9]+\.[0-9]+\.[0-9]+)$'
+  asset: 'https://github.com/arlirad/wpad/archive/refs/tags/v{version}.tar.gz'
+build_requires:
+  - libc >=0.1.45
+install:
+  - from: build/bin/wpad
+    to: bin/wpad
+    mode: "0755"
