@@ -19,6 +19,8 @@ recipes:
   - libdrm
   - wayland
   - wayland-protocols
+  - waylandd
+  - wpad
   - vulkan-headers
   - vulkan-loader
   - mesa
