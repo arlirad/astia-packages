@@ -1,0 +1,24 @@
+name: firmwarear9271
+summary: "Qualcomm Atheros AR9271 Wi-Fi firmware for the ar9271 driver"
+license: LicenseRef-LICENCE.atheros_firmware
+architectures: [x86_64, aarch64, armv7, i686, riscv64, ppc32]
+version: "2026.11.24"
+file: mod/firmware/htc_9271.fw
+upstream:
+  kind: files
+  files:
+    - name: htc_9271.fw
+      url: https://gitlab.com/kernel-firmware/linux-firmware/-/raw/20261124/htc_9271.fw
+      sha256: b5c123f9a8f2b0388eddd630860c100b4fe889ccdb4fcf24bc88b0fe2df3e59e
+    - name: LICENCE.atheros_firmware
+      url: https://gitlab.com/kernel-firmware/linux-firmware/-/raw/20261124/LICENSES/LICENCE.atheros_firmware
+      sha256: 802b7014b26c606cf6248ae8b0ab1ce6d2d1b0db236d38dd269e676cd70710f2
+install:
+  - from: htc_9271.fw
+    to: mod/firmware/htc_9271.fw
+    mode: "0644"
+    base: source
+  - from: LICENCE.atheros_firmware
+    to: mod/firmware/licenses/LICENCE.atheros_firmware
+    mode: "0644"
+    base: source
