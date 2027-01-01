@@ -1,5 +1,6 @@
 name: anathe
 summary: "anathe: small DHCP server"
+license: MIT
 architectures: [x86_64, aarch64, armv7, i686, riscv64]
 binary: bin/anathe
 upstream:
