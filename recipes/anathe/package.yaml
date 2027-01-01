@@ -1,0 +1,22 @@
+name: anathe
+summary: "anathe: small DHCP server"
+architectures: [x86_64, aarch64, armv7, i686, riscv64]
+binary: bin/anathe
+upstream:
+  git: https://github.com/arlirad/anathe.git
+  tag: '^v(?P<version>[0-9]+\.[0-9]+\.[0-9]+)$'
+  asset: 'https://github.com/arlirad/anathe/archive/refs/tags/v{version}.tar.gz'
+build_requires:
+  - libc >=0.1.45
+  - gcc
+depends:
+  - libc >=0.1.45
+  - libstdc++ >=16.2.0
+install:
+  - from: build/anathe
+    to: bin/anathe
+    mode: "0755"
+  - from: example_dhcp.cfg
+    to: share/anathe/example_dhcp.cfg
+    mode: "0644"
+    base: source
