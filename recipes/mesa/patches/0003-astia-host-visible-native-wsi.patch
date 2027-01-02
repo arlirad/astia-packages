@@ -1,0 +1,63 @@
+--- a/src/vulkan/wsi/wsi_common_drm.c
++++ b/src/vulkan/wsi/wsi_common_drm.c
+@@ -756,6 +756,39 @@
+                               &image->dma_buf_fd);
+ }
+
++#ifdef __ASTIA__
++static uint32_t
++wsi_select_native_host_memory_type(const struct wsi_device *wsi,
++                                   uint32_t type_bits)
++{
++   const VkMemoryPropertyFlags required =
++      VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT |
++      VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
++      VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
++   uint32_t fallback = UINT32_MAX;
++
++   u_foreach_bit(t, type_bits) {
++      const VkMemoryPropertyFlags flags =
++         wsi->memory_props.memoryTypes[t].propertyFlags;
++
++      if ((flags & required) == required)
++         return t;
++
++      if (fallback == UINT32_MAX &&
++          (flags & (VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
++                    VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)) ==
++             (VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
++              VK_MEMORY_PROPERTY_HOST_COHERENT_BIT))
++         fallback = t;
++   }
++
++   if (fallback != UINT32_MAX)
++      return fallback;
++
++   return wsi_select_device_memory_type(wsi, type_bits);
++}
++#endif
++
+ static VkResult
+ wsi_create_native_image_mem(const struct wsi_swapchain *chain,
+                             const struct wsi_image_info *info,
+@@ -787,12 +820,18 @@
+       .image = image->image,
+       .buffer = VK_NULL_HANDLE,
+    };
++#ifdef __ASTIA__
++   const uint32_t memory_type =
++      wsi_select_native_host_memory_type(wsi, reqs.memoryTypeBits);
++#else
++   const uint32_t memory_type =
++      wsi_select_device_memory_type(wsi, reqs.memoryTypeBits);
++#endif
+    const VkMemoryAllocateInfo memory_info = {
+       .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
+       .pNext = &memory_dedicated_info,
+       .allocationSize = reqs.size,
+-      .memoryTypeIndex =
+-         wsi_select_device_memory_type(wsi, reqs.memoryTypeBits),
++      .memoryTypeIndex = memory_type,
+    };
+    result = wsi->AllocateMemory(chain->device, &memory_info,
+                                 &chain->alloc, &image->memory);
