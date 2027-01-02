@@ -24,6 +24,7 @@ recipes:
   - vulkan-headers
   - vulkan-loader
   - mesa
+  - vkcube
   - libcurl
   - yaml-cpp
   - compalctl
