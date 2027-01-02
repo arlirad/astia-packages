@@ -1,0 +1,23 @@
+name: vkcube
+version: "1.4.363"
+summary: "Vulkan Cube Wayland demo (vkcube)"
+license: Apache-2.0
+architectures: [x86_64]
+binary: bin/vkcube
+upstream:
+  asset: 'https://github.com/KhronosGroup/Vulkan-Tools/archive/refs/tags/vulkan-sdk-{version}.0.tar.gz'
+build_requires:
+  - libc >=0.1.46
+  - vulkan-headers >=1.4.363
+  - vulkan-loader >=1.4.363
+  - wayland >=1.26.0
+  - wayland-protocols >=1.49.0
+depends:
+  - libc >=0.1.46
+  - vulkan-loader >=1.4.363
+  - wayland >=1.26.0
+  - mesa >=26.3.1
+install:
+  - from: out/bin/vkcube
+    to: bin/vkcube
+    mode: "0755"
