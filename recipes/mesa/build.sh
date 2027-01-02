@@ -106,6 +106,20 @@ compat=$compat
 resource=$resource_dir
 builtins=$builtins
 clang=$clang
+# Meson 1.13 can emit an empty -Wl,-rpath, token when a shared library has
+# no rpath. GNU ld would then consume the next static archive as its path
+# and leave the archive out of the link.
+remaining=\$#
+i=0
+while [ "\$i" -lt "\$remaining" ]; do
+    arg=\$1
+    shift
+    case "\$arg" in
+        -Wl,-rpath,) ;;
+        *) set -- "\$@" "\$arg" ;;
+    esac
+    i=\$((i + 1))
+done
 link=1
 for arg in "\$@"; do
     case "\$arg" in
@@ -136,6 +150,17 @@ compat=$compat
 resource=$resource_dir
 builtins=$builtins
 clang=$clangxx
+remaining=\$#
+i=0
+while [ "\$i" -lt "\$remaining" ]; do
+    arg=\$1
+    shift
+    case "\$arg" in
+        -Wl,-rpath,) ;;
+        *) set -- "\$@" "\$arg" ;;
+    esac
+    i=\$((i + 1))
+done
 link=1
 for arg in "\$@"; do
     case "\$arg" in
